@@ -49,3 +49,6 @@ app.*.map.json
 
 # Folderele generate, scoase din sincronizarea iCloud (vezi legăturile build și .dart_tool)
 *.nosync/
+
+# Chei secrete Supabase (dacă vor fi vreodată): doar pe calculator, niciodată în git.
+config/*secret*.json

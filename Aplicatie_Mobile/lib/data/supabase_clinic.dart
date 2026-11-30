@@ -1,0 +1,186 @@
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+
+import '../auth/supabase_auth.dart' show authMessage;
+import '../core/contract.dart';
+import '../core/tests.dart';
+import 'clinic_repository.dart';
+import 'db/models.dart';
+import 'medications.dart';
+
+/// Ce vede medicul, citit de pe server. Regulile din bază (RLS) îi arată doar pacienții legați de el.
+class SupabaseClinic extends ClinicRepository {
+  SupabaseClinic(this._client);
+
+  final sb.SupabaseClient _client;
+
+  /// Serverul dă cel mult 1.000 de rânduri pe cerere; listele lungi se citesc pe pagini.
+  static const _page = 1000;
+
+  @override
+  bool get canLink => true;
+
+  @override
+  Future<List<ClinicPatient>> patients() async {
+    final rows = await _client.from('profiles').select('id, full_name, age, diagnosis, threshold').eq('role', 'patient').order('full_name');
+    return rows.map(patientFromProfile).toList();
+  }
+
+  @override
+  Future<void> linkPatient(String code) async {
+    if (code.replaceAll(RegExp('[^A-Za-z0-9]'), '').length != 6) {
+      throw const ClinicException('Codul are 6 caractere, ca „K7P-3QX”.');
+    }
+    try {
+      await _client.rpc<dynamic>('link_patient', params: {'code': code});
+    } on sb.PostgrestException catch (e) {
+      throw ClinicException(switch (e.message) {
+        'code_not_found' => 'Nu există niciun pacient cu acest cod. Verifică-l în Setările pacientului.',
+        'not_doctor' => 'Doar conturile de medic pot adăuga pacienți.',
+        _ => 'Nu a mers: ${e.message}',
+      });
+    } on ClinicException {
+      rethrow;
+    } catch (e) {
+      throw ClinicException(authMessage(e));
+    }
+  }
+
+  @override
+  Future<PatientRecord> record(String patientId, {required DateTime from, required DateTime to}) async {
+    final f = from.toUtc().toIso8601String();
+    final t = to.toUtc().toIso8601String();
+
+    Future<List<Map<String, dynamic>>> minutes(bool simulated) => _all(
+      () => _client
+          .from('minute_samples')
+          .select('minute, freq, rms, idx, state, f1, f2, f3, f4, f5')
+          .eq('user_id', patientId)
+          .eq('simulated', simulated)
+          .gte('minute', f)
+          .lt('minute', t)
+          .order('minute'),
+    );
+
+    final (profile, real, meds, intakes) = await (
+      _client.from('profiles').select('id, full_name, age, diagnosis, threshold').eq('id', patientId).single(),
+      minutes(false),
+      _client.from('medications').select().eq('user_id', patientId).eq('active', true).order('name'),
+      _all(() => _client.from('intakes').select().eq('user_id', patientId).gte('scheduled_at', f).lt('scheduled_at', t).order('scheduled_at')),
+    ).wait;
+
+    // Ca pe telefon: întâi datele reale; dacă nu sunt, cele simulate (modul Demo).
+    var samples = real;
+    var simulated = false;
+    if (samples.isEmpty) {
+      samples = await minutes(true);
+      simulated = samples.isNotEmpty;
+    }
+    final (sessions, taps) = await (
+      _all(
+        () => _client
+            .from('sessions')
+            .select()
+            .eq('user_id', patientId)
+            .eq('simulated', simulated)
+            .not('ended_at', 'is', null)
+            .gte('started_at', f)
+            .lt('started_at', t)
+            .order('started_at', ascending: false),
+      ),
+      _client
+          .from('test_results')
+          .select('value')
+          .eq('user_id', patientId)
+          .eq('test', TestKind.tappingGlove.id)
+          .eq('simulated', simulated)
+          .order('started_at', ascending: false)
+          .limit(30),
+    ).wait;
+
+    // Pe telefon, dozele se leagă de medicamente prin id-uri întregi; păstrăm aceeași formă.
+    final medIds = <String, int>{};
+    final medList = <Medication>[];
+    for (final m in meds) {
+      final id = medIds.length + 1;
+      medIds[m['id'] as String] = id;
+      medList.add(medicationFromServer(m, id));
+    }
+    return PatientRecord(
+      patient: patientFromProfile(profile),
+      samples: samples.map(sampleFromServer).toList(),
+      sessions: [for (final (i, s) in sessions.indexed) sessionFromServer(s, i + 1)],
+      tapping: taps.reversed.map((r) => (r['value'] as num).toDouble()).toList(),
+      meds: medList,
+      intakes: [
+        for (final i in intakes)
+          if (medIds[i['med_id']] case final id?) intakeFromServer(i, id),
+      ],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> _all(sb.PostgrestTransformBuilder<sb.PostgrestList> Function() query) async {
+    final out = <Map<String, dynamic>>[];
+    for (var start = 0; ; start += _page) {
+      final rows = await query().range(start, start + _page - 1);
+      out.addAll(rows);
+      if (rows.length < _page) return out;
+    }
+  }
+}
+
+DateTime _local(Object? iso) => DateTime.parse(iso! as String).toLocal();
+
+ClinicPatient patientFromProfile(Map<String, dynamic> r) => ClinicPatient(
+  id: r['id'] as String,
+  name: (r['full_name'] as String? ?? '').trim().isEmpty ? 'Pacient fără nume' : (r['full_name'] as String).trim(),
+  age: r['age'] as int? ?? 0,
+  diagnosis: (r['diagnosis'] as String? ?? '').trim(),
+  threshold: r['threshold'] as int? ?? 60,
+);
+
+SampleRecord sampleFromServer(Map<String, dynamic> r) => SampleRecord(
+  at: _local(r['minute']),
+  frequency: (r['freq'] as num).toDouble(),
+  rms: (r['rms'] as num).toDouble(),
+  index: r['idx'] as int,
+  state: HandState.fromCode(r['state'] as int),
+  fingers: [for (var i = 1; i <= GloveContract.fingerCount; i++) r['f$i'] as int?],
+);
+
+SessionRecord sessionFromServer(Map<String, dynamic> r, int id) => SessionRecord(
+  id: id,
+  startedAt: _local(r['started_at']),
+  endedAt: r['ended_at'] == null ? null : _local(r['ended_at']),
+  activity: HandState.fromCode(r['activity'] as int),
+  note: r['note'] as String? ?? '',
+  avgFrequency: (r['avg_freq'] as num?)?.toDouble(),
+  avgIndex: r['avg_index'] as int,
+  maxIndex: r['max_index'] as int,
+  alertCount: r['alert_count'] as int,
+  simulated: r['simulated'] as bool,
+  kind: SessionKind.values.asNameMap()[r['kind']] ?? SessionKind.free,
+);
+
+Medication medicationFromServer(Map<String, dynamic> r, int id) => Medication(
+  id: id,
+  userId: r['user_id'] as String,
+  name: r['name'] as String,
+  strength: r['strength'] as String? ?? '',
+  form: MedForm.byName(r['form'] as String?),
+  dose: (r['dose'] as num).toDouble(),
+  times: sortTimes((r['times'] as List).cast<String>()),
+  stock: (r['stock'] as num).toDouble(),
+  packSize: r['pack_size'] as int,
+  warnDays: r['warn_days'] as int,
+  color: r['color'] as int,
+  note: r['note'] as String? ?? '',
+  active: r['active'] as bool,
+  createdAt: _local(r['created_at']),
+);
+
+Intake intakeFromServer(Map<String, dynamic> r, int medId) => Intake(
+  medId: medId,
+  scheduledAt: _local(r['scheduled_at']),
+  status: IntakeStatus.values.asNameMap()[r['status']] ?? IntakeStatus.skipped,
+  at: r['taken_at'] == null ? null : _local(r['taken_at']),
+);

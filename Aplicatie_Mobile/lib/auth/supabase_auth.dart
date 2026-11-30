@@ -1,0 +1,154 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
+
+import 'auth.dart';
+
+/// Conturile din Supabase. Profilul (nume, rol, cod) se ține și în telefon,
+/// ca aplicația să pornească autentificată și fără internet.
+class SupabaseAuth extends AuthRepository {
+  SupabaseAuth(this._client, this._prefs);
+
+  final sb.SupabaseClient _client;
+  final SharedPreferences _prefs;
+
+  static const _profileKey = 'auth.profile';
+  static const _rememberKey = 'auth.remember';
+
+  @override
+  bool get canRegister => true;
+
+  @override
+  AppUser? restore() {
+    final session = _client.auth.currentSession;
+    final cached = _prefs.getString(_profileKey);
+    if (session == null || cached == null) return null;
+    if (_prefs.getBool(_rememberKey) == false) {
+      // „Ține-mă minte” oprit: sesiunea ține doar până la închiderea aplicației.
+      unawaited(signOut());
+      return null;
+    }
+    final user = appUserFromProfile(jsonDecode(cached) as Map<String, dynamic>);
+    return user.id == session.user.id ? user : null;
+  }
+
+  @override
+  Future<AppUser> signIn(String email, String password, {bool remember = true}) async {
+    final e = email.trim().toLowerCase();
+    if (e.isEmpty || password.isEmpty) throw const AuthException('Scrie e-mailul și parola.');
+    return _guard(() async {
+      await _client.auth.signInWithPassword(email: e, password: password);
+      return _loadProfile(remember: remember);
+    });
+  }
+
+  @override
+  Future<AppUser> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) async {
+    final e = email.trim().toLowerCase();
+    if (name.trim().isEmpty) throw const AuthException('Scrie numele tău.');
+    if (!e.contains('@') || !e.contains('.')) throw const AuthException('E-mailul nu pare corect.');
+    if (password.length < 6) throw const AuthException('Parola trebuie să aibă cel puțin 6 caractere.');
+    return _guard(() async {
+      final res = await _client.auth.signUp(
+        email: e,
+        password: password,
+        data: {'full_name': name.trim(), 'age': ?age?.toString(), 'diagnosis': diagnosis.trim()},
+      );
+      if (res.session == null) {
+        throw const AuthException('Contul e creat. Deschide e-mailul de confirmare, apoi intră în cont.');
+      }
+      return _loadProfile(remember: true);
+    });
+  }
+
+  @override
+  Future<void> sendResetCode(String email) async {
+    final e = email.trim().toLowerCase();
+    if (e.isEmpty) throw const AuthException('Scrie e-mailul contului.');
+    await _guard(() => _client.auth.resetPasswordForEmail(e));
+  }
+
+  @override
+  Future<AppUser> resetPassword({required String email, required String code, required String newPassword}) async {
+    if (code.trim().length < 6) throw const AuthException('Scrie codul de 6 cifre din e-mail.');
+    if (newPassword.length < 6) throw const AuthException('Parola trebuie să aibă cel puțin 6 caractere.');
+    return _guard(() async {
+      await _client.auth.verifyOTP(type: sb.OtpType.recovery, email: email.trim().toLowerCase(), token: code.trim());
+      await _client.auth.updateUser(sb.UserAttributes(password: newPassword));
+      return _loadProfile(remember: true);
+    });
+  }
+
+  @override
+  Future<void> signOut() async {
+    await _prefs.remove(_profileKey);
+    try {
+      await _client.auth.signOut();
+    } catch (_) {
+      // Fără internet: sesiunea locală e ștearsă oricum.
+    }
+  }
+
+  Future<AppUser> _loadProfile({required bool remember}) async {
+    final id = _client.auth.currentUser!.id;
+    final row = await _client.from('profiles').select().eq('id', id).single();
+    await _prefs.setString(_profileKey, jsonEncode(row));
+    await _prefs.setBool(_rememberKey, remember);
+    return appUserFromProfile(row);
+  }
+
+  Future<T> _guard<T>(Future<T> Function() run) async {
+    try {
+      return await run();
+    } on AuthException {
+      rethrow;
+    } catch (e) {
+      throw AuthException(authMessage(e));
+    }
+  }
+}
+
+/// Rândul din `profiles` → utilizatorul aplicației.
+AppUser appUserFromProfile(Map<String, dynamic> r) {
+  final doctor = r['role'] == 'doctor';
+  final age = r['age'] as int?;
+  final diagnosis = (r['diagnosis'] as String? ?? '').trim();
+  final details = doctor
+      ? (r['details'] as String? ?? '').trim()
+      : [if (age != null) '$age ani', if (diagnosis.isNotEmpty) diagnosis].join(' · ');
+  return AppUser(
+    id: r['id'] as String,
+    name: (r['full_name'] as String? ?? '').trim().isEmpty ? (r['email'] as String? ?? '') : (r['full_name'] as String).trim(),
+    email: r['email'] as String? ?? '',
+    role: doctor ? UserRole.doctor : UserRole.patient,
+    details: details.isEmpty ? (doctor ? 'Medic' : 'Pacient') : details,
+    code: doctor ? null : r['patient_code'] as String?,
+  );
+}
+
+/// Eroarea serverului → mesaj în română, gata de afișat.
+String authMessage(Object e) {
+  if (e is SocketException || e is TimeoutException || e is sb.AuthRetryableFetchException || '$e'.contains('SocketException')) {
+    return 'Nu e conexiune la internet. Încearcă din nou.';
+  }
+  if (e is sb.AuthWeakPasswordException) return 'Parola trebuie să aibă cel puțin 6 caractere.';
+  if (e is sb.AuthException) {
+    return switch (e.code) {
+      'invalid_credentials' => 'E-mailul sau parola nu se potrivesc.',
+      'email_not_confirmed' => 'Confirmă întâi adresa, din e-mailul primit.',
+      'user_already_exists' || 'email_exists' => 'Există deja un cont cu acest e-mail.',
+      'weak_password' => 'Parola trebuie să aibă cel puțin 6 caractere.',
+      'otp_expired' => 'Codul e greșit sau a expirat. Cere altul.',
+      'over_email_send_rate_limit' || 'over_request_rate_limit' => 'Prea multe încercări. Mai încearcă peste câteva minute.',
+      'email_address_invalid' || 'validation_failed' => 'E-mailul nu pare corect.',
+      'same_password' => 'Parola nouă trebuie să fie diferită de cea veche.',
+      'signup_disabled' => 'Crearea conturilor e oprită momentan.',
+      _ => 'Nu a mers: ${e.message}',
+    };
+  }
+  if (e is sb.PostgrestException) return 'Contul există, dar profilul nu s-a putut citi. Încearcă din nou.';
+  return 'Nu a mers. Încearcă din nou.';
+}

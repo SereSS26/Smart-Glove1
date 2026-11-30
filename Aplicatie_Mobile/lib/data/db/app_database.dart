@@ -3,13 +3,20 @@ import 'package:sqflite/sqflite.dart';
 import '../../core/contract.dart';
 import 'models.dart';
 
-/// Baza de date de pe telefon. Datele nu pleacă de aici decât când utilizatorul trimite un raport.
+/// Baza de date de pe telefon: baza principală a aplicației. Cu serverul pornit, sesiunile,
+/// testele și medicamentele urcă de aici în contul pacientului (vezi `data/sync/`).
 class AppDatabase {
   AppDatabase._(this._db);
 
   final Database _db;
 
-  static const _version = 1;
+  static const _version = 3;
+
+  /// Pacientul contului demo scris în cod; sesiunile vechi îi aparțin lui.
+  static const localPatient = 'p-ion';
+
+  /// Contul autentificat: sesiunile noi îi aparțin, iar listele arată doar datele lui.
+  String userId = localPatient;
 
   /// [path] poate fi `inMemoryDatabasePath`, pentru teste.
   static Future<AppDatabase> open(String path, {DatabaseFactory? factory}) async {
@@ -19,6 +26,10 @@ class AppDatabase {
       options: OpenDatabaseOptions(
         version: _version,
         onConfigure: (db) => db.execute('PRAGMA foreign_keys = ON'),
+        onUpgrade: (db, from, to) async {
+          if (from < 2) await _upgradeTo2(db);
+          if (from < 3) await _upgradeTo3(db);
+        },
         onCreate: (db, _) async {
           await db.execute('''
             CREATE TABLE sessions (
@@ -49,14 +60,173 @@ class AppDatabase {
             )''');
           await db.execute('CREATE INDEX samples_session ON samples(session_id, t)');
           await db.execute('CREATE INDEX events_session ON events(session_id, t)');
+          await _upgradeTo2(db);
+          await _upgradeTo3(db);
         },
       ),
     );
     return AppDatabase._(db);
   }
 
-  Future<int> startSession({required DateTime at, required HandState activity, required bool simulated}) =>
-      _db.insert('sessions', {'started_at': at.millisecondsSinceEpoch, 'activity': activity.code, 'simulated': simulated ? 1 : 0});
+  /// Versiunea 2: al cui e fiecare sesiune, felul ei (liberă / evaluare / test), rezultatele testelor,
+  /// medicamentele, dozele, stocul și reminderele.
+  static Future<void> _upgradeTo2(Database db) async {
+    await db.execute("ALTER TABLE sessions ADD COLUMN user_id TEXT NOT NULL DEFAULT '$localPatient'");
+    await db.execute("ALTER TABLE sessions ADD COLUMN kind TEXT NOT NULL DEFAULT 'free'");
+    await db.execute('''
+      CREATE TABLE test_results (
+        session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+        test TEXT NOT NULL,
+        started_at INTEGER NOT NULL,
+        ended_at INTEGER NOT NULL,
+        value REAL NOT NULL,
+        metrics TEXT NOT NULL DEFAULT '{}',
+        trace TEXT NOT NULL DEFAULT '[]'
+      )''');
+    await db.execute('CREATE INDEX test_results_session ON test_results(session_id)');
+    await db.execute('''
+      CREATE TABLE medications (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        name TEXT NOT NULL,
+        strength TEXT NOT NULL DEFAULT '',
+        form TEXT NOT NULL DEFAULT 'comprimat',
+        dose REAL NOT NULL DEFAULT 1,
+        times TEXT NOT NULL DEFAULT '[]',
+        stock REAL NOT NULL DEFAULT 0,
+        pack_size INTEGER NOT NULL DEFAULT 30,
+        warn_days INTEGER NOT NULL DEFAULT 5,
+        color INTEGER NOT NULL,
+        shape TEXT NOT NULL DEFAULT 'round',
+        note TEXT NOT NULL DEFAULT '',
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at INTEGER NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE intakes (
+        med_id INTEGER NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
+        scheduled_at INTEGER NOT NULL,
+        status TEXT NOT NULL,
+        taken_at INTEGER,
+        PRIMARY KEY (med_id, scheduled_at)
+      )''');
+    await db.execute('''
+      CREATE TABLE stock_events (
+        med_id INTEGER NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
+        t INTEGER NOT NULL,
+        delta REAL NOT NULL,
+        reason TEXT NOT NULL
+      )''');
+    await db.execute('''
+      CREATE TABLE reminders (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        time TEXT NOT NULL,
+        days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]',
+        enabled INTEGER NOT NULL DEFAULT 1
+      )''');
+  }
+
+  /// Versiunea 3: sincronizarea cu serverul.
+  /// - `remote_id`: id-ul rândului pe server (uuid, generat aici), ca o reîncercare să nu-l dubleze.
+  /// - `dirty`: crește la fiecare schimbare; 0 = urcat. Sincronizarea pune 0 doar dacă valoarea
+  ///   n-a mai crescut între timp, deci o schimbare făcută în timpul urcării nu se pierde.
+  /// - `sync_deletes`: ce s-a șters aici și trebuie șters și pe server.
+  static Future<void> _upgradeTo3(Database db) async {
+    const uuid = 'lower(hex(randomblob(16)))';
+    for (final t in ['sessions', 'test_results', 'medications']) {
+      await db.execute('ALTER TABLE $t ADD COLUMN remote_id TEXT');
+      await db.execute('UPDATE $t SET remote_id = $uuid');
+      await db.execute('CREATE UNIQUE INDEX ${t}_remote ON $t(remote_id)');
+      await db.execute('''
+        CREATE TRIGGER ${t}_new AFTER INSERT ON $t WHEN NEW.remote_id IS NULL
+        BEGIN UPDATE $t SET remote_id = $uuid WHERE rowid = NEW.rowid; END''');
+    }
+    for (final t in ['sessions', 'test_results', 'medications', 'intakes']) {
+      await db.execute('ALTER TABLE $t ADD COLUMN dirty INTEGER NOT NULL DEFAULT 1');
+      await db.execute('''
+        CREATE TRIGGER ${t}_dirty AFTER UPDATE ON $t WHEN NEW.dirty = OLD.dirty
+        BEGIN UPDATE $t SET dirty = OLD.dirty + 1 WHERE rowid = NEW.rowid; END''');
+    }
+    await db.execute('''
+      CREATE TABLE sync_deletes (
+        tbl TEXT NOT NULL,
+        remote_id TEXT NOT NULL,
+        extra INTEGER,
+        user_id TEXT NOT NULL
+      )''');
+    // Sesiunile neterminate nu ajung pe server, deci nici ștergerea lor.
+    await db.execute('''
+      CREATE TRIGGER sessions_gone AFTER DELETE ON sessions WHEN OLD.ended_at IS NOT NULL
+      BEGIN INSERT INTO sync_deletes (tbl, remote_id, user_id) VALUES ('sessions', OLD.remote_id, OLD.user_id); END''');
+    await db.execute('''
+      CREATE TRIGGER medications_gone AFTER DELETE ON medications
+      BEGIN INSERT INTO sync_deletes (tbl, remote_id, user_id) VALUES ('medications', OLD.remote_id, OLD.user_id); END''');
+    // O doză anulată („Am luat” → anulează): pe server se șterge după medicament și ora programată.
+    await db.execute('''
+      CREATE TRIGGER intakes_gone AFTER DELETE ON intakes
+      BEGIN
+        INSERT INTO sync_deletes (tbl, remote_id, extra, user_id)
+        SELECT 'intakes', m.remote_id, OLD.scheduled_at, m.user_id FROM medications m WHERE m.id = OLD.med_id;
+      END''');
+  }
+
+  /// Datele contului demo („p-ion”) trec la contul [newUserId], la prima intrare a unui pacient
+  /// cu cont pe server. Întoarce câte sesiuni și medicamente au trecut.
+  Future<int> claimLegacy(String newUserId) => _db.transaction((tx) async {
+    var n = 0;
+    for (final t in ['sessions', 'medications', 'reminders']) {
+      final changed = await tx.update(t, {'user_id': newUserId}, where: 'user_id = ?', whereArgs: [localPatient]);
+      if (t != 'reminders') n += changed;
+    }
+    return n;
+  });
+
+  /// Baza de date brută, pentru depozitele care adaugă tabele (medicamente, remindere).
+  Database get raw => _db;
+
+  Future<int> startSession({
+    required DateTime at,
+    required HandState activity,
+    required bool simulated,
+    SessionKind kind = SessionKind.free,
+    String? userId,
+  }) => _db.insert('sessions', {
+    'started_at': at.millisecondsSinceEpoch,
+    'activity': activity.code,
+    'simulated': simulated ? 1 : 0,
+    'kind': kind.name,
+    'user_id': userId ?? this.userId,
+  });
+
+  Future<void> addTestResult(int sessionId, TestResultRecord r) => _db.insert('test_results', r.toRow(sessionId));
+
+  Future<List<TestResultRecord>> testResults(int sessionId) async {
+    final rows = await _db.query('test_results', where: 'session_id = ?', whereArgs: [sessionId], orderBy: 'started_at');
+    return rows.map(TestResultRecord.fromRow).toList();
+  }
+
+  /// Rezultatele unui test în timp (cele mai noi primele), pentru comparații și grafice.
+  Future<List<TestResultRecord>> resultsOf(String test, {required bool simulated, int limit = 30, String? userId}) async {
+    final rows = await _db.rawQuery(
+      '''SELECT r.* FROM test_results r JOIN sessions s ON s.id = r.session_id
+         WHERE r.test = ? AND s.simulated = ? AND s.user_id = ? AND s.ended_at IS NOT NULL ORDER BY r.started_at DESC LIMIT ?''',
+      [test, simulated ? 1 : 0, userId ?? this.userId, limit],
+    );
+    return rows.map(TestResultRecord.fromRow).toList();
+  }
+
+  /// Eșantioanele unei perioade (pentru sumele pe zi, săptămână, lună).
+  Future<List<SampleRecord>> samplesBetween(DateTime from, DateTime to, {required bool simulated, String? userId}) async {
+    final rows = await _db.rawQuery(
+      '''SELECT x.* FROM samples x JOIN sessions s ON s.id = x.session_id
+         WHERE s.simulated = ? AND s.user_id = ? AND s.ended_at IS NOT NULL AND x.t >= ? AND x.t < ? ORDER BY x.t''',
+      [simulated ? 1 : 0, userId ?? this.userId, from.millisecondsSinceEpoch, to.millisecondsSinceEpoch],
+    );
+    return rows.map(SampleRecord.fromRow).toList();
+  }
 
   Future<void> addSamples(int sessionId, List<SampleRecord> samples) async {
     final batch = _db.batch();
@@ -108,11 +278,11 @@ class AppDatabase {
   }
 
   /// Sesiunile încheiate, cele mai noi primele. Sesiunile simulate și cele reale nu se amestecă.
-  Future<List<SessionRecord>> sessions({required bool simulated, DateTime? since, int limit = 200}) async {
+  Future<List<SessionRecord>> sessions({required bool simulated, DateTime? since, int limit = 200, String? userId}) async {
     final rows = await _db.query(
       'sessions',
-      where: 'ended_at IS NOT NULL AND simulated = ?${since != null ? ' AND started_at >= ?' : ''}',
-      whereArgs: [simulated ? 1 : 0, if (since != null) since.millisecondsSinceEpoch],
+      where: 'ended_at IS NOT NULL AND simulated = ? AND user_id = ?${since != null ? ' AND started_at >= ?' : ''}',
+      whereArgs: [simulated ? 1 : 0, userId ?? this.userId, if (since != null) since.millisecondsSinceEpoch],
       orderBy: 'started_at DESC',
       limit: limit,
     );
