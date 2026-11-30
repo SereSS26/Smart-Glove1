@@ -44,11 +44,11 @@ class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const _TextPage(
+  Widget build(BuildContext context) => _TextPage(
     title: S.about,
     sections: [
       (S.disclaimerTitle, S.disclaimerBody),
-      ('Datele tale', S.dataStaysLocal),
+      ('Datele tale', S.dataPolicy),
       ('Ce măsoară', 'Frecvența tremorului (în Hz), intensitatea lui pe o scară de la 0 la 100 și cât de îndoit e fiecare deget.'),
       (S.appTitle, S.aboutVersion),
     ],

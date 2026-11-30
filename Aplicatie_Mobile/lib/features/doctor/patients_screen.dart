@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../app.dart' show showMessage;
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -59,6 +60,15 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     onOpen: wide ? () => setState(() => _selected = s.patient) : null,
   );
 
+  /// Pacientul își vede codul în Setări › Profil; medicul îl scrie aici.
+  Future<void> _addPatient(BuildContext context) async {
+    final added = await showDialog<bool>(context: context, builder: (_) => const _AddPatientDialog());
+    if (added == true) {
+      ref.invalidate(patientSummariesProvider);
+      showMessage('Pacientul a fost adăugat.');
+    }
+  }
+
   Widget _list(BuildContext context, {required bool wide}) {
     final user = ref.watch(authProvider);
     final async = ref.watch(patientSummariesProvider);
@@ -101,6 +111,14 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
             ),
           ],
         ),
+        if (ref.watch(clinicProvider).canLink) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: () => _addPatient(context),
+            icon: const Icon(Symbols.person_add_rounded),
+            label: const Text('Adaugă pacient cu codul lui'),
+          ),
+        ],
         const SizedBox(height: 12),
         TextField(
           onChanged: (v) => setState(() => _query = v),
@@ -212,7 +230,7 @@ class PatientCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('${p.name}, ${p.age} ani', style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        Text(p.nameAndAge, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                         Text(p.diagnosis, style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
                       ],
                     ),
@@ -266,6 +284,75 @@ class PatientCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _AddPatientDialog extends ConsumerStatefulWidget {
+  const _AddPatientDialog();
+
+  @override
+  ConsumerState<_AddPatientDialog> createState() => _AddPatientDialogState();
+}
+
+class _AddPatientDialogState extends ConsumerState<_AddPatientDialog> {
+  final _code = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(clinicProvider).linkPatient(_code.text);
+      if (mounted) Navigator.pop(context, true);
+    } on ClinicException catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Adaugă pacient'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Pacientul găsește codul în aplicația lui, la Setări › Profil.',
+            style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _code,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            autocorrect: false,
+            style: const TextStyle(fontSize: 22, letterSpacing: 2, fontWeight: FontWeight.w800),
+            decoration: InputDecoration(hintText: 'K7P-3QX', errorText: _error, errorMaxLines: 3),
+            onSubmitted: (_) => _submit(),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Renunță')),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
+          onPressed: _busy ? null : _submit,
+          child: Text(_busy ? 'Se caută…' : 'Adaugă'),
+        ),
+      ],
     );
   }
 }

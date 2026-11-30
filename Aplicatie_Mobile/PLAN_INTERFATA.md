@@ -18,7 +18,7 @@ Toate cele 10 etape (0–9) sunt făcute în cod: `flutter analyze` nu are probl
 - mănușa reală prin Wi-Fi, 10 minute;
 - 20 de atingeri la tapping.
 
-Supabase vine după autorizarea conectorului din `/mcp`.
+Supabase: planul aprobat e în `PLAN_SUPABASE.md`.
 
 ## Context
 Aplicația merge funcțional: Live, sesiuni, istoric, alerte și date reale de la mănușă prin USB. Arată însă ca un prototip: paleta albastră din machetele vechi, un singur utilizator, 3 file. Acum vrei un aspect profesionist și prietenos, în roz medical, cu autentificare pe tot ecranul și două roluri:
@@ -505,6 +505,7 @@ Fiecare etapă se încheie cu o aplicație care merge. La final îți dau mesaju
 - *Tu verifici:* lista de accesibilitate și capturile.
 
 ## 7. Mai târziu: Supabase sau Firebase
+> Înlocuit de `PLAN_SUPABASE.md` (22 noiembrie 2026), cu Supabase ales.
 - Recomand **Supabase**. Relația medic–pacient și sumele pe zile se scriu natural în SQL, iar regula „fiecare medic vede doar pacienții lui” stă direct în bază (RLS). Firebase merge și el, dar relațiile și rapoartele sunt mai incomode acolo.
 - Se înlocuiesc doar implementările din spatele interfețelor: `AuthRepository`, `ClinicRepository` și sincronizarea sesiunilor, testelor și medicamentelor. Ecranele rămân.
 - Atunci apar: crearea contului, „Ai uitat parola?”, legarea pacientului de medic printr-un cod, notificări către medic (push).

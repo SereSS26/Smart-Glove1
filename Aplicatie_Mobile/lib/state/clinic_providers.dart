@@ -1,15 +1,32 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
+import '../core/backend.dart';
+
+import '../data/care_team.dart';
 import '../data/clinic_repository.dart';
 import '../data/demo_clinic.dart';
 import '../data/medications.dart';
+import '../data/supabase_clinic.dart';
 import '../services/history_stats.dart';
 import 'providers.dart';
 import 'reminder_providers.dart';
 
+/// Cu server: pacienții legați de medic, citiți din Supabase. Fără: clinica demo.
 final clinicProvider = Provider<ClinicRepository>(
-  (ref) => DemoClinic(ref.watch(databaseProvider), threshold: ref.watch(settingsProvider.select((s) => s.alertThreshold))),
+  (ref) => Backend.enabled
+      ? SupabaseClinic(Supabase.instance.client)
+      : DemoClinic(ref.watch(databaseProvider), threshold: ref.watch(settingsProvider.select((s) => s.alertThreshold))),
 );
+
+/// Medicii pacientului (doar cu server).
+final careTeamProvider = Provider<CareTeam?>((ref) => Backend.enabled ? CareTeam(Supabase.instance.client) : null);
+
+final myDoctorsProvider = FutureProvider.autoDispose<List<CareDoctor>>((ref) async {
+  ref.watch(authProvider);
+  final team = ref.watch(careTeamProvider);
+  return team == null ? const <CareDoctor>[] : team.doctors();
+});
 
 /// Cardurile din lista medicului, cei de urmărit primii.
 final patientSummariesProvider = FutureProvider.autoDispose<List<PatientSummary>>((ref) async {
@@ -20,15 +37,9 @@ final patientSummariesProvider = FutureProvider.autoDispose<List<PatientSummary>
   final now = DateTime.now();
   final from = DateTime(now.year, now.month, now.day - 20);
   final to = DateTime(now.year, now.month, now.day + 1);
-  final out = <PatientSummary>[];
-  for (final p in await clinic.patients()) {
-    out.add(
-      summarize(
-        await clinic.record(p.id, from: from, to: to),
-        now: now,
-      ),
-    );
-  }
+  final out = await Future.wait([
+    for (final p in await clinic.patients()) clinic.record(p.id, from: from, to: to).then((r) => summarize(r, now: now)),
+  ]);
   out.sort((a, b) {
     if (a.needsAttention != b.needsAttention) return a.needsAttention ? -1 : 1;
     return a.patient.name.compareTo(b.patient.name);

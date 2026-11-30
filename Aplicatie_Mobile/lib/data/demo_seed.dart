@@ -166,7 +166,7 @@ Future<int> addDemoMonths(AppDatabase db, {required int threshold, int days = 90
 /// Rivotril seara, reminderul de test și dozele din ultimele [days] zile (cam 9 din 10 luate).
 /// Nu face nimic dacă pacientul are deja medicamente.
 Future<void> addDemoMedications(AppDatabase db, {int days = 90, DateTime? now, int seed = 21}) async {
-  final repo = MedicationRepository(db.raw);
+  final repo = MedicationRepository(db.raw, userId: db.userId);
   if ((await repo.medications(activeOnly: false)).isNotEmpty) return;
   final random = Random(seed + 1);
   final today = now ?? DateTime.now();

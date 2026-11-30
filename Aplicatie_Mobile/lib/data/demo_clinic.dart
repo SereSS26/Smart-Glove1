@@ -34,7 +34,7 @@ class _Profile {
 
 /// Clinica demo: 4 pacienți fictivi, generați la fel la fiecare pornire, plus Ion Popescu cu datele de pe telefon.
 /// Nu sunt date reale; dispar odată cu Supabase.
-class DemoClinic implements ClinicRepository {
+class DemoClinic extends ClinicRepository {
   DemoClinic(this._db, {DateTime Function()? clock, this.threshold = 60}) : _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
@@ -137,8 +137,11 @@ class DemoClinic implements ClinicRepository {
     ),
   ];
 
+  /// Cei 4 pacienți fictivi (fără Ion Popescu); folosiți și de scriptul care pune conturile demo pe server.
+  static List<ClinicPatient> get demoPatients => [for (final p in _profiles) p.patient];
+
   @override
-  Future<List<ClinicPatient>> patients() async => [for (final p in _profiles) p.patient, localPatient];
+  Future<List<ClinicPatient>> patients() async => [...demoPatients, localPatient];
 
   @override
   Future<PatientRecord> record(String patientId, {required DateTime from, required DateTime to}) async {

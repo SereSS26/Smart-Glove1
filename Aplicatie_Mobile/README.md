@@ -11,6 +11,13 @@ flutter test             # testele automate
 flutter build apk --release
 ```
 
+**Cu serverul (Supabase):** conturi reale, sincronizare și medicul pe alt telefon. Comanda e aceeași, cu configurația serverului:
+```
+flutter run --dart-define-from-file=config/supabase.json
+flutter build apk --release --dart-define-from-file=config/supabase.json
+```
+Fără `--dart-define-from-file`, aplicația pornește cu conturile demo scrise în cod și clinica demo (așa rulează și testele). Planul și pașii: [PLAN_SUPABASE.md](PLAN_SUPABASE.md). Migrările bazei stau în `supabase/migrations/`.
+
 APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se poate instala direct pe orice telefon Android 7+.
 
 În Android Studio: deschide folderul `Aplicatie_Mobile`, alege emulatorul sau telefonul și apasă **Run**.

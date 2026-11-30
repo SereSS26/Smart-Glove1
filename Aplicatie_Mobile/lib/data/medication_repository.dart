@@ -29,10 +29,10 @@ class MedicationRepository {
   /// Adaugă sau actualizează; întoarce medicamentul cu id.
   Future<Medication> save(Medication m) async {
     if (m.id == null) {
-      final id = await _db.insert('medications', m.toRow());
+      final id = await _db.insert('medications', _row(m));
       return m.copyWith(id: id);
     }
-    await _db.update('medications', m.toRow(), where: 'id = ?', whereArgs: [m.id]);
+    await _db.update('medications', _row(m), where: 'id = ?', whereArgs: [m.id]);
     return m;
   }
 
@@ -40,10 +40,13 @@ class MedicationRepository {
   Future<List<Medication>> saveAll(List<Medication> meds) => _db.transaction((tx) async {
     final out = <Medication>[];
     for (final m in meds) {
-      out.add(m.copyWith(id: await tx.insert('medications', m.toRow())));
+      out.add(m.copyWith(id: await tx.insert('medications', _row(m))));
     }
     return out;
   });
+
+  /// Medicamentul se salvează mereu pe contul acestui depozit (contul autentificat).
+  Map<String, Object?> _row(Medication m) => {...m.toRow(), 'user_id': userId};
 
   Future<void> delete(int id) => _db.delete('medications', where: 'id = ?', whereArgs: [id]);
 
@@ -122,10 +125,11 @@ class MedicationRepository {
 
   Future<ReminderItem> saveReminder(ReminderItem r) async {
     if (r.id == null) {
-      final id = await _db.insert('reminders', r.toRow());
-      return ReminderItem.fromRow({...r.toRow(), 'id': id});
+      final row = {...r.toRow(), 'user_id': userId};
+      final id = await _db.insert('reminders', row);
+      return ReminderItem.fromRow({...row, 'id': id});
     }
-    await _db.update('reminders', r.toRow(), where: 'id = ?', whereArgs: [r.id]);
+    await _db.update('reminders', {...r.toRow(), 'user_id': userId}, where: 'id = ?', whereArgs: [r.id]);
     return r;
   }
 

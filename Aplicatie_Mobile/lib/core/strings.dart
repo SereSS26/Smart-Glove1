@@ -1,3 +1,5 @@
+import 'backend.dart';
+
 /// Toate textele aplicației, într-un singur loc.
 abstract final class S {
   static const appTitle = 'Mănușa';
@@ -175,6 +177,11 @@ abstract final class S {
   static const disclaimerBody =
       'Aplicația nu este un dispozitiv medical și nu pune diagnostice. Valorile sunt orientative. Pentru orice decizie despre tratament, vorbește cu medicul tău.';
   static const dataStaysLocal = 'Datele rămân pe telefon. Pleacă de aici doar când trimiți tu un raport.';
+  static const dataSynced =
+      'Datele se salvează pe telefon și, când ai internet, în contul tău. Le vede doar medicul căruia îi dai codul tău, iar accesul îl poți opri oricând.';
+
+  /// Textul despre date, după cum aplicația are server sau nu.
+  static String get dataPolicy => Backend.enabled ? dataSynced : dataStaysLocal;
   static const understood = 'Am înțeles';
   static const haveGlove = 'Am mănușa';
   static const tryDemo = 'Încerc cu date simulate';

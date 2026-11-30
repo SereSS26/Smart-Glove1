@@ -15,7 +15,7 @@ class AppUser {
   /// Pacient: vârsta și diagnosticul; medic: specialitatea.
   final String details;
 
-  /// Codul pacientului pentru legarea de medic (folosit după conectarea la server).
+  /// Codul pacientului pentru legarea de medic.
   final String? code;
 
   bool get isDoctor => role == UserRole.doctor;
@@ -35,17 +35,31 @@ class AuthException implements Exception {
   String toString() => message;
 }
 
-/// Autentificarea. Ecranele lucrează doar cu interfața asta; azi conturile sunt scrise în cod
-/// ([HardcodedAuth]), mai târziu vine `SupabaseAuth`, fără ca ecranele să se schimbe.
+/// Autentificarea. Ecranele lucrează doar cu interfața asta: conturile scrise în cod
+/// ([HardcodedAuth]) când nu e server, altfel `SupabaseAuth`; ecranele nu știu diferența.
 abstract class AuthRepository {
   /// Contul ținut minte de data trecută, sau null.
   AppUser? restore();
   Future<AppUser> signIn(String email, String password, {bool remember = true});
   Future<void> signOut();
+
+  /// Se pot crea conturi noi și reseta parola (doar cu serverul).
+  bool get canRegister => false;
+
+  /// Cont nou de pacient. Rolul de medic îl dă doar administratorul.
+  Future<AppUser> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) =>
+      throw const AuthException('Conturile noi se fac doar cu serverul pornit.');
+
+  /// Trimite pe e-mail codul pentru o parolă nouă.
+  Future<void> sendResetCode(String email) => throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
+
+  /// Verifică codul primit pe e-mail, pune parola nouă și intră în cont.
+  Future<AppUser> resetPassword({required String email, required String code, required String newPassword}) =>
+      throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
 }
 
-/// Conturi demonstrative, doar pentru prototip. Dispar odată cu Supabase.
-class HardcodedAuth implements AuthRepository {
+/// Conturi demonstrative, scrise în cod: folosite când aplicația pornește fără server (de ex. în teste).
+class HardcodedAuth extends AuthRepository {
   HardcodedAuth(this._prefs);
 
   final SharedPreferences _prefs;

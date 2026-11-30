@@ -27,6 +27,7 @@ import 'services/notification_service.dart';
 import 'services/share_inbox.dart';
 import 'state/providers.dart';
 import 'state/reminder_providers.dart';
+import 'state/sync_providers.dart';
 
 final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -106,10 +107,14 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   StreamSubscription<int>? _alerts;
   StreamSubscription<NotificationResponse>? _notes;
   StreamSubscription<SharedItem>? _shared;
+  AppLifecycleListener? _lifecycle;
 
   @override
   void initState() {
     super.initState();
+    // Sincronizarea cu serverul: pornește acum și la fiecare revenire în aplicație.
+    ref.read(syncProvider);
+    _lifecycle = AppLifecycleListener(onResume: () => ref.read(syncProvider.notifier).syncNow());
     // Pornește urmărirea alertelor cât timp aplicația e deschisă.
     _alerts = ref.read(alertServiceProvider).alerts.listen(_showAlert);
     final service = ref.read(notificationsProvider);
@@ -133,6 +138,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     _alerts?.cancel();
     _notes?.cancel();
     _shared?.cancel();
+    _lifecycle?.dispose();
     super.dispose();
   }
 

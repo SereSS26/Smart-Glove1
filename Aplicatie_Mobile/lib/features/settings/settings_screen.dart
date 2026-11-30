@@ -15,6 +15,7 @@ import '../../data/settings_store.dart';
 import '../../services/feedback.dart';
 import '../../state/providers.dart';
 import '../../state/reminder_providers.dart';
+import '../../state/sync_providers.dart';
 import '../../ui/gallery_screen.dart';
 import '../../ui/ui.dart';
 import '../calibrate/calibrate_screen.dart';
@@ -58,6 +59,10 @@ class SettingsScreen extends ConsumerWidget {
       children: [
         Text(S.settingsTitle, style: Theme.of(context).textTheme.headlineMedium),
         if (user != null) ...[const SizedBox(height: 12), ProfileCard(user: user)],
+        if (ref.watch(syncProvider.select((s) => s.enabled))) ...[
+          const SizedBox(height: 12),
+          const SyncRow(),
+        ],
         label(S.gloveSection),
         SettingsGroup(
           children: [

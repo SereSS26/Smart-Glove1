@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../auth/auth.dart';
+import '../auth/supabase_auth.dart';
+import '../core/backend.dart';
 import '../core/contract.dart';
 import '../core/glove_source.dart';
 import '../core/live_packet.dart';
@@ -28,21 +31,54 @@ final scannerProvider = Provider<GloveScanner>((ref) => GloveScanner(ref.watch(b
 
 // ---- Cont ----
 
-final authRepositoryProvider = Provider<AuthRepository>((ref) => HardcodedAuth(ref.watch(prefsProvider)));
+final authRepositoryProvider = Provider<AuthRepository>(
+  (ref) => Backend.enabled ? SupabaseAuth(Supabase.instance.client, ref.watch(prefsProvider)) : HardcodedAuth(ref.watch(prefsProvider)),
+);
 
 /// Contul autentificat; null = ecranul de autentificare.
 class AuthNotifier extends Notifier<AppUser?> {
   @override
-  AppUser? build() => ref.watch(authRepositoryProvider).restore();
+  AppUser? build() => _attach(ref.watch(authRepositoryProvider).restore());
+
+  AuthRepository get _repo => ref.read(authRepositoryProvider);
 
   Future<void> signIn(String email, String password, {bool remember = true}) async {
-    state = await ref.read(authRepositoryProvider).signIn(email, password, remember: remember);
+    state = _attach(await _repo.signIn(email, password, remember: remember));
+  }
+
+  Future<void> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) async {
+    state = _attach(await _repo.signUp(name: name, age: age, diagnosis: diagnosis, email: email, password: password));
+  }
+
+  Future<void> sendResetCode(String email) => _repo.sendResetCode(email);
+
+  Future<void> resetPassword({required String email, required String code, required String newPassword}) async {
+    state = _attach(await _repo.resetPassword(email: email, code: code, newPassword: newPassword));
   }
 
   Future<void> signOut() async {
-    await ref.read(authRepositoryProvider).signOut();
-    state = null;
+    await _repo.signOut();
+    state = _attach(null);
   }
+
+  /// Baza de pe telefon lucrează cu datele contului curent. Primul pacient care intră cu un cont
+  /// de pe server preia datele vechi de pe telefon (cele ale contului demo „p-ion”), o singură dată.
+  AppUser? _attach(AppUser? user) {
+    final db = ref.read(databaseProvider);
+    db.userId = user?.id ?? AppDatabase.localPatient;
+    if (user != null && !user.isDoctor && user.id != AppDatabase.localPatient) {
+      final prefs = ref.read(prefsProvider);
+      if (prefs.getBool(_legacyKey) != true) {
+        Future(() async {
+          await prefs.setBool(_legacyKey, true);
+          if (await db.claimLegacy(user.id) > 0) ref.invalidate(historyProvider);
+        });
+      }
+    }
+    return user;
+  }
+
+  static const _legacyKey = 'db.legacyClaimed';
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);

@@ -25,7 +25,12 @@ class ClinicPatient {
   final bool local;
 
   String get initials => name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join().toUpperCase();
-  String get details => '$age ani · $diagnosis';
+
+  /// „68 ani · boala Parkinson”; vârsta 0 înseamnă necunoscută.
+  String get details => [if (age > 0) '$age ani', if (diagnosis.isNotEmpty) diagnosis].join(' · ');
+
+  /// „Ion Popescu, 68 ani” sau doar numele, dacă vârsta nu e cunoscută.
+  String get nameAndAge => age > 0 ? '$name, $age ani' : name;
 }
 
 /// Tot ce are medicul despre un pacient într-un interval.
@@ -55,10 +60,24 @@ class PatientRecord {
   ];
 }
 
-/// Unde citește medicul. Acum: [DemoClinic]. Cu Supabase: o implementare care citește din server.
+/// Unde citește medicul: [DemoClinic] fără server, `SupabaseClinic` cu server.
 abstract class ClinicRepository {
   Future<List<ClinicPatient>> patients();
   Future<PatientRecord> record(String patientId, {required DateTime from, required DateTime to});
+
+  /// Medicul își poate adăuga pacienți după cod (doar cu serverul).
+  bool get canLink => false;
+
+  /// Adaugă pacientul cu [code] (ex. „K7P-3QX”); eroare cu mesaj în română dacă nu merge.
+  Future<void> linkPatient(String code) => throw const ClinicException('Pacienții se adaugă doar cu serverul pornit.');
+}
+
+/// Eroare cu mesaj gata de afișat.
+class ClinicException implements Exception {
+  const ClinicException(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }
 
 /// Rezumatul de pe cardul pacientului: tendința pe 7 zile și de ce trebuie urmărit.
@@ -132,15 +151,16 @@ const localPatient = ClinicPatient(id: AppDatabase.localPatient, name: 'Ion Pope
 
 /// Citește datele lui Ion din baza locală: întâi cele reale; dacă nu are, pe cele demo (simulate).
 Future<PatientRecord> localRecord(AppDatabase db, {required DateTime from, required DateTime to, int threshold = 60}) async {
-  var samples = await db.samplesBetween(from, to, simulated: false);
+  const ion = AppDatabase.localPatient;
+  var samples = await db.samplesBetween(from, to, simulated: false, userId: ion);
   var simulated = false;
   if (samples.isEmpty) {
-    samples = await db.samplesBetween(from, to, simulated: true);
+    samples = await db.samplesBetween(from, to, simulated: true, userId: ion);
     simulated = samples.isNotEmpty;
   }
-  final sessions = (await db.sessions(simulated: simulated, since: from)).where((s) => s.startedAt.isBefore(to)).toList();
-  final taps = (await db.resultsOf(TestKind.tappingGlove.id, simulated: simulated, limit: 30)).reversed.map((r) => r.value).toList();
-  final repo = MedicationRepository(db.raw);
+  final sessions = (await db.sessions(simulated: simulated, since: from, userId: ion)).where((s) => s.startedAt.isBefore(to)).toList();
+  final taps = (await db.resultsOf(TestKind.tappingGlove.id, simulated: simulated, limit: 30, userId: ion)).reversed.map((r) => r.value).toList();
+  final repo = MedicationRepository(db.raw, userId: ion);
   return PatientRecord(
     patient: ClinicPatient(
       id: localPatient.id,

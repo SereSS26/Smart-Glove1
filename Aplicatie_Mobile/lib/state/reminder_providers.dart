@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/db/app_database.dart';
 import '../data/db/models.dart';
 import '../data/medication_repository.dart';
 import '../data/medications.dart';
@@ -9,7 +10,10 @@ import 'providers.dart';
 /// „Trimite către Mănușa”: text sau poze din alte aplicații.
 final shareInboxProvider = Provider<ShareInbox>((_) => ShareInbox());
 
-final medicationRepositoryProvider = Provider<MedicationRepository>((ref) => MedicationRepository(ref.watch(databaseProvider).raw));
+final medicationRepositoryProvider = Provider<MedicationRepository>((ref) {
+  final user = ref.watch(authProvider);
+  return MedicationRepository(ref.watch(databaseProvider).raw, userId: user?.id ?? AppDatabase.localPatient);
+});
 
 /// Crește la orice schimbare de medicamente, doze sau remindere; cine afișează astfel de date îl urmărește.
 class MedsVersion extends Notifier<int> {

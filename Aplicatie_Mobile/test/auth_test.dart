@@ -106,6 +106,31 @@ void main() {
       expect(find.text('E-mailul sau parola nu se potrivesc.'), findsOneWidget);
     });
 
+    testWidgets('„Ieși din cont” din cartonașul de profil, cu confirmare, duce la autentificare', (tester) async {
+      await pump(tester, {'authUserId': 'd-pavel'});
+      Future<void> settle() async {
+        for (var i = 0; i < 8; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      await settle();
+      await tester.tap(find.text('Setări').last);
+      await settle();
+      // Sus, în profil, și jos, la capătul listei.
+      expect(find.text('Ieși din cont'), findsWidgets);
+      await tester.tap(find.text('Ieși din cont').first);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Ieși din cont?'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Ieși din cont'));
+      await settle();
+      expect(find.text('Bine ai venit'), findsOneWidget);
+      expect((await SharedPreferences.getInstance()).getString('authUserId'), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+    });
+
     for (final b in [Brightness.light, Brightness.dark]) {
       testWidgets('medicul vede aplicația lui, cu 3 file (${b.name})', (tester) async {
         await pump(tester, {'authUserId': 'd-pavel', 'themeMode': b == Brightness.dark ? 2 : 1});

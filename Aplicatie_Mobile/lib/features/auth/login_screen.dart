@@ -9,9 +9,12 @@ import '../../core/theme.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import '../../services/feedback.dart';
+import 'register_screen.dart';
+import 'reset_password_screen.dart';
 
 /// Autentificarea, pe tot ecranul: fundal roz, sigla și un card cu e-mail și parolă.
-/// Butoanele „Conturi demo” completează și intră dintr-o apăsare (dispar odată cu Supabase).
+/// Butoanele „Conturi demo” completează și intră dintr-o apăsare. Cu serverul pornit apar și
+/// „Creează cont” și „Ai uitat parola?”.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
 
@@ -50,6 +53,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       if (mounted) setState(() => _busy = false);
     }
   }
+
+  void _open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
 
   void _demo(AppUser user) {
     _email.text = user.email;
@@ -196,6 +201,19 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             const SizedBox(height: 6),
             GradientButton(label: _busy ? 'Se verifică…' : 'Intră', onPressed: _busy ? null : _signIn, height: 60),
+            if (ref.watch(authRepositoryProvider).canRegister) ...[
+              const SizedBox(height: 6),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  TextButton(
+                    onPressed: _busy ? null : () => _open(ResetPasswordScreen(email: _email.text.trim())),
+                    child: const Text('Ai uitat parola?'),
+                  ),
+                  TextButton(onPressed: _busy ? null : () => _open(const RegisterScreen()), child: const Text('Creează cont')),
+                ],
+              ),
+            ],
             const SizedBox(height: 14),
             Row(
               children: [

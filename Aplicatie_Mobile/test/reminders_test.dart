@@ -206,6 +206,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final t = DateTime.now();
     final nowHm = hm(t.hour, t.minute);
+    final later = t.hour <= 21 ? hm(t.hour + 2, t.minute) : '23:59';
     final db = await tester.runAsync(() async {
       final db = await AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi);
       final repo = MedicationRepository(db.raw);
@@ -220,7 +221,8 @@ void main() {
         ),
       );
       await repo.save(
-        Medication(name: 'Rivotril', strength: '0,5 mg', dose: 0.5, times: const ['22:00'], stock: 28, color: 4, createdAt: t),
+        // A doua doză trebuie să fie „mai târziu” (fără „Am luat”), oricât ar fi ceasul: cel puțin 30 min după acum.
+        Medication(name: 'Rivotril', strength: '0,5 mg', dose: 0.5, times: [later], stock: 28, color: 4, createdAt: t),
       );
       await repo.saveReminder(const ReminderItem(kind: ReminderKind.test, title: 'Evaluare completă', time: '10:00'));
       return db;
