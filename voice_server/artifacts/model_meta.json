@@ -1,0 +1,54 @@
+{
+  "dataset": "birgermoell/Italian_Parkinsons_Voice_and_Speech",
+  "task": "sustained_vowels",
+  "samples": 495,
+  "pd_samples": 275,
+  "healthy_samples": 220,
+  "unique_speakers": 46,
+  "feature_count": 49,
+  "best_model": "svm_rbf",
+  "cv_metrics": {
+    "roc_auc": 0.9989,
+    "accuracy": 0.9818,
+    "f1": 0.9836,
+    "sensitivity": 0.9818,
+    "specificity": 0.9818
+  },
+  "all_candidates": {
+    "extra_trees": {
+      "roc_auc": 0.9852,
+      "accuracy": 0.9354,
+      "f1": 0.9405,
+      "sensitivity": 0.92,
+      "specificity": 0.9545
+    },
+    "random_forest": {
+      "roc_auc": 0.9775,
+      "accuracy": 0.9293,
+      "f1": 0.9353,
+      "sensitivity": 0.92,
+      "specificity": 0.9409
+    },
+    "gradient_boosting": {
+      "roc_auc": 0.9651,
+      "accuracy": 0.9253,
+      "f1": 0.9324,
+      "sensitivity": 0.9273,
+      "specificity": 0.9227
+    },
+    "svm_rbf": {
+      "roc_auc": 0.9989,
+      "accuracy": 0.9818,
+      "f1": 0.9836,
+      "sensitivity": 0.9818,
+      "specificity": 0.9818
+    },
+    "logreg": {
+      "roc_auc": 0.9813,
+      "accuracy": 0.9697,
+      "f1": 0.9727,
+      "sensitivity": 0.9709,
+      "specificity": 0.9682
+    }
+  }
+}

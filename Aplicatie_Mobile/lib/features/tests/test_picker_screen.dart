@@ -12,6 +12,7 @@ import '../../state/providers.dart';
 import '../session/session_screen.dart';
 import 'test_runner_screen.dart';
 import 'test_widgets.dart';
+import 'voice_test_screen.dart';
 
 /// Ultimul rezultat al fiecărui test (pentru „ultima dată: 42”).
 final lastResultsProvider = FutureProvider.autoDispose<Map<TestKind, TestResultRecord>>((ref) async {
@@ -35,8 +36,12 @@ class TestPickerScreen extends ConsumerWidget {
     final connected = ref.watch(connectionProvider).value == GloveConnection.connected && !ref.watch(liveProvider).stale;
 
     void run(List<TestKind> tests) {
+      if (tests.length == 1 && tests.first == TestKind.voice) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const VoiceTestScreen()));
+        return;
+      }
       if (tests.any((t) => t.needsGlove) && !connected) {
-        showMessage('Conectează mănușa ca să faci testul. Tapping pe ecran merge și fără ea.');
+        showMessage('Conectează mănușa ca să faci testul. Tapping pe ecran și testul vocal merg și fără ea.');
         return;
       }
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => TestRunnerScreen(tests: tests)));

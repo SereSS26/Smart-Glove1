@@ -13,6 +13,7 @@ IconData testIcon(TestKind t) => switch (t) {
   TestKind.kinetic => Symbols.touch_app_rounded,
   TestKind.tappingGlove => Symbols.pinch_rounded,
   TestKind.tappingScreen => Symbols.smartphone_rounded,
+  TestKind.voice => Symbols.mic_rounded,
 };
 
 /// Eticheta scurtă din evaluare („1 · Repaus”).
@@ -22,10 +23,11 @@ String testShortName(TestKind t) => switch (t) {
   TestKind.kinetic => 'În mișcare',
   TestKind.tappingGlove => 'Tapping',
   TestKind.tappingScreen => 'Tapping pe ecran',
+  TestKind.voice => 'Voce',
 };
 
 /// Rezultatul pe scurt: „42” sau „3,2 atingeri/s”.
-String formatTestValue(TestKind t, double v) => t.isTremor ? '${v.round()}' : '${v.toStringAsFixed(1).replaceAll('.', ',')} atingeri/s';
+String formatTestValue(TestKind t, double v) => t.isScore ? '${v.round()}' : '${v.toStringAsFixed(1).replaceAll('.', ',')} atingeri/s';
 
 /// Inelul de timp al testului: se golește pe măsură ce trec secundele.
 class CountdownRing extends StatelessWidget {

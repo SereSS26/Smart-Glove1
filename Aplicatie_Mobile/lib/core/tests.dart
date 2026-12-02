@@ -18,6 +18,13 @@ enum TestKind {
     'Atinge pe rând cele două cercuri, cât de repede poți. Merge și fără mănușă.',
     20,
     HandState.action,
+  ),
+  voice(
+    'voice',
+    'Tremor vocal (AI)',
+    'Spune „Aaaa” pe un ton constant timp de 5 secunde, cu telefonul aproape.',
+    5,
+    HandState.rest,
   );
 
   const TestKind(this.id, this.title, this.instruction, this.seconds, this.state);
@@ -30,10 +37,12 @@ enum TestKind {
 
   bool get isTremor => this == rest || this == postural || this == kinetic;
   bool get isTapping => this == tappingGlove || this == tappingScreen;
-  bool get needsGlove => this != tappingScreen;
+  bool get isVoice => this == voice;
+  bool get isScore => isTremor || isVoice;
+  bool get needsGlove => this != tappingScreen && this != voice;
 
   /// Unitatea rezultatului: indicele 0–100 sau atingeri pe secundă.
-  String get unit => isTremor ? '' : 'atingeri/s';
+  String get unit => isScore ? '' : 'atingeri/s';
 
   /// Evaluarea completă: primele 4 teste, la rând (cam 3 minute cu instrucțiunile).
   static const assessment = [rest, postural, kinetic, tappingGlove];

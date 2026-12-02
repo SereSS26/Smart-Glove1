@@ -63,6 +63,7 @@ class SimulatedGlove implements GloveSource {
     TestKind.kinetic: _Phase(1, 47, 4.6, HandState.action),
     TestKind.tappingGlove: _Phase(1, 24, 0, HandState.action),
     TestKind.tappingScreen: _Phase(1, 30, 4.7, HandState.rest),
+    TestKind.voice: _Phase(1, 20, 0, HandState.rest),
   };
 
   @override

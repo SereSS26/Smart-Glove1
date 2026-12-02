@@ -13,6 +13,7 @@ import '../../core/widgets.dart';
 import '../../data/demo_seed.dart';
 import '../../data/settings_store.dart';
 import '../../services/feedback.dart';
+import '../../services/voice_api.dart';
 import '../../state/providers.dart';
 import '../../state/reminder_providers.dart';
 import '../../state/sync_providers.dart';
@@ -192,6 +193,12 @@ class SettingsScreen extends ConsumerWidget {
                   showMessage(S.demoDataAdded);
                 },
               ),
+            NavRow(
+              icon: Symbols.graphic_eq_rounded,
+              title: 'Server analiză vocală (AI)',
+              subtitle: settings.voiceServerUrl,
+              onTap: () => _editVoiceServer(context, settings.voiceServerUrl, (u) => notifier.update((s) => s.copyWith(voiceServerUrl: u))),
+            ),
             NavRow(icon: Symbols.menu_book_rounded, title: S.instructions, onTap: () => _open(context, const InstructionsScreen())),
             NavRow(
               icon: Symbols.info_rounded,
@@ -212,5 +219,50 @@ class SettingsScreen extends ConsumerWidget {
         const LogoutButton(),
       ],
     );
+  }
+
+  Future<void> _editVoiceServer(BuildContext context, String current, ValueChanged<String> onSave) async {
+    final controller = TextEditingController(text: current);
+    await showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('Server analiză vocală (AI)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Adresă FastAPI (ex. http://127.0.0.1:8000 prin adb reverse, http://10.0.2.2:8000 pe emulator sau IP-ul PC-ului în Wi-Fi):',
+              style: TextStyle(fontSize: 14),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: controller,
+              keyboardType: TextInputType.url,
+              decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'http://127.0.0.1:8000'),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () async {
+              final ok = await const VoiceApiClient().checkHealth(controller.text);
+              showMessage(ok ? 'Serverul vocal este activ!' : 'Nu mă pot conecta la server.');
+            },
+            child: const Text('Testează'),
+          ),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text(S.cancel)),
+          FilledButton(
+            onPressed: () {
+              final v = controller.text.trim();
+              if (v.isNotEmpty) onSave(v);
+              Navigator.pop(c);
+            },
+            child: const Text('Salvează'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
   }
 }

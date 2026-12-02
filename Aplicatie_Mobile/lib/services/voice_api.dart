@@ -1,0 +1,115 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+/// Rezultatul analizei vocale întors de serverul FastAPI.
+class VoiceAnalysisResult {
+  const VoiceAnalysisResult({
+    required this.voiceTremorIndex,
+    required this.parkinsonProbability,
+    required this.severity,
+    required this.jitterPct,
+    required this.shimmerPct,
+    required this.hnrDb,
+    required this.f0Hz,
+    required this.durationSec,
+    required this.model,
+  });
+
+  final int voiceTremorIndex;
+  final double parkinsonProbability;
+  final String severity;
+  final double jitterPct;
+  final double shimmerPct;
+  final double hnrDb;
+  final double f0Hz;
+  final double durationSec;
+  final String model;
+
+  factory VoiceAnalysisResult.fromJson(Map<String, dynamic> json) {
+    final m = (json['metrics'] as Map<String, dynamic>?) ?? const {};
+    return VoiceAnalysisResult(
+      voiceTremorIndex: (json['voice_tremor_index'] as num).round().clamp(0, 100),
+      parkinsonProbability: (json['parkinson_probability'] as num).toDouble(),
+      severity: (json['severity'] as String?) ?? 'Normal',
+      jitterPct: (m['jitter_pct'] as num?)?.toDouble() ?? 0.0,
+      shimmerPct: (m['shimmer_pct'] as num?)?.toDouble() ?? 0.0,
+      hnrDb: (m['hnr_db'] as num?)?.toDouble() ?? 0.0,
+      f0Hz: (m['f0_hz'] as num?)?.toDouble() ?? 0.0,
+      durationSec: (m['duration_sec'] as num?)?.toDouble() ?? 0.0,
+      model: (json['model'] as String?) ?? 'unknown',
+    );
+  }
+
+  Map<String, num> toMetrics() => {
+        'jitter_pct': jitterPct,
+        'shimmer_pct': shimmerPct,
+        'hnr_db': hnrDb,
+        'f0_hz': f0Hz,
+        'duration_sec': durationSec,
+        'prob': parkinsonProbability,
+      };
+}
+
+class VoiceApiException implements Exception {
+  const VoiceApiException(this.message);
+  final String message;
+
+  @override
+  String toString() => message;
+}
+
+/// Client HTTP pentru serverul Python de analiză vocală (`voice_server/app.py`).
+class VoiceApiClient {
+  const VoiceApiClient();
+
+  String _normalize(String baseUrl) => baseUrl.trim().replaceAll(RegExp(r'/+$'), '');
+
+  Future<bool> checkHealth(String baseUrl) async {
+    final url = _normalize(baseUrl);
+    if (url.isEmpty) return false;
+    try {
+      final resp = await http.get(Uri.parse('$url/health')).timeout(const Duration(seconds: 4));
+      if (resp.statusCode != 200) return false;
+      final data = jsonDecode(resp.body) as Map<String, dynamic>;
+      return data['status'] == 'ok';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<VoiceAnalysisResult> analyzeWav(String baseUrl, String filePath) async {
+    final url = _normalize(baseUrl);
+    if (url.isEmpty) {
+      throw const VoiceApiException('Configurează adresa serverului vocal în Setări.');
+    }
+    if (!await File(filePath).exists()) {
+      throw const VoiceApiException('Fișierul audio nu a fost găsit.');
+    }
+
+    final req = http.MultipartRequest('POST', Uri.parse('$url/analyze-voice'));
+    req.files.add(await http.MultipartFile.fromPath('file', filePath));
+
+    late http.StreamedResponse streamed;
+    try {
+      streamed = await req.send().timeout(const Duration(seconds: 20));
+    } catch (_) {
+      throw VoiceApiException('Nu mă pot conecta la serverul vocal ($url). Verifică dacă e pornit.');
+    }
+
+    final body = await streamed.stream.bytesToString();
+    if (streamed.statusCode != 200) {
+      try {
+        final err = jsonDecode(body) as Map<String, dynamic>;
+        throw VoiceApiException((err['detail'] as String?) ?? 'Eroare server (${streamed.statusCode}).');
+      } catch (e) {
+        if (e is VoiceApiException) rethrow;
+        throw VoiceApiException('Eroare server (${streamed.statusCode}).');
+      }
+    }
+
+    final data = jsonDecode(body) as Map<String, dynamic>;
+    return VoiceAnalysisResult.fromJson(data);
+  }
+}

@@ -218,8 +218,14 @@ class _TestResults extends StatelessWidget {
             Builder(
               builder: (context) {
                 final k = TestKind.byId(r.test);
-                final tremor = k?.isTremor ?? true;
-                final value = tremor ? r.value.round() : null;
+                final isVoice = k == TestKind.voice;
+                final tremor = k?.isTremor ?? (!isVoice);
+                final value = (tremor || isVoice) ? r.value.round() : null;
+                final subtitle = isVoice
+                    ? 'Jitter ${(r.metrics['jitter_pct'] ?? 0).toStringAsFixed(2)}% · Shimmer ${(r.metrics['shimmer_pct'] ?? 0).toStringAsFixed(2)}% · HNR ${(r.metrics['hnr_db'] ?? 0).toStringAsFixed(1)} dB'
+                    : tremor
+                        ? 'maxim ${r.metrics['max'] ?? '—'} · ${(r.metrics['freq'] ?? 0) > 0 ? '${Fmt.hz((r.metrics['freq']!).toDouble())} Hz' : 'fără tremor măsurabil'}'
+                        : '${r.metrics['taps'] ?? 0} atingeri · ${r.value.toStringAsFixed(1).replaceAll('.', ',')} atingeri/s';
                 return ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
                   child: Row(
@@ -230,9 +236,7 @@ class _TestResults extends StatelessWidget {
                           children: [
                             Text(k?.title ?? r.test, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                             Text(
-                              tremor
-                                  ? 'maxim ${r.metrics['max'] ?? '—'} · ${(r.metrics['freq'] ?? 0) > 0 ? '${Fmt.hz((r.metrics['freq']!).toDouble())} Hz' : 'fără tremor măsurabil'}'
-                                  : '${r.metrics['taps'] ?? 0} atingeri · ${r.value.toStringAsFixed(1).replaceAll('.', ',')} atingeri/s',
+                              subtitle,
                               style: TextStyle(fontSize: 15, color: AppColors.textMuted),
                             ),
                           ],

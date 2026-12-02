@@ -35,7 +35,10 @@ class AppSettings {
     this.lastCalibration,
     this.wifiHost,
     this.wifiName,
+    this.voiceServerUrl = defaultVoiceServerUrl,
   });
+
+  static const defaultVoiceServerUrl = 'http://127.0.0.1:8000';
 
   final DataSource source;
 
@@ -53,6 +56,9 @@ class AppSettings {
   /// Adresa mănușii în rețea (ex. 192.168.1.37) și numele ei (ex. Manusa-38E0).
   final String? wifiHost;
   final String? wifiName;
+
+  /// Adresa serverului Python FastAPI pentru analiza tremorului vocal.
+  final String voiceServerUrl;
 
   /// Datele sunt simulate: sesiunile se marchează și nu se amestecă cu cele reale.
   bool get demoMode => source == DataSource.demo;
@@ -72,6 +78,7 @@ class AppSettings {
     DateTime? lastCalibration,
     String? wifiHost,
     String? wifiName,
+    String? voiceServerUrl,
   }) => AppSettings(
     source: source ?? this.source,
     alertThreshold: alertThreshold ?? this.alertThreshold,
@@ -83,6 +90,7 @@ class AppSettings {
     lastCalibration: lastCalibration ?? this.lastCalibration,
     wifiHost: wifiHost ?? this.wifiHost,
     wifiName: wifiName ?? this.wifiName,
+    voiceServerUrl: voiceServerUrl ?? this.voiceServerUrl,
   );
 }
 
@@ -111,6 +119,7 @@ class SettingsStore {
       lastCalibration: cal == null ? null : DateTime.fromMillisecondsSinceEpoch(cal),
       wifiHost: _prefs.getString('wifiHost'),
       wifiName: _prefs.getString('wifiName'),
+      voiceServerUrl: _prefs.getString('voiceServerUrl') ?? AppSettings.defaultVoiceServerUrl,
     );
   }
 
@@ -125,5 +134,6 @@ class SettingsStore {
     if (s.lastCalibration != null) await _prefs.setInt('lastCalibration', s.lastCalibration!.millisecondsSinceEpoch);
     if (s.wifiHost != null) await _prefs.setString('wifiHost', s.wifiHost!);
     if (s.wifiName != null) await _prefs.setString('wifiName', s.wifiName!);
+    await _prefs.setString('voiceServerUrl', s.voiceServerUrl);
   }
 }

@@ -12,3 +12,8 @@ Aplicatie_Mobile/build
 Aplicatie_Mobile/.dart_tool
 Aplicatie_Mobile/android/.gradle
 *.nosync/
+
+# Python (serverul vocal)
+__pycache__/
+*.pyc
+.venv/
