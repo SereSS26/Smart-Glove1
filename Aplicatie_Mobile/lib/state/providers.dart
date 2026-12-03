@@ -50,10 +50,13 @@ class AuthNotifier extends Notifier<AppUser?> {
     state = _attach(await _repo.signUp(name: name, age: age, diagnosis: diagnosis, email: email, password: password));
   }
 
-  Future<void> sendResetCode(String email) => _repo.sendResetCode(email);
+  Future<void> sendResetLink(String email) => _repo.sendResetLink(email);
 
-  Future<void> resetPassword({required String email, required String code, required String newPassword}) async {
-    state = _attach(await _repo.resetPassword(email: email, code: code, newPassword: newPassword));
+  /// Parola nouă, după linkul din e-mail. Închide ecranul „Parolă nouă” și intră în cont.
+  Future<void> setNewPassword(String password) async {
+    final user = await _repo.setNewPassword(password);
+    ref.read(passwordRecoveryProvider.notifier).done();
+    state = _attach(user);
   }
 
   Future<void> signOut() async {
@@ -82,6 +85,20 @@ class AuthNotifier extends Notifier<AppUser?> {
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
+
+/// Adevărat cât timp aplicația a fost deschisă din linkul de resetare și așteaptă parola nouă.
+class PasswordRecovery extends Notifier<bool> {
+  @override
+  bool build() {
+    final sub = ref.watch(authRepositoryProvider).passwordRecovery.listen((_) => state = true);
+    ref.onDispose(sub.cancel);
+    return false;
+  }
+
+  void done() => state = false;
+}
+
+final passwordRecoveryProvider = NotifierProvider<PasswordRecovery, bool>(PasswordRecovery.new);
 
 // ---- Setări ----
 

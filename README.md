@@ -35,7 +35,8 @@ Pe dosul mâinii, un ESP32 cu senzor de mișcare (MPU6050) măsoară frecvența 
 
 - Logarea cu cont folosește un server Supabase. Dacă intrarea dă eroare de conexiune, serverul e oprit temporar.
 - Fără mănușă, alege sursa **Demo** pe ecranul Live: aplicația folosește o mănușă simulată, ca să poți încerca toate ecranele.
-- Testul de tremor vocal trimite înregistrarea la serverul `voice_server`, pornit pe un calculator din aceeași rețea Wi-Fi (vezi [voice_server/README.md](voice_server/README.md)). În aplicație: **Setări › Server analiză vocală (AI)** › `http://<IP-ul calculatorului>:8000`.
+- Testul de tremor vocal trimite înregistrarea la serverul `voice_server`, pornit pe un calculator din aceeași rețea Wi-Fi (pe Mac: `voice_server/start_mac.sh`, vezi [voice_server/README.md](voice_server/README.md)). Aplicația găsește singură serverul în rețea; adresa se poate scrie și de mână, în **Setări › Server analiză vocală (AI)**.
+- Dacă înregistrarea are prea mult zgomot sau nu seamănă cu vocile pe care a învățat modelul, aplicația spune că rezultatul n-ar fi de încredere și cere o înregistrare nouă, în loc să dea un scor.
 - E o versiune de test: o versiune viitoare poate cere dezinstalarea acesteia întâi.
 
 Toate versiunile sunt în [Releases](https://github.com/SereSS26/Smart-Glove1/releases).

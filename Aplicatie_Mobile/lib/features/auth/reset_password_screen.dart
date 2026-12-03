@@ -7,8 +7,8 @@ import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import 'register_screen.dart';
 
-/// „Ai uitat parola?”: întâi e-mailul, apoi codul de 6 cifre primit și parola nouă.
-/// Codul se scrie în aplicație, deci nu e nevoie de linkuri care să deschidă aplicația.
+/// „Ai uitat parola?”: trimite pe e-mail un link. Deschis pe acest telefon, linkul pornește aplicația
+/// direct pe ecranul „Parolă nouă” ([NewPasswordScreen]).
 class ResetPasswordScreen extends ConsumerStatefulWidget {
   const ResetPasswordScreen({super.key, this.email = ''});
 
@@ -20,27 +20,24 @@ class ResetPasswordScreen extends ConsumerStatefulWidget {
 
 class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   late final _email = TextEditingController(text: widget.email);
-  final _code = TextEditingController();
-  final _password = TextEditingController();
-  bool _codeSent = false;
+  bool _sent = false;
   bool _busy = false;
   String? _error;
 
   @override
   void dispose() {
     _email.dispose();
-    _code.dispose();
-    _password.dispose();
     super.dispose();
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  Future<void> _send() async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await action();
+      await ref.read(authProvider.notifier).sendResetLink(_email.text);
+      if (mounted) setState(() => _sent = true);
     } on AuthException catch (e) {
       Haptics.medium();
       if (mounted) setState(() => _error = e.message);
@@ -49,62 +46,102 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     }
   }
 
-  Future<void> _sendCode() => _run(() async {
-    await ref.read(authProvider.notifier).sendResetCode(_email.text);
-    if (mounted) setState(() => _codeSent = true);
-  });
-
-  Future<void> _reset() => _run(() async {
-    await ref.read(authProvider.notifier).resetPassword(email: _email.text, code: _code.text, newPassword: _password.text);
-    if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-  });
-
   @override
   Widget build(BuildContext context) {
     return AuthFormPage(
       title: 'Parolă nouă',
-      intro: _codeSent
-          ? 'Ți-am trimis un cod de 6 cifre pe ${_email.text.trim()}. Scrie-l aici, împreună cu parola nouă.'
-          : 'Scrie e-mailul contului. Îți trimitem un cod cu care pui o parolă nouă.',
+      intro: _sent
+          ? 'Ți-am trimis un e-mail pe ${_email.text.trim()}. Deschide linkul din el pe acest telefon: aplicația '
+                'se deschide singură și îți cere parola nouă. Dacă nu-l găsești, uită-te și în Spam.'
+          : 'Scrie e-mailul contului. Îți trimitem un link cu care pui o parolă nouă.',
       children: [
         fieldLabel('E-mail'),
         TextField(
           controller: _email,
-          enabled: !_codeSent,
+          enabled: !_sent,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
           autocorrect: false,
           style: const TextStyle(fontSize: 18),
           decoration: const InputDecoration(hintText: 'nume@exemplu.ro'),
-          onSubmitted: (_) => _codeSent ? null : _sendCode(),
+          onSubmitted: (_) => _sent ? null : _send(),
         ),
-        if (_codeSent) ...[
-          fieldLabel('Codul din e-mail'),
-          TextField(
-            controller: _code,
-            keyboardType: TextInputType.number,
-            autofillHints: const [AutofillHints.oneTimeCode],
-            maxLength: 10,
-            style: const TextStyle(fontSize: 22, letterSpacing: 4, fontWeight: FontWeight.w800),
-            decoration: const InputDecoration(hintText: '123456', counterText: ''),
-          ),
-          fieldLabel('Parola nouă (cel puțin 6 caractere)'),
-          TextField(
-            controller: _password,
-            obscureText: true,
-            autofillHints: const [AutofillHints.newPassword],
-            style: const TextStyle(fontSize: 18),
-            onSubmitted: (_) => _reset(),
-          ),
-        ],
         FormError(_error),
-        if (!_codeSent)
-          GradientButton(label: _busy ? 'Se trimite…' : 'Trimite codul', onPressed: _busy ? null : _sendCode, height: 60)
+        if (!_sent)
+          GradientButton(label: _busy ? 'Se trimite…' : 'Trimite linkul', onPressed: _busy ? null : _send, height: 60)
         else ...[
-          GradientButton(label: _busy ? 'Se verifică…' : 'Schimbă parola și intră', onPressed: _busy ? null : _reset, height: 60),
+          GradientButton(label: 'Înapoi la autentificare', onPressed: () => Navigator.of(context).pop(), height: 60),
           const SizedBox(height: 6),
-          TextButton(onPressed: _busy ? null : _sendCode, child: const Text('Nu a venit? Trimite din nou')),
+          TextButton(onPressed: _busy ? null : _send, child: const Text('Nu a venit? Trimite din nou')),
         ],
+      ],
+    );
+  }
+}
+
+/// Ecranul deschis de linkul din e-mail: parola nouă, de două ori, apoi intrarea în cont.
+class NewPasswordScreen extends ConsumerStatefulWidget {
+  const NewPasswordScreen({super.key});
+
+  @override
+  ConsumerState<NewPasswordScreen> createState() => _NewPasswordScreenState();
+}
+
+class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
+  final _password = TextEditingController();
+  final _again = TextEditingController();
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _again.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_password.text != _again.text) {
+      setState(() => _error = 'Cele două parole nu sunt la fel.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await ref.read(authProvider.notifier).setNewPassword(_password.text);
+    } on AuthException catch (e) {
+      Haptics.medium();
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AuthFormPage(
+      title: 'Parolă nouă',
+      intro: 'Alege parola nouă a contului. După ce o salvezi, intri direct în aplicație.',
+      children: [
+        fieldLabel('Parola nouă (cel puțin 6 caractere)'),
+        TextField(
+          controller: _password,
+          obscureText: true,
+          autofillHints: const [AutofillHints.newPassword],
+          style: const TextStyle(fontSize: 18),
+        ),
+        fieldLabel('Încă o dată'),
+        TextField(
+          controller: _again,
+          obscureText: true,
+          autofillHints: const [AutofillHints.newPassword],
+          style: const TextStyle(fontSize: 18),
+          onSubmitted: (_) => _save(),
+        ),
+        FormError(_error),
+        GradientButton(label: _busy ? 'Se salvează…' : 'Salvează și intră', onPressed: _busy ? null : _save, height: 60),
       ],
     );
   }

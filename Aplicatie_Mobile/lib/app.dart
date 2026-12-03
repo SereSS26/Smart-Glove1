@@ -10,6 +10,7 @@ import 'core/strings.dart';
 import 'core/tests.dart';
 import 'core/theme.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/reset_password_screen.dart';
 import 'features/doctor/doctor_settings_screen.dart';
 import 'features/doctor/patients_screen.dart';
 import 'features/doctor/reports_screen.dart';
@@ -73,6 +74,8 @@ class AuthGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final onboardingDone = ref.watch(settingsProvider.select((s) => s.onboardingDone));
+    // Deschisă din linkul „Parolă nouă” din e-mail: întâi parola, apoi aplicația.
+    if (ref.watch(passwordRecoveryProvider)) return const NewPasswordScreen();
     if (user == null) return const LoginScreen();
     if (user.isDoctor) return const DoctorShell();
     return onboardingDone ? const PatientShell() : const OnboardingScreen();
