@@ -14,6 +14,15 @@ Verificare rapidă:
 curl http://127.0.0.1:8000/health
 ```
 
+### Pe Mac
+
+```bash
+cd ~/Desktop/Manusa/voice_server
+./start_mac.sh
+```
+
+Prima dată instalează pachetele (câteva minute), apoi pornește serverul și face `adb reverse` pentru emulator sau telefonul pe USB. În aplicație rămâne adresa implicită `http://127.0.0.1:8000`. Oprire: Ctrl+C.
+
 ## 2. Re-antrenarea modelului (opțional)
 
 ```bash
