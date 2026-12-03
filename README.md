@@ -33,7 +33,8 @@ Pe dosul mâinii, un ESP32 cu senzor de mișcare (MPU6050) măsoară frecvența 
 
 **De știut despre versiunea de test:**
 
-- Logarea cu cont folosește un server Supabase. Dacă intrarea dă eroare de conexiune, serverul e oprit temporar.
+- Poți intra cu butoanele **Conturi demo** (Pacient / Medic) sau îți poți face un cont nou de pacient cu **Creează cont**. Contul de medic vede 5 pacienți demo, cu date pe 90 de zile.
+- Serverul de conturi (Supabase, plan gratuit) se oprește după 7 zile fără activitate; dacă intrarea dă eroare de conexiune, anunță echipa ca să-l repornească.
 - Fără mănușă, alege sursa **Demo** pe ecranul Live: aplicația folosește o mănușă simulată, ca să poți încerca toate ecranele.
 - Testul de tremor vocal trimite înregistrarea la serverul `voice_server`, pornit pe un calculator din aceeași rețea Wi-Fi (pe Mac: `voice_server/start_mac.sh`, vezi [voice_server/README.md](voice_server/README.md)). Aplicația găsește singură serverul în rețea; adresa se poate scrie și de mână, în **Setări › Server analiză vocală (AI)**.
 - Dacă înregistrarea are prea mult zgomot sau nu seamănă cu vocile pe care a învățat modelul, aplicația spune că rezultatul n-ar fi de încredere și cere o înregistrare nouă, în loc să dea un scor.
