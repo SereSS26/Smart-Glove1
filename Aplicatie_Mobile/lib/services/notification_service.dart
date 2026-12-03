@@ -87,7 +87,11 @@ class NotificationService {
       await _plugin.initialize(
         settings: InitializationSettings(
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+          // Pe iPhone, permisiunea se cere abia la prima pornire (ecranul de bun venit), nu la deschiderea aplicației.
           iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
             notificationCategories: [
               DarwinNotificationCategory(
                 'dose',
@@ -235,10 +239,7 @@ class NotificationService {
       title: payload['title'] as String?,
       body: payload['body'] as String?,
       scheduledDate: tz.TZDateTime.now(tz.local).add(snoozeFor),
-      notificationDetails: NotificationDetails(
-        android: _android(NoteChannel.medications, actions: true),
-        iOS: _darwin(NoteChannel.medications),
-      ),
+      notificationDetails: NotificationDetails(android: _android(NoteChannel.medications, actions: true), iOS: _darwin(NoteChannel.medications)),
       androidScheduleMode: mode,
       payload: jsonEncode(payload),
     );

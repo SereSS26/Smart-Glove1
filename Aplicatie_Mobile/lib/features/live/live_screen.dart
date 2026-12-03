@@ -48,8 +48,7 @@ class LiveScreen extends ConsumerWidget {
             danger: sessionActive,
             // Sesiune nouă: alegi testele; o înregistrare în curs se deschide direct.
             onPressed: () =>
-                Navigator.of(context)
-                    .push(MaterialPageRoute<void>(builder: (_) => sessionActive ? const SessionScreen() : const TestPickerScreen())),
+                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => sessionActive ? const SessionScreen() : const TestPickerScreen())),
           ),
           if (!canStart && !sessionActive)
             Padding(
@@ -184,10 +183,18 @@ class _GloveCard extends ConsumerWidget {
           ),
           const SizedBox(height: 10),
           ChoiceTiles<DataSource>(
-            options: const [
-              Choice(DataSource.usb, 'USB', icon: Symbols.usb_rounded),
-              Choice(DataSource.wifi, 'Wi-Fi', icon: Symbols.wifi_rounded),
-              Choice(DataSource.demo, 'Demo', icon: Symbols.auto_awesome_rounded),
+            options: [
+              for (final d in DataSource.visible)
+                Choice(
+                  d,
+                  d.label,
+                  icon: switch (d) {
+                    DataSource.usb => Symbols.usb_rounded,
+                    DataSource.wifi => Symbols.wifi_rounded,
+                    DataSource.ble => Symbols.bluetooth_rounded,
+                    DataSource.demo => Symbols.auto_awesome_rounded,
+                  },
+                ),
             ],
             selected: source,
             onChanged: (v) => ref.read(settingsProvider.notifier).update((s) => s.copyWith(source: v)),
@@ -271,12 +278,7 @@ class _TremorCard extends StatelessWidget {
                               // Fără tremor sau fără date: o liniuță discretă, nu o cifră mare.
                               Text(
                                 p == null ? '–' : S.noTremor,
-                                style: TextStyle(
-                                  fontSize: p == null ? 44 : 22,
-                                  fontWeight: FontWeight.w800,
-                                  height: 1.1,
-                                  color: AppColors.textMuted,
-                                ),
+                                style: TextStyle(fontSize: p == null ? 44 : 22, fontWeight: FontWeight.w800, height: 1.1, color: AppColors.textMuted),
                               ),
                           ],
                         ),

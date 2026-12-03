@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/data/settings_store.dart';
 import 'package:manusa_app/data/wifi_finder.dart';
@@ -29,5 +30,25 @@ void main() {
     expect(again.wifiHost, '192.168.1.37');
     expect(again.wifiName, 'Manusa-38E0');
     expect(DataSource.visible, [DataSource.usb, DataSource.wifi, DataSource.demo]);
+  });
+
+  test('pe iPhone nu există USB: rămân Wi-Fi și Demo, iar USB salvat trece pe Wi-Fi', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    expect(DataSource.visible, [DataSource.wifi, DataSource.demo]);
+    expect(DataSource.realGlove, DataSource.wifi);
+    SharedPreferences.setMockInitialValues({'dataSource': DataSource.usb.index});
+    expect(SettingsStore(await SharedPreferences.getInstance()).load().source, DataSource.wifi);
+  });
+
+  test('căutarea directă încearcă toată rețeaua /24, fără adresa telefonului', () {
+    final hosts = WifiFinder.scanHosts('192.168.1.37');
+    expect(hosts, hasLength(253));
+    expect(hosts.first, '192.168.1.1');
+    expect(hosts.last, '192.168.1.254');
+    expect(hosts.contains('192.168.1.37'), isFalse);
+    expect(WifiFinder.isPrivate('192.168.1.37'), isTrue);
+    expect(WifiFinder.isPrivate('172.20.10.2'), isTrue); // hotspotul iPhone-ului
+    expect(WifiFinder.isPrivate('8.8.8.8'), isFalse);
   });
 }

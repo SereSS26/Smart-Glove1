@@ -105,7 +105,9 @@ class SyncService {
     await _upsert('sessions', [for (final r in rows) sessionRow(r, userId)], 'id');
     final minutes = <Map<String, Object?>>[];
     for (final r in rows) {
-      minutes.addAll(await minuteRows(_db, r['id']! as int, sessionRemoteId: r['remote_id']! as String, userId: userId, simulated: r['simulated'] == 1));
+      minutes.addAll(
+        await minuteRows(_db, r['id']! as int, sessionRemoteId: r['remote_id']! as String, userId: userId, simulated: r['simulated'] == 1),
+      );
     }
     await _upsert('minute_samples', minutes, 'session_id,minute');
     await _markClean('sessions', rows);

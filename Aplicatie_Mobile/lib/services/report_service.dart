@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -12,6 +13,7 @@ import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/db/models.dart';
 import 'history_stats.dart';
+import 'share_origin.dart';
 
 /// Ce intră în raportul unei perioade (pacient sau medic).
 class PeriodReport {
@@ -111,10 +113,7 @@ class ReportService {
                     color: bad,
                     drawPoints: false,
                     lineWidth: 1,
-                    data: [
-                      pw.PointChartValue(0, threshold.toDouble()),
-                      pw.PointChartValue((bars.length - 1).toDouble(), threshold.toDouble()),
-                    ],
+                    data: [pw.PointChartValue(0, threshold.toDouble()), pw.PointChartValue((bars.length - 1).toDouble(), threshold.toDouble())],
                   ),
                 ],
               ),
@@ -183,7 +182,11 @@ class ReportService {
     }
     if (files.isEmpty) return;
     await SharePlus.instance.share(
-      ShareParams(files: files, subject: reports.length == 1 ? 'Raport tremor · ${reports.first.patient}' : 'Rapoarte tremor'),
+      ShareParams(
+        files: files,
+        subject: reports.length == 1 ? 'Raport tremor · ${reports.first.patient}' : 'Rapoarte tremor',
+        sharePositionOrigin: shareOrigin(),
+      ),
     );
   }
 }
@@ -209,9 +212,7 @@ String dailyCsv({
     final mean = v.isEmpty ? '' : (v.reduce((a, b) => a + b) / v.length).toStringAsFixed(1).replaceAll('.', ',');
     final mx = v.isEmpty ? '' : '${v.reduce((a, b) => a > b ? a : b)}';
     final over = v.isEmpty ? '' : (100 * v.where((x) => x > threshold).length / v.length).toStringAsFixed(1).replaceAll('.', ',');
-    b.writeln(
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')};$mean;$mx;$over;$n;${dosesByDay[d] ?? 0}',
-    );
+    b.writeln('${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')};$mean;$mx;$over;$n;${dosesByDay[d] ?? 0}');
   }
   return b.toString();
 }

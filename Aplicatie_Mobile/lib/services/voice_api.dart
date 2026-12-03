@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../data/wifi_finder.dart';
+
 /// Rezultatul analizei vocale întors de serverul FastAPI.
 class VoiceAnalysisResult {
   const VoiceAnalysisResult({
@@ -43,13 +45,13 @@ class VoiceAnalysisResult {
   }
 
   Map<String, num> toMetrics() => {
-        'jitter_pct': jitterPct,
-        'shimmer_pct': shimmerPct,
-        'hnr_db': hnrDb,
-        'f0_hz': f0Hz,
-        'duration_sec': durationSec,
-        'prob': parkinsonProbability,
-      };
+    'jitter_pct': jitterPct,
+    'shimmer_pct': shimmerPct,
+    'hnr_db': hnrDb,
+    'f0_hz': f0Hz,
+    'duration_sec': durationSec,
+    'prob': parkinsonProbability,
+  };
 }
 
 class VoiceApiException implements Exception {
@@ -77,6 +79,33 @@ class VoiceApiClient {
     } catch (_) {
       return false;
     }
+  }
+
+  /// Portul pe care pornește serverul vocal (`voice_server/start_mac.sh`).
+  static const port = 8000;
+
+  /// Găsește serverul vocal: întâi adresa din Setări, apoi orice calculator din rețeaua Wi-Fi a
+  /// telefonului care răspunde pe portul 8000 la `/health`. Întoarce adresa găsită sau null.
+  Future<String?> findServer(String current) async {
+    if (await checkHealth(current)) return _normalize(current);
+    for (final own in await WifiFinder.localIPv4()) {
+      final hosts = WifiFinder.scanHosts(own);
+      for (var i = 0; i < hosts.length; i += 64) {
+        final open = <String>[];
+        await Future.wait([
+          for (final h in hosts.skip(i).take(64))
+            Socket.connect(h, port, timeout: const Duration(milliseconds: 400)).then((s) {
+              s.destroy();
+              open.add(h);
+            }, onError: (_) {}),
+        ]);
+        for (final h in open) {
+          final url = 'http://$h:$port';
+          if (await checkHealth(url)) return url;
+        }
+      }
+    }
+    return null;
   }
 
   Future<VoiceAnalysisResult> analyzeWav(String baseUrl, String filePath) async {

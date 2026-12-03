@@ -1,3 +1,4 @@
+
 import 'dart:io';
 
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import '../core/format.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/db/models.dart';
+import 'share_origin.dart';
 
 /// Raportul PDF și datele CSV ale unei sesiuni, trimise prin meniul de partajare al telefonului.
 class ExportService {
@@ -41,6 +43,7 @@ class ExportService {
       ShareParams(
         files: [XFile(file.path, mimeType: 'text/csv')],
         subject: 'Date sesiune ${Fmt.longDate(s.startedAt)}',
+        sharePositionOrigin: shareOrigin(),
       ),
     );
   }
@@ -53,6 +56,7 @@ class ExportService {
       ShareParams(
         files: [XFile(file.path, mimeType: 'application/pdf')],
         subject: 'Raport tremor ${Fmt.longDate(s.startedAt)}',
+        sharePositionOrigin: shareOrigin(),
       ),
     );
   }
@@ -152,9 +156,7 @@ class ExportService {
             isCurved: false,
             color: line,
             lineWidth: 1.5,
-            data: [
-              for (final x in samples) pw.PointChartValue(2 * x.at.difference(samples.first.at).inSeconds / total, x.index.toDouble()),
-            ],
+            data: [for (final x in samples) pw.PointChartValue(2 * x.at.difference(samples.first.at).inSeconds / total, x.index.toDouble())],
           ),
         ],
       ),

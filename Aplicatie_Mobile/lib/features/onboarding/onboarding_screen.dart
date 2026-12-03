@@ -23,7 +23,7 @@ class OnboardingScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> start({required bool demo}) async {
       await ref.read(notificationsProvider).requestPermission();
-      ref.read(settingsProvider.notifier).update((s) => s.copyWith(source: demo ? DataSource.demo : DataSource.usb));
+      ref.read(settingsProvider.notifier).update((s) => s.copyWith(source: demo ? DataSource.demo : DataSource.realGlove));
       if (!context.mounted) return;
       if (demo) {
         // Mănușa simulată e deja calibrată; se intră direct în aplicație.

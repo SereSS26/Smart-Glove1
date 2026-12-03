@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -15,8 +16,15 @@ enum DataSource {
   /// Mănușa reală, prin Wi-Fi: aplicația se leagă direct de serverul mănușii (portul 8765).
   wifi('Wi-Fi');
 
-  /// Ce apare în alegere, în ordinea din machete.
-  static const visible = [usb, wifi, demo];
+  /// Ce apare în alegere, în ordinea din machete. Pe iPhone nu există USB prin calculator
+  /// (puntea folosește `adb`, care e doar pentru Android), deci rămân Wi-Fi și Demo.
+  static List<DataSource> get visible => isUsbAvailable ? const [usb, wifi, demo] : const [wifi, demo];
+
+  /// Legătura USB prin puntea de pe calculator merge doar pe Android (`adb reverse`).
+  static bool get isUsbAvailable => defaultTargetPlatform != TargetPlatform.iOS;
+
+  /// Sursa pentru „Am mănușa”: USB pe Android, Wi-Fi pe iPhone.
+  static DataSource get realGlove => isUsbAvailable ? usb : wifi;
 
   const DataSource(this.label);
   final String label;
@@ -108,6 +116,7 @@ class SettingsStore {
         : ((_prefs.getBool('demoMode') ?? true) ? DataSource.demo : DataSource.wifi);
     // Bluetooth nu mai apare în alegere: cine îl avea salvat trece pe Wi-Fi.
     if (source == DataSource.ble) source = DataSource.wifi;
+    if (!DataSource.visible.contains(source)) source = DataSource.realGlove;
     return AppSettings(
       source: source,
       alertThreshold: _prefs.getInt('alertThreshold') ?? 60,
