@@ -25,7 +25,6 @@ class LiveScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final live = ref.watch(liveProvider);
     final connection = ref.watch(connectionProvider).value ?? GloveConnection.disconnected;
-    final simulated = ref.watch(gloveSourceProvider.select((s) => s.isSimulated));
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
     final sessionActive = ref.watch(sessionProvider) != null;
     final packet = live.stale ? null : live.packet;
@@ -37,10 +36,7 @@ class LiveScreen extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (simulated) ...[const SimulatedBanner(S.simulatedBanner), const SizedBox(height: 10)],
           const _Greeting(),
-          const SizedBox(height: AppSizes.gap),
-          _GloveCard(connection: connection, stale: live.stale, packet: packet),
           const SizedBox(height: AppSizes.gap),
           GradientButton(
             label: sessionActive ? S.recordingNow : S.startSession,
@@ -48,7 +44,8 @@ class LiveScreen extends ConsumerWidget {
             danger: sessionActive,
             // Sesiune nouă: alegi testele; o înregistrare în curs se deschide direct.
             onPressed: () =>
-                Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => sessionActive ? const SessionScreen() : const TestPickerScreen())),
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => sessionActive ? const SessionScreen() : const TestPickerScreen())),
           ),
           if (!canStart && !sessionActive)
             Padding(
@@ -59,6 +56,8 @@ class LiveScreen extends ConsumerWidget {
                 style: TextStyle(fontSize: 16, color: AppColors.textMuted),
               ),
             ),
+          const SizedBox(height: AppSizes.gap),
+          _GloveCard(connection: connection, stale: live.stale, packet: packet),
           const SizedBox(height: AppSizes.gap),
           _TremorCard(packet: packet, history: live.history, threshold: threshold),
           const SizedBox(height: AppSizes.gap),
@@ -86,7 +85,8 @@ class _Greeting extends ConsumerWidget {
                 user == null ? 'Bună' : 'Bună, ${user.shortName}',
                 style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15),
               ),
-              Text(Fmt.weekdayDate(DateTime.now()), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+              if (MediaQuery.textScalerOf(context).scale(15) < 23)
+                Text(Fmt.weekdayDate(DateTime.now()), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
             ],
           ),
         ),
@@ -97,7 +97,7 @@ class _Greeting extends ConsumerWidget {
             child: InkWell(
               customBorder: const CircleBorder(),
               onTap: () => ref.read(patientTabProvider.notifier).go(Tabs.settings),
-              child: Avatar(initials: user.initials),
+              child: Avatar(initials: user.initials, size: AppSizes.touchTarget),
             ),
           ),
       ],
@@ -105,7 +105,7 @@ class _Greeting extends ConsumerWidget {
   }
 }
 
-/// Cardul Mănușa: starea conexiunii, alegerea USB / Wi-Fi / Demo și calibrarea.
+/// O singură zonă mare de apăsare pentru conexiune; detaliile tehnice sunt în ecranul dedicat.
 class _GloveCard extends ConsumerWidget {
   const _GloveCard({required this.connection, required this.stale, required this.packet});
 
@@ -113,108 +113,50 @@ class _GloveCard extends ConsumerWidget {
   final bool stale;
   final LivePacket? packet;
 
-  void _open(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final settings = ref.watch(settingsProvider);
-    final source = settings.source;
-    final needsWifi = source == DataSource.wifi && (settings.wifiHost == null || settings.wifiHost!.isEmpty);
-    final p = packet;
-    final power = p == null ? '' : (p.onUsb ? ' · USB' : ' · ${p.batteryPercent} %');
-    final lowBattery = p != null && !p.onUsb && (p.batteryPercent ?? 100) < 15;
-    final (text, bg, fg, dot) = switch (connection) {
-      _ when needsWifi => ('alege mănușa', AppColors.warningBg, AppColors.warningFg, AppColors.mod),
-      _ when source == DataSource.demo => ('date simulate', AppColors.warningBg, AppColors.warningFg, AppColors.mod),
-      GloveConnection.connected when stale => (S.noData.toLowerCase(), AppColors.warningBg, AppColors.warningFg, AppColors.mod),
-      GloveConnection.connected => (
-        'conectată$power',
-        lowBattery ? AppColors.badBg : AppColors.okBg,
-        lowBattery ? AppColors.badFg : AppColors.okFg,
-        lowBattery ? AppColors.bad : AppColors.ok,
-      ),
-      GloveConnection.connecting => (S.gloveConnecting.toLowerCase(), AppColors.warningBg, AppColors.warningFg, AppColors.mod),
-      GloveConnection.disconnected => ('deconectată', AppColors.track, AppColors.textMuted, AppColors.mutedDot),
+    final source = ref.watch(settingsProvider.select((s) => s.source));
+    final (text, icon, color) = switch (connection) {
+      _ when source == DataSource.demo => ('Date simulate', Symbols.auto_awesome_rounded, AppColors.warningFg),
+      GloveConnection.connected when stale => (S.noData, Symbols.wifi_off_rounded, AppColors.warningFg),
+      GloveConnection.connected => ('Conectată prin ${source.label}', Symbols.check_circle_rounded, AppColors.okFg),
+      GloveConnection.connecting => (S.gloveConnecting, Symbols.sync_rounded, AppColors.warningFg),
+      GloveConnection.disconnected => ('Apasă pentru conectare', Symbols.link_rounded, AppColors.textMuted),
     };
-    final calibration = settings.lastCalibration == null ? S.neverCalibrated : Fmt.dayAndTime(settings.lastCalibration!);
-
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              const Expanded(child: SectionLabel('Mănușa')),
-              Semantics(
-                button: true,
-                label: 'Starea mănușii: $text. Deschide conectarea.',
-                excludeSemantics: true,
-                child: Material(
-                  color: bg,
-                  shape: const StadiumBorder(),
-                  child: InkWell(
-                    customBorder: const StadiumBorder(),
-                    onTap: () => _open(context, const ConnectScreen()),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(minHeight: 40),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 9,
-                              height: 9,
-                              decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              text,
-                              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: fg),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+    void openConnection() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConnectScreen()));
+    return Semantics(
+      button: true,
+      onTap: openConnection,
+      label: 'Mănușa. $text. Deschide conectarea.',
+      excludeSemantics: true,
+      child: AppCard(
+        color: source == DataSource.demo ? AppColors.warningBg : null,
+        padding: EdgeInsets.zero,
+        child: InkWell(
+          onTap: openConnection,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Icon(icon, size: 30, color: color),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Mănușa', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                      Text(text, style: TextStyle(fontSize: 17, color: color)),
+                      if (packet != null && !packet!.onUsb && (packet!.batteryPercent ?? 100) < 15)
+                        Text('Baterie scăzută: ${packet!.batteryPercent} %', style: TextStyle(fontSize: 17, color: AppColors.badFg)),
+                    ],
                   ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          ChoiceTiles<DataSource>(
-            options: [
-              for (final d in DataSource.visible)
-                Choice(
-                  d,
-                  d.label,
-                  icon: switch (d) {
-                    DataSource.usb => Symbols.usb_rounded,
-                    DataSource.wifi => Symbols.wifi_rounded,
-                    DataSource.ble => Symbols.bluetooth_rounded,
-                    DataSource.demo => Symbols.auto_awesome_rounded,
-                  },
-                ),
-            ],
-            selected: source,
-            onChanged: (v) => ref.read(settingsProvider.notifier).update((s) => s.copyWith(source: v)),
-          ),
-          const SizedBox(height: 10),
-          if (needsWifi)
-            OutlineBigButton(
-              icon: Symbols.wifi_find_rounded,
-              title: 'Caută mănușa în rețea',
-              subtitle: 'sau scrie adresa ei',
-              onPressed: () => _open(context, const ConnectScreen()),
-            )
-          else
-            OutlineBigButton(
-              icon: Symbols.back_hand_rounded,
-              title: 'Calibrează mănușa',
-              subtitle: source == DataSource.demo ? 'mănușa simulată e deja calibrată' : 'ultima calibrare: $calibration',
-              onPressed: () => _open(context, const CalibrateScreen()),
+                const SizedBox(width: 8),
+                Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted),
+              ],
             ),
-        ],
+          ),
+        ),
       ),
     );
   }
@@ -237,8 +179,11 @@ class _TremorCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 const SectionLabel(S.tremor),
                 if (p != null)
@@ -278,7 +223,12 @@ class _TremorCard extends StatelessWidget {
                               // Fără tremor sau fără date: o liniuță discretă, nu o cifră mare.
                               Text(
                                 p == null ? '–' : S.noTremor,
-                                style: TextStyle(fontSize: p == null ? 44 : 22, fontWeight: FontWeight.w800, height: 1.1, color: AppColors.textMuted),
+                                style: TextStyle(
+                                  fontSize: p == null ? 44 : 22,
+                                  fontWeight: FontWeight.w800,
+                                  height: 1.1,
+                                  color: AppColors.textMuted,
+                                ),
                               ),
                           ],
                         ),
@@ -311,16 +261,18 @@ class _TremorCard extends StatelessWidget {
                 Flexible(child: Text(S.last30s, style: muted)),
                 const SizedBox(width: 12),
                 if (p != null)
-                  Text.rich(
-                    TextSpan(
-                      text: '${S.stateLabel} ',
-                      style: muted,
-                      children: [
-                        TextSpan(
-                          text: p.state.label,
-                          style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800),
-                        ),
-                      ],
+                  Flexible(
+                    child: Text.rich(
+                      TextSpan(
+                        text: '${S.stateLabel} ',
+                        style: muted,
+                        children: [
+                          TextSpan(
+                            text: p.state.label,
+                            style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w800),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -349,8 +301,10 @@ class _FingersCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: 12,
+              runSpacing: 8,
               children: [
                 const SectionLabel(S.fingers),
                 Text(S.bendPercent, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
@@ -376,12 +330,26 @@ class _FingersCard extends StatelessWidget {
                   : Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Row(
-                          children: [
-                            LiveHand(fingers: fingers, width: 100),
-                            const SizedBox(width: 16),
-                            Expanded(child: _FingerList(fingers: fingers)),
-                          ],
+                        LayoutBuilder(
+                          builder: (context, c) {
+                            final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
+                            if (c.maxWidth < 300 || largeText) {
+                              return Column(
+                                children: [
+                                  LiveHand(fingers: fingers, width: 100),
+                                  const SizedBox(height: 12),
+                                  _FingerList(fingers: fingers),
+                                ],
+                              );
+                            }
+                            return Row(
+                              children: [
+                                LiveHand(fingers: fingers, width: 100),
+                                const SizedBox(width: 16),
+                                Expanded(child: _FingerList(fingers: fingers)),
+                              ],
+                            );
+                          },
                         ),
                         const SizedBox(height: 8),
                         FingerChart(history: history, height: 36),
@@ -411,7 +379,7 @@ class _FingerList extends StatelessWidget {
             label: fingers[i] == null ? '${S.fingerNames[i]}: necalibrat' : '${S.fingerNames[i]}: ${fingers[i]} la sută îndoit',
             excludeSemantics: true,
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+              padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
                 children: [
                   Container(
@@ -427,14 +395,13 @@ class _FingerList extends StatelessWidget {
                   Expanded(
                     child: Text(
                       S.fingerNames[i],
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 16, color: fingers[i] == null ? AppColors.textMuted : AppColors.text),
+                      style: TextStyle(fontSize: 18, color: fingers[i] == null ? AppColors.textMuted : AppColors.text),
                     ),
                   ),
                   Text(
                     fingers[i] == null ? '—' : '${fingers[i]} %',
                     style: TextStyle(
-                      fontSize: 16,
+                      fontSize: 18,
                       fontWeight: FontWeight.w800,
                       fontFeatures: tabular,
                       color: fingers[i] == null ? AppColors.textMuted : AppColors.text,

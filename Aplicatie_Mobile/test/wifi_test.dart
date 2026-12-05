@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/data/settings_store.dart';
@@ -12,6 +14,35 @@ void main() {
     expect(WifiFinder.parse('MANUSA Manusa-38E0', fallbackHost: '10.0.0.5')?.host, '10.0.0.5');
     expect(WifiFinder.parse('altceva 1.2.3.4'), isNull);
     expect(WifiFinder.parse('MANUSA x nu-e-adresa'), isNull);
+  });
+
+  test('descoperirea TCP confirmă un pachet Live valid de la mănușă', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final clients = <Socket>[];
+    server.listen((client) {
+      clients.add(client);
+      client.write('# ESP32\nP 0102\nP 015040ffffffcc01d2043a00ff03\n');
+    });
+    final glove = await WifiFinder.probeHost('127.0.0.1', port: server.port);
+    expect(glove?.host, '127.0.0.1');
+    for (final client in clients) {
+      client.destroy();
+    }
+    await server.close();
+  });
+
+  test('descoperirea TCP ignoră un alt serviciu de pe același port', () async {
+    final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final clients = <Socket>[];
+    server.listen((client) {
+      clients.add(client);
+      client.write('HTTP/1.1 200 OK\n');
+    });
+    expect(await WifiFinder.probeHost('127.0.0.1', port: server.port, timeout: const Duration(milliseconds: 100)), isNull);
+    for (final client in clients) {
+      client.destroy();
+    }
+    await server.close();
   });
 
   test('adresa scrisă de mână trebuie să fie IPv4', () {

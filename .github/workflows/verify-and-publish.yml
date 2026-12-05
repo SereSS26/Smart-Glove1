@@ -1,0 +1,112 @@
+name: Verify and publish Mănușa
+
+on:
+  pull_request:
+  push:
+    branches: [main, artur]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manusa-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.47.5'
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: Aplicatie_Mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test --reporter expanded
+
+  web:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Build browser application with public Supabase configuration
+        working-directory: Aplicatie_Mobile
+        run: >-
+          flutter build web --release --no-wasm-dry-run --no-web-resources-cdn
+          --base-href "/${{ github.event.repository.name }}/"
+          --dart-define-from-file=config/supabase.json
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: Aplicatie_Mobile/build/web
+
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: web
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish browser application
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  android:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: Aplicatie_Mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - run: flutter build apk --release --dart-define-from-file=config/supabase.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Manusa-Android-test
+          path: Aplicatie_Mobile/build/app/outputs/flutter-apk/app-release.apk
+
+  ios:
+    needs: verify
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: Aplicatie_Mobile
+    steps:
+      - uses: actions/checkout@v6
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Verify native iOS compilation (Apple signing is separate)
+        run: flutter build ios --release --no-codesign --dart-define-from-file=config/supabase.json

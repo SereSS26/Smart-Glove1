@@ -32,7 +32,7 @@ abstract final class S {
   static const stateLabel = 'stare:';
   static const fingers = 'Degete';
   static const bendPercent = 'îndoire, %';
-  static const fingerNames = ['Mare', 'Arătător', 'Mijlociu', 'Inelar', 'Mic'];
+  static const fingerNames = ['Mare', 'Arătător'];
   static const fingersNotCalibrated = 'Degetele nu sunt calibrate.';
   static const calibrateNow = 'Calibrează acum';
   static const startSession = 'Pornește o sesiune';
@@ -126,8 +126,8 @@ abstract final class S {
   static const calibrationTitle = 'Calibrare';
   static const calibrationSteps = ['Mână deschisă', 'Pumn strâns', 'Mână nemișcată, 2 secunde'];
   static const calibrationInstructions = [
-    'Ține mâna deschisă, cu degetele întinse.',
-    'Strânge pumnul cât poți de tare.',
+    'Întinde confortabil degetul mare și arătătorul.',
+    'Îndoaie confortabil degetul mare și arătătorul.',
     'Sprijină mâna și nu o mișca 2 secunde.',
   ];
   static const calibrationButtons = ['Salvează „mână deschisă”', 'Salvează „pumn”', 'Calibrează giroscopul'];
@@ -135,7 +135,7 @@ abstract final class S {
   static const saving = 'Se salvează…';
   static const calibrationDone = 'Calibrare gata';
   static const calibrationFailed = 'Mănușa nu a confirmat. Verifică conexiunea și încearcă din nou.';
-  static const calibrationDoneBody = 'Degetele și giroscopul sunt calibrate.';
+  static const calibrationDoneBody = 'Cei doi senzori flex și giroscopul sunt calibrați.';
   static const done = 'Gata';
 
   // Setări
@@ -148,10 +148,6 @@ abstract final class S {
   static const neverCalibrated = 'nefăcută încă';
   static const alertThreshold = 'Prag alertă';
   static const alertThresholdHint = 'indice, din 100';
-  static const vibrateOnAlert = 'Vibrație la alertă';
-  static const testVibration = 'Test vibrație';
-  static const vibrationSent = 'Comanda de vibrație a fost trimisă mănușii.';
-  static const vibrationSimulated = 'Mănușa simulată nu are motor: comanda a fost doar înregistrată.';
   static const addDemoData = 'Adaugă 3 luni de date demo';
   static const demoDataAdded = 'Am adăugat sesiuni demo în Istoric.';
   static const theme = 'Temă';
@@ -172,7 +168,7 @@ abstract final class S {
   // Prima pornire și Despre
   static const welcomeTitle = 'Bun venit';
   static const welcomeBody =
-      'Mănușa măsoară tremorul mâinii și îndoirea degetelor. Aplicația îți arată datele în timp real, le păstrează în Istoric și poate pregăti un raport pentru medic.';
+      'Mănușa măsoară tremorul mâinii și îndoirea degetului mare și a arătătorului. Aplicația îți arată datele în timp real, le păstrează în Istoric și poate pregăti un raport pentru medic.';
   static const disclaimerTitle = 'Important';
   static const disclaimerBody =
       'Aplicația nu este un dispozitiv medical și nu pune diagnostice. Valorile sunt orientative. Pentru orice decizie despre tratament, vorbește cu medicul tău.';

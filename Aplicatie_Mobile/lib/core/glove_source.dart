@@ -3,7 +3,7 @@ import 'live_packet.dart';
 
 enum GloveConnection { disconnected, connecting, connected }
 
-/// Interfața comună pentru mănușa reală (BLE) și cea simulată.
+/// Interfața comună pentru mănușa reală (Wi-Fi/USB/BLE) și cea simulată.
 /// Ecranele lucrează doar cu ea, deci nu știu de unde vin datele.
 abstract class GloveSource {
   /// Starea curentă a conexiunii; fluxul începe cu valoarea de acum.

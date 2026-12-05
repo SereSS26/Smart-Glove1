@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -67,7 +68,8 @@ class TestPickerScreen extends ConsumerWidget {
             const SizedBox(height: 18),
             const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionLabel('Sau un singur test')),
             const SizedBox(height: 10),
-            for (final t in TestKind.values) ...[
+            // În browser, testul vocal nu poate ajunge la serverul de pe calculator (pagina e https, serverul http).
+            for (final t in TestKind.values.where((t) => !(kIsWeb && t.isVoice))) ...[
               _TestRow(
                 icon: testIcon(t),
                 title: t.title,

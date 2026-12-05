@@ -59,18 +59,21 @@ class FormError extends StatelessWidget {
     if (message == null) return const SizedBox(height: 8);
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(Symbols.error_rounded, size: 20, color: AppColors.recording),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              message!,
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recording),
+      child: Semantics(
+        liveRegion: true,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Symbols.error_rounded, size: 20, color: AppColors.recording),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                message!,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recording),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -102,6 +105,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;

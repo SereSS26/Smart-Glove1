@@ -8,19 +8,19 @@ import '../core/theme.dart';
 Color fingerColor(int i) => i.isEven ? AppColors.accent : AppColors.accentDark;
 
 /// Mâna desenată: fiecare deget se umple de jos în sus după cât e îndoit.
-/// Degetele necalibrate (null) apar cu contur punctat. Ordinea: mare, arătător, mijlociu, inelar, mic.
+/// Numai degetul mare și arătătorul sunt măsurate; celelalte au un contur neutru.
 class LiveHand extends StatelessWidget {
   const LiveHand({super.key, required this.fingers, this.width = 112});
 
   final List<int?> fingers;
   final double width;
 
-  static const _names = ['degetul mare', 'arătătorul', 'mijlociul', 'inelarul', 'degetul mic'];
+  static const _names = ['degetul mare', 'arătătorul'];
 
   @override
   Widget build(BuildContext context) {
     final parts = [
-      for (var i = 0; i < 5; i++) '${_names[i]} ${i < fingers.length && fingers[i] != null ? '${fingers[i]} la sută' : 'necalibrat'}',
+      for (var i = 0; i < 2; i++) '${_names[i]} ${i < fingers.length && fingers[i] != null ? '${fingers[i]} la sută' : 'necalibrat'}',
     ];
     return Semantics(
       label: 'Mâna: ${parts.join(', ')}',
@@ -70,6 +70,17 @@ class _HandPainter extends CustomPainter {
     final r = _rects[i];
     final radius = Radius.circular(r.width / 2);
     final value = fingers[i];
+    if (i >= 2) {
+      canvas.drawRRect(RRect.fromRectAndRadius(r, radius), Paint()..color = palm);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r.deflate(1), radius),
+        Paint()
+          ..color = border
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+      return;
+    }
     if (value == null) {
       final path = Path()..addRRect(RRect.fromRectAndRadius(r.deflate(1), radius));
       final paint = Paint()

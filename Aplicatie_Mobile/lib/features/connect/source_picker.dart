@@ -8,11 +8,11 @@ import '../../data/settings_store.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 
-/// Alegerea sursei de date: Demo (fără mănușă), USB (calculator) sau Bluetooth.
+/// Alegerea sursei de date disponibile pe platformă: Demo, USB sau Wi-Fi.
 class SourcePicker extends ConsumerWidget {
   const SourcePicker({super.key, this.onChanged});
 
-  /// Apelat după schimbare (de ex. ecranul Conectare pornește căutarea Bluetooth).
+  /// Apelat după schimbare pentru actualizarea fluxului de conectare.
   final ValueChanged<DataSource>? onChanged;
 
   static const _icons = {

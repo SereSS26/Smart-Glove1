@@ -1,6 +1,6 @@
 # Mănușa — aplicația mobilă
 
-Aplicația Flutter care primește datele de la mănușa de monitorizare a tremorului (ESP32 + MPU6050 + 5 senzori flex), le arată în timp real, înregistrează sesiuni și pregătește un raport PDF pentru medic. Până există firmware-ul BLE, rulează cu o mănușă simulată (modul demonstrativ). Planul complet și starea lui: [PLAN.md](PLAN.md).
+Aplicația Flutter pentru Android, iOS și web primește date de la mănușă (ESP32 + MPU6050 + **2 senzori flex: mare și arătător**, fără motor), înregistrează sesiuni și pregătește rapoarte pentru medic. Are autentificare Supabase și interfețe separate pacient/medic. [Încearcă versiunea web](https://seress26.github.io/Smart-Glove1/), cu senzori simulați. Planul actual: [PLAN_FINALIZARE.md](../PLAN_FINALIZARE.md).
 
 ## Rulare
 
@@ -16,7 +16,18 @@ flutter build apk --release
 flutter run --dart-define-from-file=config/supabase.json
 flutter build apk --release --dart-define-from-file=config/supabase.json
 ```
-Fără `--dart-define-from-file`, aplicația pornește cu conturile demo scrise în cod și clinica demo (așa rulează și testele). Planul și pașii: [PLAN_SUPABASE.md](PLAN_SUPABASE.md). Migrările bazei stau în `supabase/migrations/`.
+Configurația publică Supabase este și valoare implicită în aplicație. Pentru rulare complet locală, folosește `--dart-define=SUPABASE_OFF=true`; testele obișnuite dezactivează automat backendul. Planul inițial: [PLAN_SUPABASE.md](PLAN_SUPABASE.md). Migrările bazei stau în `supabase/migrations/`.
+
+```sh
+# Verificare reală, fără scrieri în tabelele clinice:
+flutter test tool/auth_live_readonly_test.dart --dart-define-from-file=config/supabase.json --reporter expanded
+# Browser / GitHub Pages:
+flutter build web --release --no-wasm-dry-run --no-web-resources-cdn --base-href /Smart-Glove1/ --dart-define-from-file=config/supabase.json
+# iOS (verificare compilare; pentru instalare este necesară semnare Apple):
+flutter build ios --release --no-codesign --dart-define-from-file=config/supabase.json
+```
+
+Instrucțiuni complete și limite pe platforme: [DEPLOYMENT.md](../docs/DEPLOYMENT.md).
 
 APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se poate instala direct pe orice telefon Android 7+.
 
@@ -26,7 +37,7 @@ APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se
 
 | Folder | Ce conține |
 |---|---|
-| `lib/core/` | contractul BLE, pachetul Live (14 octeți), tema, textele, formatările |
+| `lib/core/` | contractul hardware, pachetul Live (14 octeți, 2 senzori + 3 sloturi rezervate), tema, textele, formatările |
 | `lib/data/` | mănușa simulată, mănușa BLE, baza de date locală, setările, datele demo |
 | `lib/state/` | starea aplicației (Riverpod): conexiunea, datele live, sesiunea, alertele |
 | `lib/services/` | regula de alertă, notificările, exportul PDF/CSV |

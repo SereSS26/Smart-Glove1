@@ -8,8 +8,8 @@ import '../core/live_packet.dart';
 
 /// Mănușa reală, prin Bluetooth Low Energy.
 ///
-/// Netestat încă pe hardware: firmware-ul BLE nu există (Etapa 2 din plan).
-/// Pentru test: întâi nRF Connect pe telefon, apoi aplicația.
+/// Disponibil în firmware prin GLOVE_BLE=1; versiunea curentă folosește Wi-Fi.
+/// Necesită verificare pe un telefon și mănușa fizică.
 class BleGlove implements GloveSource {
   BleGlove(this._ble);
 

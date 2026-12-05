@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -31,8 +32,17 @@ class SupabaseAuth extends AuthRepository {
       unawaited(signOut());
       return null;
     }
-    final user = appUserFromProfile(jsonDecode(cached) as Map<String, dynamic>);
-    return user.id == session.user.id ? user : null;
+    try {
+      final user = appUserFromProfile(jsonDecode(cached) as Map<String, dynamic>);
+      return user.id == session.user.id ? user : null;
+    } on FormatException {
+      // Un profil local deteriorat nu trebuie să împiedice deschiderea aplicației.
+      unawaited(_prefs.remove(_profileKey));
+      return null;
+    } on TypeError {
+      unawaited(_prefs.remove(_profileKey));
+      return null;
+    }
   }
 
   @override
@@ -64,8 +74,9 @@ class SupabaseAuth extends AuthRepository {
     });
   }
 
-  /// Adresa la care trimite linkul din e-mail; aceeași e declarată în Android, iOS și în Supabase.
-  static const resetRedirect = 'ro.manusa.app://login-callback';
+  /// Pe telefon se deschide aplicația; în browser se revine la adresa curentă,
+  /// inclusiv subfolderul GitHub Pages. Ambele se adaugă în Supabase Redirect URLs.
+  static String get resetRedirect => passwordResetRedirect(web: kIsWeb, base: Uri.base);
 
   @override
   Future<void> sendResetLink(String email) async {
@@ -90,6 +101,7 @@ class SupabaseAuth extends AuthRepository {
   @override
   Future<void> signOut() async {
     await _prefs.remove(_profileKey);
+    await _prefs.remove(_rememberKey);
     try {
       await _client.auth.signOut();
     } catch (_) {
@@ -115,6 +127,10 @@ class SupabaseAuth extends AuthRepository {
     }
   }
 }
+
+String passwordResetRedirect({required bool web, required Uri base}) => web
+    ? Uri(scheme: base.scheme, host: base.host, port: base.hasPort ? base.port : null, path: base.path.isEmpty ? '/' : base.path).toString()
+    : 'ro.manusa.app://login-callback';
 
 /// Rândul din `profiles` → utilizatorul aplicației.
 AppUser appUserFromProfile(Map<String, dynamic> r) {
@@ -150,7 +166,9 @@ String authMessage(Object e) {
       'over_email_send_rate_limit' || 'over_request_rate_limit' => 'Prea multe încercări. Mai încearcă peste câteva minute.',
       'email_address_not_authorized' =>
         'Serverul de e-mail al versiunii de test trimite doar către adresele echipei. Cere-i lui Artur să-ți schimbe parola.',
-      'session_expired' || 'flow_state_expired' || 'flow_state_not_found' => 'Linkul a expirat sau a fost deschis pe alt telefon. Cere altul.',
+      'session_expired' ||
+      'flow_state_expired' ||
+      'flow_state_not_found' => 'Linkul a expirat sau a fost deschis pe alt telefon. Cere altul.',
       'email_address_invalid' || 'validation_failed' => 'E-mailul nu pare corect.',
       'same_password' => 'Parola nouă trebuie să fie diferită de cea veche.',
       'signup_disabled' => 'Crearea conturilor e oprită momentan.',

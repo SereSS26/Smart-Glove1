@@ -21,7 +21,10 @@ class SupabaseClinic extends ClinicRepository {
 
   @override
   Future<List<ClinicPatient>> patients() async {
-    final rows = await _client.from('profiles').select('id, full_name, age, diagnosis, threshold').eq('role', 'patient').order('full_name');
+    final rows = await _all(
+      () =>
+          _client.from('profiles').select('id, full_name, age, diagnosis, threshold').eq('role', 'patient').order('full_name').order('id'),
+    );
     return rows.map(patientFromProfile).toList();
   }
 
@@ -65,7 +68,9 @@ class SupabaseClinic extends ClinicRepository {
       _client.from('profiles').select('id, full_name, age, diagnosis, threshold').eq('id', patientId).single(),
       minutes(false),
       _client.from('medications').select().eq('user_id', patientId).eq('active', true).order('name'),
-      _all(() => _client.from('intakes').select().eq('user_id', patientId).gte('scheduled_at', f).lt('scheduled_at', t).order('scheduled_at')),
+      _all(
+        () => _client.from('intakes').select().eq('user_id', patientId).gte('scheduled_at', f).lt('scheduled_at', t).order('scheduled_at'),
+      ),
     ).wait;
 
     // Ca pe telefon: întâi datele reale; dacă nu sunt, cele simulate (modul Demo).
@@ -93,6 +98,8 @@ class SupabaseClinic extends ClinicRepository {
           .eq('user_id', patientId)
           .eq('test', TestKind.tappingGlove.id)
           .eq('simulated', simulated)
+          .gte('started_at', f)
+          .lt('started_at', t)
           .order('started_at', ascending: false)
           .limit(30),
     ).wait;

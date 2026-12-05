@@ -60,10 +60,7 @@ class SettingsScreen extends ConsumerWidget {
       children: [
         Text(S.settingsTitle, style: Theme.of(context).textTheme.headlineMedium),
         if (user != null) ...[const SizedBox(height: 12), ProfileCard(user: user)],
-        if (ref.watch(syncProvider.select((s) => s.enabled))) ...[
-          const SizedBox(height: 12),
-          const SyncRow(),
-        ],
+        if (ref.watch(syncProvider.select((s) => s.enabled))) ...[const SizedBox(height: 12), const SyncRow()],
         label(S.gloveSection),
         SettingsGroup(
           children: [
@@ -109,20 +106,6 @@ class SettingsScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            SwitchRow(
-              title: S.vibrateOnAlert,
-              subtitle: 'mănușa vibrează când treci de prag',
-              value: settings.vibrateOnAlert,
-              onChanged: (v) => notifier.update((s) => s.copyWith(vibrateOnAlert: v)),
-            ),
-            NavRow(
-              icon: Symbols.vibration_rounded,
-              title: S.testVibration,
-              onTap: () {
-                source.send(ControlCommand.vibrate, VibrationPattern.confirm);
-                showMessage(source.isSimulated ? S.vibrationSimulated : S.vibrationSent);
-              },
-            ),
           ],
         ),
         label('Notificări'),
@@ -152,8 +135,8 @@ class SettingsScreen extends ConsumerWidget {
         SettingsGroup(
           children: [
             SwitchRow(
-              title: 'Vibrație la apăsare',
-              subtitle: 'un puls scurt confirmă fiecare apăsare',
+              title: 'Vibrație pe telefon',
+              subtitle: 'un puls scurt al telefonului confirmă apăsarea',
               value: ref.watch(hapticsProvider),
               onChanged: (v) => ref.read(hapticsProvider.notifier).set(v),
             ),

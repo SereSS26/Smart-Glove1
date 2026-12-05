@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../auth/auth.dart';
+import '../auth/password_recovery.dart';
 import '../auth/supabase_auth.dart';
 import '../core/backend.dart';
 import '../core/contract.dart';
@@ -38,7 +39,13 @@ final authRepositoryProvider = Provider<AuthRepository>(
 /// Contul autentificat; null = ecranul de autentificare.
 class AuthNotifier extends Notifier<AppUser?> {
   @override
-  AppUser? build() => _attach(ref.watch(authRepositoryProvider).restore());
+  AppUser? build() {
+    final repo = ref.watch(authRepositoryProvider);
+    // O sesiune de recuperare nu este sesiunea veche memorată. Restaurarea
+    // ar putea chiar s-o închidă dacă „Ține-mă minte” era oprit data trecută.
+    final recovery = ref.watch(passwordRecoveryBootstrapProvider);
+    return _attach(recovery?.pending == true ? null : repo.restore());
+  }
 
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
@@ -86,16 +93,28 @@ class AuthNotifier extends Notifier<AppUser?> {
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
 
+/// Evenimente capturate la inițializare, înainte de construirea primului ecran.
+final passwordRecoveryBootstrapProvider = Provider<PasswordRecoveryTracker?>((ref) => null);
+
 /// Adevărat cât timp aplicația a fost deschisă din linkul de resetare și așteaptă parola nouă.
 class PasswordRecovery extends Notifier<bool> {
   @override
   bool build() {
-    final sub = ref.watch(authRepositoryProvider).passwordRecovery.listen((_) => state = true);
+    final bootstrap = ref.watch(passwordRecoveryBootstrapProvider);
+    if (bootstrap != null) {
+      final sub = bootstrap.changes.listen((pending) => state = pending);
+      ref.onDispose(sub.cancel);
+      return bootstrap.pending;
+    }
+    final sub = ref.watch(authRepositoryProvider).passwordRecovery.listen((_) => state = true, onError: (Object _, StackTrace _) {});
     ref.onDispose(sub.cancel);
     return false;
   }
 
-  void done() => state = false;
+  void done() {
+    ref.read(passwordRecoveryBootstrapProvider)?.complete();
+    state = false;
+  }
 }
 
 final passwordRecoveryProvider = NotifierProvider<PasswordRecovery, bool>(PasswordRecovery.new);
@@ -330,7 +349,7 @@ final sessionProvider = NotifierProvider<SessionNotifier, ActiveSession?>(Sessio
 
 // ---- Alerte ----
 
-/// Urmărește indicele și dă alerta: notificare, vibrație pe mănușă, eveniment în sesiune.
+/// Urmărește indicele și dă alerta pe telefon: notificare și eveniment în sesiune.
 class AlertService {
   AlertService(this._ref);
 
@@ -343,14 +362,19 @@ class AlertService {
 
   void onLive(LiveState? previous, LiveState next) {
     final p = next.packet;
-    if (p == null || next.stale || identical(p, previous?.packet)) return;
+    if (p == null || next.stale) {
+      _monitor.reset();
+      return;
+    }
+    if (identical(p, previous?.packet)) return;
+    // O pauză fără pachete nu dovedește că tremorul a rămas continuu peste prag.
+    if (previous?.receivedAt != null && next.receivedAt!.difference(previous!.receivedAt!) > LiveState.staleAfter) {
+      _monitor.reset();
+    }
     final settings = _ref.read(settingsProvider);
     if (!_monitor.onSample(next.receivedAt!, p.tremorIndex, settings.alertThreshold)) return;
     _events.add(p.tremorIndex);
     _ref.read(notificationsProvider).showAlert(index: p.tremorIndex, threshold: settings.alertThreshold);
-    if (settings.vibrateOnAlert) {
-      _ref.read(gloveSourceProvider).send(ControlCommand.vibrate, VibrationPattern.alert);
-    }
     _ref.read(sessionProvider.notifier).logAlert(p.tremorIndex);
   }
 

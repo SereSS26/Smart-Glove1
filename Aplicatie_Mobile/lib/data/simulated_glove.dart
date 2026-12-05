@@ -124,8 +124,6 @@ class SimulatedGlove implements GloveSource {
       case ControlCommand.stopSession:
         _flags &= ~GloveFlags.sessionActive;
       case ControlCommand.alertThreshold:
-      case ControlCommand.vibrate:
-        // Mănușa simulată nu are motor; comanda e acceptată fără efect.
         break;
     }
   }

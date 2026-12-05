@@ -145,6 +145,8 @@ void main() {
     await _settle(tester);
     expect(find.text('NECESITĂ ATENȚIE'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Maria Ionescu, 72 ani'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Maria Ionescu, 72 ani'));
+    await tester.pump();
     expect(find.text('Maria Ionescu, 72 ani'), findsOneWidget);
     expect(tester.takeException(), isNull);
 

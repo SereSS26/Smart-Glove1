@@ -62,7 +62,7 @@ class InstructionsScreen extends StatelessWidget {
   Widget build(BuildContext context) => const _TextPage(
     title: S.instructions,
     sections: [
-      ('1. Pune mănușa', 'Senzorii stau pe dosul degetelor, iar cutiuța pe dosul mâinii. Pornește mănușa.'),
+      ('1. Pune mănușa', 'Cei doi senzori flex urmăresc degetul mare și arătătorul. Giroscopul este la baza palmei. Pornește mănușa.'),
       ('2. Conectează', 'Din Setări › Mănușă, caută mănușa și apasă Conectează. Data viitoare se conectează singură.'),
       ('3. Calibrează', 'O dată pe zi sau când pui mănușa: mână deschisă, pumn strâns, apoi mâna nemișcată 2 secunde.'),
       (

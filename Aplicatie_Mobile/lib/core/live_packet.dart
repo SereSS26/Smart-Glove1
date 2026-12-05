@@ -5,7 +5,8 @@ import 'contract.dart';
 /// Un pachet Live: ce trimite mănușa de 10 ori pe secundă.
 ///
 /// Format (14 octeți, little-endian):
-/// [0] versiune · [1–5] îndoire F1–F5 în % · [6–7] frecvență, u16, sutimi de Hz ·
+/// [0] versiune · [1–2] îndoire deget mare/arătător în % · [3–5] rezervat (255) ·
+/// [6–7] frecvență, u16, sutimi de Hz ·
 /// [8–9] RMS, u16, sutimi de °/s · [10] indice tremor 0–100 · [11] stare ·
 /// [12] baterie % (255 = USB) · [13] flaguri
 class LivePacket {
@@ -19,7 +20,7 @@ class LivePacket {
     required this.flags,
   });
 
-  /// Îndoirea fiecărui deget, 0–100 %; null = deget necalibrat.
+  /// Îndoirea degetului mare și arătătorului, 0–100 %; null = senzor necalibrat.
   final List<int?> fingers;
 
   /// Frecvența dominantă a tremorului; 0 = nu e tremor măsurabil.
@@ -74,6 +75,9 @@ class LivePacket {
 
   /// Operația inversă; o folosesc simulatorul și testele.
   Uint8List encode() {
+    if (fingers.length < GloveContract.fingerCount) {
+      throw ArgumentError.value(fingers, 'fingers', 'Sunt necesare valorile pentru degetul mare și arătător.');
+    }
     final data = ByteData(GloveContract.livePacketLength)
       ..setUint8(0, GloveContract.version)
       ..setUint16(6, (frequencyHz * 100).round().clamp(0, 0xFFFF), Endian.little)
@@ -82,8 +86,9 @@ class LivePacket {
       ..setUint8(11, state.code)
       ..setUint8(12, batteryPercent?.clamp(0, 100) ?? GloveContract.batteryUsb)
       ..setUint8(13, flags);
-    for (var i = 0; i < GloveContract.fingerCount; i++) {
-      data.setUint8(i + 1, fingers[i]?.clamp(0, 100) ?? GloveContract.fingerNotCalibrated);
+    for (var i = 0; i < GloveContract.wireFingerSlots; i++) {
+      final value = i < GloveContract.fingerCount ? fingers[i]?.clamp(0, 100) : null;
+      data.setUint8(i + 1, value ?? GloveContract.fingerNotCalibrated);
     }
     return data.buffer.asUint8List();
   }

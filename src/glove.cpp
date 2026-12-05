@@ -25,10 +25,10 @@
 // Pentru monitorul serial merg și tastele o / c / z (mână deschisă / pumn / giroscop).
 //
 // Montaj (ca în combo2.cpp): IMU SDA=21, SCL=22; F1 deget mare = GPIO32, F2 arătător = GPIO33.
-// F3–F5 (GPIO 34–36) sunt citiți, dar apar ca „necalibrați” (255) până sunt legați și calibrați.
+// Doar acești doi senzori sunt montați. Sloturile F3–F5 rămân 255 în protocolul v1.
+// MPU6050 este fixat la baza palmei. Mănușa nu are motor de vibrații.
 #define SDA_PIN 21
 #define SCL_PIN 22
-#define LED_PIN 2  // LED-ul plăcii clipește la comanda „vibrează”, până există motorul
 
 // ---- Contractul (identic cu Aplicatie_Mobile/lib/core/contract.dart) ----
 #define SERVICE_UUID "4d414e55-0001-4a5f-9c1d-0a1b2c3d4e5f"
@@ -37,11 +37,12 @@
 const uint8_t CONTRACT_VERSION = 1;
 const uint8_t FINGER_NOT_CALIBRATED = 255;
 const uint8_t BATTERY_USB = 255;
-enum Command : uint8_t { CAL_OPEN = 1, CAL_FIST = 2, CAL_GYRO = 3, SESSION_START = 4, SESSION_STOP = 5, THRESHOLD = 6, VIBRATE = 7 };
+enum Command : uint8_t { CAL_OPEN = 1, CAL_FIST = 2, CAL_GYRO = 3, SESSION_START = 4, SESSION_STOP = 5, THRESHOLD = 6 };
 const uint8_t FLAG_FLEX_CAL = 1 << 0, FLAG_GYRO_CAL = 1 << 1, FLAG_SESSION = 1 << 2;
 
-const int N_FLEX = 5;
-const uint8_t FLEX_PINS[N_FLEX] = {32, 33, 34, 35, 36};
+const int N_FLEX = 2;
+const int WIRE_FLEX_SLOTS = 5;  // dimensiunea protocolului v1 rămâne neschimbată
+const uint8_t FLEX_PINS[N_FLEX] = {32, 33};
 
 const float VCC = 3.3;
 const float R_FIXED = 40000.0;     // 4 x 10k in serie; puneti valoarea masurata cu multimetrul
@@ -185,10 +186,10 @@ bool plausible(float r) { return !isnan(r) && r >= R_PLAUSIBLE_MIN && r <= R_PLA
 /// Un deget e calibrat dacă are ambele capete plauzibile și suficient de departe unul de altul.
 bool fingerCalibrated(int i) { return plausible(rOpen[i]) && plausible(rClosed[i]) && fabsf(rClosed[i] - rOpen[i]) >= MIN_SPAN; }
 
-bool anyFingerCalibrated() {
+bool allFingersCalibrated() {
   for (int i = 0; i < N_FLEX; i++)
-    if (fingerCalibrated(i)) return true;
-  return false;
+    if (!fingerCalibrated(i)) return false;
+  return true;
 }
 
 void saveCalibration() {
@@ -200,8 +201,19 @@ void saveCalibration() {
 
 void loadCalibration() {
   prefs.begin("manusa", true);
-  if (prefs.getBytesLength("rOpen") == sizeof(rOpen)) prefs.getBytes("rOpen", rOpen, sizeof(rOpen));
-  if (prefs.getBytesLength("rClosed") == sizeof(rClosed)) prefs.getBytes("rClosed", rClosed, sizeof(rClosed));
+  // Păstrează calibrarea primilor doi senzori și după un firmware vechi cu 5 sloturi.
+  const char *keys[] = {"rOpen", "rClosed"};
+  float *targets[] = {rOpen, rClosed};
+  for (int k = 0; k < 2; k++) {
+    const size_t size = prefs.getBytesLength(keys[k]);
+    if (size == sizeof(rOpen)) {
+      prefs.getBytes(keys[k], targets[k], size);
+    } else if (size == WIRE_FLEX_SLOTS * sizeof(float)) {
+      float legacy[WIRE_FLEX_SLOTS];
+      prefs.getBytes(keys[k], legacy, sizeof(legacy));
+      memcpy(targets[k], legacy, sizeof(rOpen));
+    }
+  }
   prefs.end();
 }
 
@@ -217,7 +229,6 @@ void printCal(const char *label, const float r[N_FLEX]) {
 // ---- Comenzi (de pe USB sau Bluetooth) ----
 bool sessionActive = false;
 uint8_t alertThreshold = 60;
-uint32_t ledOffAt = 0;
 
 void runCommand(uint8_t code, uint8_t value) {
   switch (code) {
@@ -243,11 +254,10 @@ void runCommand(uint8_t code, uint8_t value) {
     case THRESHOLD:
       alertThreshold = value;
       break;
-    case VIBRATE:
-      // Fără motor încă: LED-ul plăcii se aprinde (300 ms alertă, 100 ms confirmare).
-      digitalWrite(LED_PIN, HIGH);
-      ledOffAt = millis() + (value == 1 ? 300 : 100);
-      break;
+    default:
+      // Codul 7 din prototipul vechi nu mai are efect: nu există motor.
+      Serial.printf("# Comanda %u nesuportata\n", code);
+      return;
   }
   Serial.printf("# Comanda %u (%u) executata\n", code, value);
 }
@@ -324,7 +334,7 @@ void loopWifi() {
     wifiAnnounced = true;
   }
   // O singură aplicație odată; una nouă o înlocuiește pe cea veche.
-  WiFiClient incoming = tcpServer.available();
+  WiFiClient incoming = tcpServer.accept();
   if (incoming) {
     if (tcpClient) tcpClient.stop();
     tcpClient = incoming;
@@ -429,7 +439,7 @@ void buildPacket(uint8_t out[14], const uint8_t fingers[N_FLEX], uint8_t index) 
   uint16_t freq = (uint16_t)lroundf(fminf(freqEst, 655.0f) * 100);
   uint16_t rms = (uint16_t)lroundf(fminf(rmsEst, 655.0f) * 100);
   out[0] = CONTRACT_VERSION;
-  for (int i = 0; i < N_FLEX; i++) out[1 + i] = fingers[i];
+  for (int i = 0; i < WIRE_FLEX_SLOTS; i++) out[1 + i] = i < N_FLEX ? fingers[i] : FINGER_NOT_CALIBRATED;
   out[6] = freq & 0xFF;
   out[7] = freq >> 8;
   out[8] = rms & 0xFF;
@@ -437,13 +447,12 @@ void buildPacket(uint8_t out[14], const uint8_t fingers[N_FLEX], uint8_t index) 
   out[10] = index;
   out[11] = 0;  // stare: repaus (detecția posturii/acțiunii vine mai târziu)
   out[12] = BATTERY_USB;
-  out[13] = (anyFingerCalibrated() ? FLAG_FLEX_CAL : 0) | (gyroCalibrated ? FLAG_GYRO_CAL : 0) | (sessionActive ? FLAG_SESSION : 0);
+  out[13] = (allFingersCalibrated() ? FLAG_FLEX_CAL : 0) | (gyroCalibrated ? FLAG_GYRO_CAL : 0) | (sessionActive ? FLAG_SESSION : 0);
 }
 
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  pinMode(LED_PIN, OUTPUT);
   for (int i = 0; i < N_FLEX; i++) {
     analogSetPinAttenuation(FLEX_PINS[i], ADC_11db);
     rFilt[i] = rOpen[i] = rClosed[i] = NAN;
@@ -485,10 +494,6 @@ void loop() {
     runCommand(bleCode, bleValue);
   }
 #endif
-  if (ledOffAt && millis() > ledOffAt) {
-    digitalWrite(LED_PIN, LOW);
-    ledOffAt = 0;
-  }
 
   uint32_t now = micros();
   if ((int32_t)(now - nextUs) < 0) return;

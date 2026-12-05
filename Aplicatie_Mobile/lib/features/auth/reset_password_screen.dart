@@ -31,6 +31,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _send() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -101,6 +102,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
   }
 
   Future<void> _save() async {
+    if (_busy) return;
     if (_password.text != _again.text) {
       setState(() => _error = 'Cele două parole nu sunt la fel.');
       return;

@@ -1,9 +1,6 @@
-
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
@@ -113,7 +110,10 @@ class ReportService {
                     color: bad,
                     drawPoints: false,
                     lineWidth: 1,
-                    data: [pw.PointChartValue(0, threshold.toDouble()), pw.PointChartValue((bars.length - 1).toDouble(), threshold.toDouble())],
+                    data: [
+                      pw.PointChartValue(0, threshold.toDouble()),
+                      pw.PointChartValue((bars.length - 1).toDouble(), threshold.toDouble()),
+                    ],
                   ),
                 ],
               ),
@@ -163,22 +163,15 @@ class ReportService {
     String? csvName,
     List<(String name, String content)> csvFiles = const [],
   }) async {
-    final dir = (await getTemporaryDirectory()).path;
     final files = <XFile>[];
     for (final r in reports) {
-      final f = File(p.join(dir, fileName(r)));
-      await f.writeAsBytes(await build(r, threshold: threshold));
-      files.add(XFile(f.path, mimeType: 'application/pdf'));
+      files.add(await shareFile(fileName(r), await build(r, threshold: threshold), 'application/pdf'));
     }
     if (csv != null) {
-      final f = File(p.join(dir, csvName ?? 'date.csv'));
-      await f.writeAsString('﻿$csv');
-      files.add(XFile(f.path, mimeType: 'text/csv'));
+      files.add(await shareFile(csvName ?? 'date.csv', utf8.encode('\uFEFF$csv'), 'text/csv'));
     }
     for (final (name, content) in csvFiles) {
-      final f = File(p.join(dir, name));
-      await f.writeAsString('\uFEFF$content');
-      files.add(XFile(f.path, mimeType: 'text/csv'));
+      files.add(await shareFile(name, utf8.encode('\uFEFF$content'), 'text/csv'));
     }
     if (files.isEmpty) return;
     await SharePlus.instance.share(
@@ -212,7 +205,9 @@ String dailyCsv({
     final mean = v.isEmpty ? '' : (v.reduce((a, b) => a + b) / v.length).toStringAsFixed(1).replaceAll('.', ',');
     final mx = v.isEmpty ? '' : '${v.reduce((a, b) => a > b ? a : b)}';
     final over = v.isEmpty ? '' : (100 * v.where((x) => x > threshold).length / v.length).toStringAsFixed(1).replaceAll('.', ',');
-    b.writeln('${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')};$mean;$mx;$over;$n;${dosesByDay[d] ?? 0}');
+    b.writeln(
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')};$mean;$mx;$over;$n;${dosesByDay[d] ?? 0}',
+    );
   }
   return b.toString();
 }

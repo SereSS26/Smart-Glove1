@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -12,8 +11,8 @@ import '../../services/feedback.dart';
 import 'register_screen.dart';
 import 'reset_password_screen.dart';
 
-/// Autentificarea, pe tot ecranul: fundal roz, sigla și un card cu e-mail și parolă.
-/// Butoanele „Conturi demo” completează și intră dintr-o apăsare. Cu serverul pornit apar și
+/// Autentificare simplă, derulabilă, cu formulare lizibile și butoane mari.
+/// Butoanele demonstrative completează și intră dintr-o apăsare. Cu serverul pornit apar și
 /// „Creează cont” și „Ai uitat parola?”.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -40,6 +39,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _signIn() async {
+    if (_busy) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _busy = true;
       _error = null;
@@ -64,57 +65,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = AppColors.isDark;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
-      child: Scaffold(
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: dark
-                  ? const [Color(0xFF7A1F47), Color(0xFF4A1330), Color(0xFF1E0A14)]
-                  : const [Color(0xFFE2457F), Color(0xFFC42A63), Color(0xFF8F1A4B)],
-            ),
-          ),
-          child: Stack(
-            children: [
-              // Pete de lumină, discrete, pe marginile ecranului.
-              Positioned(
-                left: -120,
-                top: 260,
-                child: _Glow(size: 300, color: Colors.white.withValues(alpha: dark ? 0.08 : 0.22)),
-              ),
-              Positioned(
-                right: -110,
-                bottom: -80,
-                child: _Glow(size: 320, color: const Color(0xFFFFA0C4).withValues(alpha: dark ? 0.18 : 0.4)),
-              ),
-              SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, constraints) => SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: constraints.maxHeight - 48),
-                      child: Column(
-                        children: [
-                          const _Brand(),
-                          const SizedBox(height: 24),
-                          _card(),
-                          const SizedBox(height: 18),
-                          const Text(
-                            'Nu este dispozitiv medical. Valorile sunt orientative.',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 15, color: Colors.white),
-                          ),
-                        ],
-                      ),
-                    ),
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 28, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _Brand(),
+                  const SizedBox(height: 24),
+                  _card(),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Valorile sunt orientative și nu înlocuiesc consultația medicală.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 16, height: 1.4, color: AppColors.textMuted),
                   ),
-                ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
@@ -127,16 +100,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       decoration: BoxDecoration(
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(28),
-        boxShadow: const [BoxShadow(color: Color(0x4D5A0E2E), blurRadius: 48, offset: Offset(0, 24))],
+        border: Border.all(color: AppColors.border),
       ),
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const Text('Bine ai venit', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-            Text('Intră în contul tău', style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
+            Text('Pentru pacient și medic', style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
             const SizedBox(height: 16),
-            _label('E-mail'),
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
@@ -144,11 +116,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
               style: const TextStyle(fontSize: 18),
-              decoration: const InputDecoration(hintText: 'nume@exemplu.ro'),
+              decoration: const InputDecoration(labelText: 'E-mail', hintText: 'nume@exemplu.ro'),
               onSubmitted: (_) => _passwordFocus.requestFocus(),
             ),
             const SizedBox(height: 12),
-            _label('Parolă'),
             TextField(
               controller: _password,
               focusNode: _passwordFocus,
@@ -157,10 +128,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.password],
               style: const TextStyle(fontSize: 18),
               decoration: InputDecoration(
+                labelText: 'Parolă',
                 hintText: 'Parola ta',
                 suffixIcon: IconButton(
                   iconSize: 26,
-                  constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
+                  style: IconButton.styleFrom(minimumSize: const Size.square(56)),
                   tooltip: _showPassword ? 'Ascunde parola' : 'Arată parola',
                   onPressed: () => setState(() => _showPassword = !_showPassword),
                   icon: Icon(_showPassword ? Symbols.visibility_off_rounded : Symbols.visibility_rounded, color: AppColors.textMuted),
@@ -170,17 +142,20 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Row(
-                children: [
-                  Icon(Symbols.error_rounded, size: 20, color: AppColors.recording),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      _error!,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recording),
+              Semantics(
+                liveRegion: true,
+                child: Row(
+                  children: [
+                    Icon(Symbols.error_rounded, size: 20, color: AppColors.recording),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _error!,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recording),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ],
             const SizedBox(height: 6),
@@ -188,23 +163,23 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               child: InkWell(
                 borderRadius: BorderRadius.circular(12),
                 onTap: () => setState(() => _remember = !_remember),
-                child: SizedBox(
-                  height: 48,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 56),
                   child: Row(
                     children: [
                       Checkbox(value: _remember, onChanged: (v) => setState(() => _remember = v ?? true)),
-                      const Text('Ține-mă minte', style: TextStyle(fontSize: 17)),
+                      const Expanded(child: Text('Ține-mă minte', style: TextStyle(fontSize: 17))),
                     ],
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 6),
-            GradientButton(label: _busy ? 'Se verifică…' : 'Intră', onPressed: _busy ? null : _signIn, height: 60),
+            GradientButton(label: _busy ? 'Se verifică…' : 'Intră', onPressed: _busy ? null : _signIn),
             if (ref.watch(authRepositoryProvider).canRegister) ...[
               const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   TextButton(
                     onPressed: _busy ? null : () => _open(ResetPasswordScreen(email: _email.text.trim())),
@@ -215,49 +190,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            Row(
-              children: [
-                Expanded(child: Divider(color: AppColors.border)),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text('conturi demo', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-                ),
-                Expanded(child: Divider(color: AppColors.border)),
-              ],
+            Text(
+              'Încearcă aplicația',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 17, color: AppColors.textMuted),
             ),
             const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _demo(HardcodedAuth.patient),
-                    icon: const Icon(Symbols.person_rounded),
-                    label: const Text('Pacient'),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _busy ? null : () => _demo(HardcodedAuth.doctor),
-                    icon: const Icon(Symbols.stethoscope_rounded),
-                    label: const Text('Medic'),
-                  ),
-                ),
-              ],
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _demo(HardcodedAuth.patient),
+              icon: const Icon(Symbols.person_rounded),
+              label: const Text('Pacient', textAlign: TextAlign.center),
+            ),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: _busy ? null : () => _demo(HardcodedAuth.doctor),
+              icon: const Icon(Symbols.stethoscope_rounded),
+              label: const Text('Medic', textAlign: TextAlign.center),
             ),
           ],
         ),
       ),
     );
   }
-
-  Widget _label(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Text(
-      text,
-      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textMuted),
-    ),
-  );
 }
 
 class _Brand extends StatelessWidget {
@@ -267,49 +221,24 @@ class _Brand extends StatelessWidget {
   Widget build(BuildContext context) {
     return Column(
       children: [
-        Container(
-          width: 80,
-          height: 80,
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.16),
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.38)),
+        ExcludeSemantics(
+          child: Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(20)),
+            alignment: Alignment.center,
+            child: HandPulseLogo(size: 54, color: AppColors.accentDark),
           ),
-          alignment: Alignment.center,
-          child: const HandPulseLogo(size: 54),
         ),
         const SizedBox(height: 12),
-        const Text(
-          S.appTitle,
-          style: TextStyle(fontSize: 36, fontWeight: FontWeight.w800, color: Colors.white, height: 1.1),
-        ),
-        const SizedBox(height: 4),
-        const Text(
-          S.tagline,
+        Text(S.appTitle, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.15)),
+        const SizedBox(height: 6),
+        Text(
+          'Monitorizarea mâinii, pas cu pas',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: Colors.white),
+          style: TextStyle(fontSize: 18, height: 1.35, color: AppColors.textMuted),
         ),
       ],
-    );
-  }
-}
-
-class _Glow extends StatelessWidget {
-  const _Glow({required this.size, required this.color});
-  final double size;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: RadialGradient(colors: [color, color.withValues(alpha: 0)]),
-        ),
-      ),
     );
   }
 }

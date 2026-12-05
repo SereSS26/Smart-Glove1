@@ -87,7 +87,8 @@ class OnboardingScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(S.dataPolicy, style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
             const SizedBox(height: 24),
-            GradientButton(label: S.haveGlove, icon: Symbols.back_hand_rounded, onPressed: () => start(demo: false)),
+            if (DataSource.isRealGloveAvailable)
+              GradientButton(label: S.haveGlove, icon: Symbols.back_hand_rounded, onPressed: () => start(demo: false)),
             const SizedBox(height: 10),
             OutlineBigButton(icon: Symbols.auto_awesome_rounded, title: S.tryDemo, centered: true, onPressed: () => start(demo: true)),
           ],

@@ -33,16 +33,31 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
       _busy = true;
       _error = null;
     });
-    await ref.read(gloveSourceProvider).send(_commands[_step]);
-    await Future<void>.delayed(_waits[_step]);
+    final before = ref.read(liveProvider).receivedAt;
+    try {
+      await ref.read(gloveSourceProvider).send(_commands[_step]);
+      await Future<void>.delayed(_waits[_step]);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = S.calibrationFailed;
+        });
+      }
+      return;
+    }
     if (!mounted) return;
-    final p = ref.read(liveProvider).packet;
-    // Pasul 1 nu are confirmare proprie; pasul 2 confirmă degetele, pasul 3 giroscopul.
-    final confirmed = switch (_step) {
-      0 => p != null,
-      1 => p?.flexCalibrated ?? false,
-      _ => p?.gyroCalibrated ?? false,
-    };
+    final live = ref.read(liveProvider);
+    final p = live.packet;
+    final fresh = !live.stale && live.receivedAt != null && (before == null || live.receivedAt!.isAfter(before));
+    // Pasul 2 confirmă amândoi senzorii montați, nu doar flagul unui firmware vechi.
+    final confirmed =
+        fresh &&
+        switch (_step) {
+          0 => p != null,
+          1 => (p?.flexCalibrated ?? false) && p!.fingers.every((value) => value != null),
+          _ => p?.gyroCalibrated ?? false,
+        };
     setState(() {
       _busy = false;
       if (!confirmed) {

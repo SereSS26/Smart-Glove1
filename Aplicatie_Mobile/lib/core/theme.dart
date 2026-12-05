@@ -54,7 +54,7 @@ class AppPalette {
 
   /// Tema deschisă: alb cald, roz pentru acțiuni, text prună în loc de negru.
   static const light = AppPalette(
-    background: Color(0xFFFBF6F8),
+    background: Color(0xFFF7F8FA),
     surface: Color(0xFFFFFFFF),
     surfaceRaised: Color(0xFFFFF7FA),
     border: Color(0xFFF1DFE7),
@@ -63,12 +63,12 @@ class AppPalette {
     divider: Color(0xFFF1DFE7),
     text: Color(0xFF24151D),
     textMuted: Color(0xFF6B5562),
-    accent: Color(0xFFD6336C),
+    accent: Color(0xFFAD2454),
     onAccent: Color(0xFFFFFFFF),
     accentDark: Color(0xFFA3214F),
     accentSoft: Color(0xFFFCE7EF),
-    gradientStart: Color(0xFFE8508A),
-    gradientEnd: Color(0xFFB8285F),
+    gradientStart: Color(0xFFAD2454),
+    gradientEnd: Color(0xFFAD2454),
     track: Color(0xFFF5E8EE),
     switchOff: Color(0xFFE3D3DA),
     connected: Color(0xFF2F9E77),
@@ -198,16 +198,9 @@ abstract final class AppColors {
 
 /// Umbrele moi, rozalii, de pe tema deschisă. Pe tema întunecată cartonașele au doar margine.
 abstract final class AppShadows {
-  static List<BoxShadow> get card => AppColors.isDark
-      ? const []
-      : const [
-          BoxShadow(color: Color(0x0D24151D), blurRadius: 2, offset: Offset(0, 1)),
-          BoxShadow(color: Color(0x14A3214F), blurRadius: 24, offset: Offset(0, 8)),
-        ];
+  static List<BoxShadow> get card => const [];
 
-  static List<BoxShadow> get button => AppColors.isDark
-      ? const [BoxShadow(color: Color(0x59000000), blurRadius: 20, offset: Offset(0, 8))]
-      : const [BoxShadow(color: Color(0x4DD6336C), blurRadius: 22, offset: Offset(0, 10))];
+  static List<BoxShadow> get button => const [];
 
   static List<BoxShadow> get segment => AppColors.isDark
       ? const []
@@ -257,6 +250,7 @@ enum Severity {
 /// Dimensiuni minime gândite pentru o mână care tremură.
 abstract final class AppSizes {
   static const buttonHeight = 64.0;
+  static const touchTarget = 56.0;
   static const radius = 24.0;
   static const buttonRadius = 20.0;
   static const gap = 12.0;
@@ -294,7 +288,7 @@ ThemeData buildTheme(Brightness brightness) {
     colorScheme: scheme,
     fontFamily: font,
     scaffoldBackgroundColor: p.background,
-    splashFactory: InkSparkle.splashFactory,
+    splashFactory: InkRipple.splashFactory,
     textTheme: const TextTheme(
       headlineMedium: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.3),
       titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
@@ -303,6 +297,7 @@ ThemeData buildTheme(Brightness brightness) {
       bodyMedium: TextStyle(fontSize: 17, height: 1.35),
       labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1),
     ).apply(bodyColor: p.text, displayColor: p.text),
+    iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size.square(AppSizes.touchTarget))),
     iconTheme: IconThemeData(color: p.text, size: 24),
     dividerTheme: DividerThemeData(color: p.divider, thickness: 1, space: 1),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: p.accent),
@@ -374,7 +369,7 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        minimumSize: const Size.fromHeight(56),
+        minimumSize: const Size.fromHeight(AppSizes.touchTarget),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         side: BorderSide(color: p.border, width: 2),
         backgroundColor: p.surface,
@@ -384,7 +379,7 @@ ThemeData buildTheme(Brightness brightness) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        minimumSize: const Size(48, 48),
+        minimumSize: const Size(AppSizes.touchTarget, AppSizes.touchTarget),
         foregroundColor: p.accentDark,
         textStyle: const TextStyle(fontFamily: font, fontSize: 17, fontWeight: FontWeight.w800),
       ),

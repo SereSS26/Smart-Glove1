@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -18,13 +18,17 @@ enum DataSource {
 
   /// Ce apare în alegere, în ordinea din machete. Pe iPhone nu există USB prin calculator
   /// (puntea folosește `adb`, care e doar pentru Android), deci rămân Wi-Fi și Demo.
-  static List<DataSource> get visible => isUsbAvailable ? const [usb, wifi, demo] : const [wifi, demo];
+  /// În browser (versiunea web) nu există legătură directă cu mănușa: rămâne doar Demo.
+  static List<DataSource> get visible => kIsWeb ? const [demo] : (isUsbAvailable ? const [usb, wifi, demo] : const [wifi, demo]);
 
   /// Legătura USB prin puntea de pe calculator merge doar pe Android (`adb reverse`).
-  static bool get isUsbAvailable => defaultTargetPlatform != TargetPlatform.iOS;
+  static bool get isUsbAvailable => !kIsWeb && defaultTargetPlatform != TargetPlatform.iOS;
 
-  /// Sursa pentru „Am mănușa”: USB pe Android, Wi-Fi pe iPhone.
-  static DataSource get realGlove => isUsbAvailable ? usb : wifi;
+  /// Mănușa reală se poate lega doar din aplicația instalată (nu din browser).
+  static bool get isRealGloveAvailable => !kIsWeb;
+
+  /// Sursa pentru „Am mănușa”: USB pe Android, Wi-Fi pe iPhone, Demo în browser.
+  static DataSource get realGlove => kIsWeb ? demo : (isUsbAvailable ? usb : wifi);
 
   const DataSource(this.label);
   final String label;
@@ -35,7 +39,6 @@ class AppSettings {
   const AppSettings({
     required this.source,
     required this.alertThreshold,
-    required this.vibrateOnAlert,
     required this.onboardingDone,
     this.themeMode = ThemeMode.system,
     this.lastDeviceId,
@@ -52,7 +55,6 @@ class AppSettings {
 
   /// Indicele 0–100 peste care apare alerta.
   final int alertThreshold;
-  final bool vibrateOnAlert;
   final bool onboardingDone;
 
   /// Tema: ca telefonul, deschisă sau întunecată.
@@ -78,7 +80,6 @@ class AppSettings {
   AppSettings copyWith({
     DataSource? source,
     int? alertThreshold,
-    bool? vibrateOnAlert,
     bool? onboardingDone,
     ThemeMode? themeMode,
     String? lastDeviceId,
@@ -90,7 +91,6 @@ class AppSettings {
   }) => AppSettings(
     source: source ?? this.source,
     alertThreshold: alertThreshold ?? this.alertThreshold,
-    vibrateOnAlert: vibrateOnAlert ?? this.vibrateOnAlert,
     onboardingDone: onboardingDone ?? this.onboardingDone,
     themeMode: themeMode ?? this.themeMode,
     lastDeviceId: lastDeviceId ?? this.lastDeviceId,
@@ -120,7 +120,6 @@ class SettingsStore {
     return AppSettings(
       source: source,
       alertThreshold: _prefs.getInt('alertThreshold') ?? 60,
-      vibrateOnAlert: _prefs.getBool('vibrateOnAlert') ?? true,
       onboardingDone: _prefs.getBool('onboardingDone') ?? false,
       themeMode: ThemeMode.values[(_prefs.getInt('themeMode') ?? 0).clamp(0, ThemeMode.values.length - 1)],
       lastDeviceId: _prefs.getString('lastDeviceId'),
@@ -135,7 +134,6 @@ class SettingsStore {
   Future<void> save(AppSettings s) async {
     await _prefs.setInt('dataSource', s.source.index);
     await _prefs.setInt('alertThreshold', s.alertThreshold);
-    await _prefs.setBool('vibrateOnAlert', s.vibrateOnAlert);
     await _prefs.setBool('onboardingDone', s.onboardingDone);
     await _prefs.setInt('themeMode', s.themeMode.index);
     if (s.lastDeviceId != null) await _prefs.setString('lastDeviceId', s.lastDeviceId!);

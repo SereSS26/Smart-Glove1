@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:io';
 
+import '../core/contract.dart';
+import '../core/live_packet.dart';
+
 /// O mănușă găsită în rețea: numele (ex. Manusa-38E0) și adresa ei.
 class WifiGlove {
   const WifiGlove(this.name, this.host);
@@ -65,14 +68,40 @@ class WifiFinder {
       for (var i = 0; i < hosts.length; i += 64) {
         await Future.wait([
           for (final h in hosts.skip(i).take(64))
-            Socket.connect(h, tcpPort, timeout: perHost).then((s) {
-              s.destroy();
-              found[h] = WifiGlove('Mănușa ($h)', h);
-            }, onError: (_) {}),
+            probeHost(h, timeout: perHost).then((glove) {
+              if (glove != null) found[h] = glove;
+            }),
         ]);
       }
     }
     return found.values.toList();
+  }
+
+  /// Un port deschis nu dovedește că dispozitivul este o mănușă.
+  /// Acceptă adresa numai după un pachet Live v1 valid, fără a trimite comenzi.
+  static Future<WifiGlove?> probeHost(String host, {int port = tcpPort, Duration timeout = const Duration(milliseconds: 400)}) async {
+    Socket? socket;
+    try {
+      socket = await Socket.connect(host, port, timeout: timeout);
+      await utf8.decoder.bind(socket).transform(const LineSplitter()).firstWhere(_isLiveLine).timeout(timeout);
+      return WifiGlove('Mănușa ($host)', host);
+    } catch (_) {
+      return null;
+    } finally {
+      socket?.destroy();
+    }
+  }
+
+  static bool _isLiveLine(String line) {
+    if (!line.startsWith('P ')) return false;
+    final hex = line.substring(2).trim();
+    if (hex.length != GloveContract.livePacketLength * 2) return false;
+    try {
+      LivePacket.decode([for (var i = 0; i < hex.length; i += 2) int.parse(hex.substring(i, i + 2), radix: 16)]);
+      return true;
+    } on FormatException {
+      return false;
+    }
   }
 
   /// Adresele IPv4 private ale telefonului (Wi-Fi sau hotspot), fără cele de buclă locală.
