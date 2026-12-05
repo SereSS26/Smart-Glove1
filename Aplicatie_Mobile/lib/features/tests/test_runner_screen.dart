@@ -10,6 +10,7 @@ import '../../l10n/messages.dart';
 import '../../core/contract.dart';
 import '../../core/glove_source.dart';
 import '../../core/live_packet.dart';
+import '../../core/format.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -473,9 +474,7 @@ class _StepResult extends StatelessWidget {
           SeverityChip(Severity.fromIndex(v)),
           const SizedBox(height: 8),
           Text(
-            freq > 0
-                ? tr('frecvență {0} Hz · maxim {1}', [freq.toStringAsFixed(1).replaceAll('.', ','), r.metrics['max']])
-                : tr('fără tremor măsurabil'),
+            freq > 0 ? tr('frecvență {0} Hz · maxim {1}', [Fmt.decimal(freq), r.metrics['max']]) : tr('fără tremor măsurabil'),
             style: TextStyle(fontSize: 17, color: AppColors.textMuted),
           ),
         ],
@@ -486,7 +485,7 @@ class _StepResult extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Text(
-          t.rate.toStringAsFixed(1).replaceAll('.', ','),
+          Fmt.decimal(t.rate),
           style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
         ),
         Text(tr('atingeri pe secundă'), style: TextStyle(fontSize: 18, color: AppColors.textMuted)),

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
+import '../../core/format.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 
@@ -28,8 +29,7 @@ String testShortName(TestKind t) => switch (t) {
 };
 
 /// Rezultatul pe scurt: „42” sau „3,2 atingeri/s”.
-String formatTestValue(TestKind t, double v) =>
-    t.isScore ? '${v.round()}' : tr('{0} atingeri/s', [v.toStringAsFixed(1).replaceAll('.', ',')]);
+String formatTestValue(TestKind t, double v) => t.isScore ? '${v.round()}' : tr('{0} atingeri/s', [Fmt.decimal(v)]);
 
 /// Inelul de timp al testului: se golește pe măsură ce trec secundele.
 class CountdownRing extends StatelessWidget {

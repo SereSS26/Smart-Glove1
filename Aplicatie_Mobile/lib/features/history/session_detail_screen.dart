@@ -237,7 +237,7 @@ class _TestResults extends StatelessWidget {
                             ? tr('{0} Hz', [Fmt.hz((r.metrics['freq']!).toDouble())])
                             : tr('fără tremor măsurabil'),
                       ])
-                    : tr('{0} atingeri · {1} atingeri/s', [r.metrics['taps'] ?? 0, r.value.toStringAsFixed(1).replaceAll('.', ',')]);
+                    : tr('{0} atingeri · {1} atingeri/s', [r.metrics['taps'] ?? 0, Fmt.decimal(r.value)]);
                 return ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
                   child: Row(

@@ -70,7 +70,7 @@ class ReportService {
       if (r.tappingRate != null)
         [
           tr('Tapping cu mănușa'),
-          tr('{0} atingeri/s', [r.tappingRate!.toStringAsFixed(1).replaceAll('.', ',')]),
+          tr('{0} atingeri/s', [Fmt.decimal(r.tappingRate!)]),
         ],
       if (r.adherence != null) [tr('Aderență la medicamente'), '${r.adherence} %'],
     ];

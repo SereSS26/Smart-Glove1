@@ -3,9 +3,11 @@ import 'package:intl/intl.dart';
 
 import '../l10n/messages.dart';
 
-/// Formatări în română: virgulă zecimală, date și durate.
+/// Localized display formats used by the interface and PDF reports.
 abstract final class Fmt {
-  static String hz(double hz) => hz <= 0 ? '—' : NumberFormat('0.0', UiMessages.language).format(hz);
+  static String decimal(num value) => NumberFormat('0.0', UiMessages.language).format(value);
+
+  static String hz(double hz) => hz <= 0 ? '—' : decimal(hz);
 
   /// Cantități de medicament: 1, ½, 1½, ¼, 2,5 → „1”, „½”, „1½”, „¼”, „2,5”.
   static String qty(double v) {
@@ -22,7 +24,7 @@ abstract final class Fmt {
   }
 
   /// Stocul: „12”, „27,5”.
-  static String stock(double v) => v == v.roundToDouble() ? '${v.round()}' : NumberFormat('0.0', UiMessages.language).format(v);
+  static String stock(double v) => v == v.roundToDouble() ? '${v.round()}' : decimal(v);
 
   static String duration(Duration d) {
     final m = d.inMinutes;

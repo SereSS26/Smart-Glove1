@@ -384,7 +384,7 @@ class TappingCard extends StatelessWidget {
           const SizedBox(height: 6),
           Text.rich(
             TextSpan(
-              text: last.toStringAsFixed(1).replaceAll('.', ','),
+              text: Fmt.decimal(last),
               style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, fontFeatures: tabular),
               children: [
                 TextSpan(

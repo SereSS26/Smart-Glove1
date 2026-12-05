@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/app.dart';
+import 'package:manusa_app/core/format.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:manusa_app/l10n/language_picker.dart';
@@ -74,6 +75,14 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     await tester.runAsync(db.close);
+  });
+
+  test('measured rates use the decimal separator of the selected language', () async {
+    addTearDown(() => UiMessages.load('ro'));
+    for (final entry in {'ro': '1,9', 'ja': '1.9', 'en': '1.9', 'fr': '1,9'}.entries) {
+      await UiMessages.load(entry.key);
+      expect(Fmt.decimal(1.9), entry.value);
+    }
   });
 
   test('the saved language can be restored before the widget tree is created', () async {
