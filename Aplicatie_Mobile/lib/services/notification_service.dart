@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:path/path.dart' as p;
@@ -83,6 +84,9 @@ class NotificationService {
       DarwinNotificationDetails(categoryIdentifier: c == NoteChannel.medications ? 'dose' : null);
 
   Future<void> init() async {
+    // Browserul nu poate programa notificările locale mobile (zonedSchedule).
+    // Păstrăm serviciul indisponibil; alertele și dozele rămân vizibile în aplicație.
+    if (kIsWeb) return;
     try {
       await _plugin.initialize(
         settings: InitializationSettings(
@@ -239,7 +243,10 @@ class NotificationService {
       title: payload['title'] as String?,
       body: payload['body'] as String?,
       scheduledDate: tz.TZDateTime.now(tz.local).add(snoozeFor),
-      notificationDetails: NotificationDetails(android: _android(NoteChannel.medications, actions: true), iOS: _darwin(NoteChannel.medications)),
+      notificationDetails: NotificationDetails(
+        android: _android(NoteChannel.medications, actions: true),
+        iOS: _darwin(NoteChannel.medications),
+      ),
       androidScheduleMode: mode,
       payload: jsonEncode(payload),
     );
