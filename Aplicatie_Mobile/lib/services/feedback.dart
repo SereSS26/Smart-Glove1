@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -33,6 +34,16 @@ class VoiceGuide {
     try {
       if (_tts == null) {
         _tts = FlutterTts();
+        if (defaultTargetPlatform == TargetPlatform.iOS) {
+          // Pe iPhone, după testul vocal sesiunea audio e pe „înregistrare”: fără asta, vocea ar ieși
+          // încet, în difuzorul de ureche, sau s-ar opri când telefonul e pe silențios.
+          await _tts!.setSharedInstance(true);
+          await _tts!.setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
+            IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
+            IosTextToSpeechAudioCategoryOptions.allowBluetooth,
+            IosTextToSpeechAudioCategoryOptions.mixWithOthers,
+          ]);
+        }
         await _tts!.setLanguage('ro-RO');
         await _tts!.setSpeechRate(0.45);
       }

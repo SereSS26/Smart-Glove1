@@ -139,7 +139,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               Expanded(child: Text(S.historyTitle, style: Theme.of(context).textTheme.headlineMedium)),
               IconButton.outlined(
                 tooltip: 'Trimite raportul perioadei',
-                constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
+                constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
                 style: IconButton.styleFrom(
                   side: BorderSide(color: AppColors.border),
                   foregroundColor: AppColors.accentDark,
@@ -172,7 +172,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     ),
                     if (_offset > 0)
                       TextButton(
-                        style: TextButton.styleFrom(minimumSize: const Size(48, 36), padding: EdgeInsets.zero),
+                        style: TextButton.styleFrom(minimumSize: const Size(56, 56), padding: EdgeInsets.zero),
                         onPressed: () => setState(() => _offset = 0),
                         child: const Text('Înapoi la azi'),
                       ),
@@ -193,7 +193,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               padding: EdgeInsets.all(40),
               child: Center(child: CircularProgressIndicator()),
             ),
-            error: (e, _) => Text('Nu am putut citi istoricul: $e'),
+            error: (e, _) => EmptyState(
+              icon: Symbols.cloud_off_rounded,
+              text: 'Istoricul nu s-a putut încărca. Încearcă din nou.',
+              actionLabel: 'Reîncarcă istoricul',
+              onAction: () => ref.invalidate(historyDataProvider((_period, _offset))),
+            ),
             data: (d) => _content(d, threshold, demo),
           ),
         ],
@@ -285,7 +290,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       child: Icon(Symbols.lightbulb_rounded, color: AppColors.accentDark),
                     ),
                     const SizedBox(width: 10),
-                    const Text('Perspective', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    const Expanded(
+                      child: Text('Perspective', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    ),
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -337,7 +344,7 @@ class _NavButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return IconButton.outlined(
       tooltip: label,
-      constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
+      constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
       style: IconButton.styleFrom(
         side: BorderSide(color: AppColors.border),
         backgroundColor: AppColors.surface,
@@ -427,24 +434,27 @@ class SessionTile extends StatelessWidget {
             constraints: const BoxConstraints(minHeight: 76),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(Fmt.dayAndTime(s.startedAt), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                        Text(
-                          [kind, Fmt.duration(s.duration), if (s.avgFrequency != null) '${Fmt.hz(s.avgFrequency!)} Hz'].join(' · '),
-                          style: TextStyle(fontSize: 15, color: AppColors.textMuted),
-                        ),
-                      ],
-                    ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(Fmt.dayAndTime(s.startedAt), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      ),
+                      if (!readOnly) Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted, size: 26),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                  SeverityChip(Severity.fromIndex(s.avgIndex), prefix: '${s.avgIndex}'),
-                  const SizedBox(width: 4),
-                  if (!readOnly) Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted, size: 26),
+                  const SizedBox(height: 4),
+                  Text(
+                    [kind, Fmt.duration(s.duration), if (s.avgFrequency != null) '${Fmt.hz(s.avgFrequency!)} Hz'].join(' · '),
+                    style: TextStyle(fontSize: 17, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: SeverityChip(Severity.fromIndex(s.avgIndex), prefix: '${s.avgIndex}'),
+                  ),
                 ],
               ),
             ),

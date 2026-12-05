@@ -29,7 +29,7 @@ void main() {
   });
 
   LivePacket packet(int index) => LivePacket(
-    fingers: const [10, 20, 30, 40, 50],
+    fingers: const [10, 20],
     frequencyHz: 4.8,
     rmsDps: index * 0.3,
     tremorIndex: index,
@@ -75,6 +75,38 @@ void main() {
 
     final record = await session.stop();
     expect(record!.alertCount, 1);
+    await sub.cancel();
+  });
+
+  test('o întrerupere a datelor reia intervalul de 5 secunde peste prag', () async {
+    final alerts = container.read(alertServiceProvider);
+    final emitted = <int>[];
+    final sub = alerts.alerts.listen(emitted.add);
+    final t0 = DateTime(2026, 11, 19, 9);
+    LiveState? previous;
+    void sample(int second, {bool stale = false}) {
+      final next = LiveState(
+        packet: packet(90),
+        receivedAt: t0.add(Duration(seconds: second)),
+        stale: stale,
+      );
+      alerts.onLive(previous, next);
+      previous = next;
+    }
+
+    sample(0);
+    sample(1);
+    sample(2, stale: true);
+    sample(10);
+    sample(11);
+    sample(12);
+    sample(13);
+    sample(14);
+    await Future<void>.delayed(Duration.zero);
+    expect(emitted, isEmpty);
+    sample(15);
+    await Future<void>.delayed(Duration.zero);
+    expect(emitted, [90]);
     await sub.cancel();
   });
 

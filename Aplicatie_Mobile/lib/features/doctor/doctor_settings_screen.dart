@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -30,36 +31,38 @@ class DoctorSettingsScreen extends ConsumerWidget {
         Text(S.settingsTitle, style: Theme.of(context).textTheme.headlineMedium),
         const SizedBox(height: 12),
         if (user != null) ProfileCard(user: user),
-        label('Notificări'),
-        SettingsGroup(
-          children: [
-            SwitchRow(
-              title: 'Rezumatul săptămânal',
-              subtitle: 'luni, la 09:00 · pacienții de urmărit',
-              value: prefs.weeklySummary,
-              onChanged: (v) {
-                notifier.update((p) => p.copyWith(weeklySummary: v));
-                syncWeeklySummary(ref);
-              },
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Symbols.info_rounded, size: 20, color: AppColors.textMuted),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Alertele imediate despre pacienți apar după conectarea aplicației la server.',
-                      style: TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.4),
-                    ),
-                  ),
-                ],
+        if (!kIsWeb) ...[
+          label('Notificări'),
+          SettingsGroup(
+            children: [
+              SwitchRow(
+                title: 'Rezumatul săptămânal',
+                subtitle: 'luni, la 09:00 · pacienții de urmărit',
+                value: prefs.weeklySummary,
+                onChanged: (v) {
+                  notifier.update((p) => p.copyWith(weeklySummary: v));
+                  syncWeeklySummary(ref);
+                },
               ),
-            ),
-          ],
-        ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(Symbols.info_rounded, size: 20, color: AppColors.textMuted),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        'Alertele imediate despre pacienți apar după conectarea aplicației la server.',
+                        style: TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.4),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ],
         label('Export'),
         SettingsGroup(
           children: [

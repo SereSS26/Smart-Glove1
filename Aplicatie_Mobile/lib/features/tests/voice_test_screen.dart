@@ -13,7 +13,6 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../app.dart';
 import '../../core/contract.dart';
-import '../../core/format.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -113,6 +112,8 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
           encoder: AudioEncoder.wav,
           sampleRate: 16000,
           numChannels: 1,
+          // Pe iPhone: sunetele de după înregistrare (ghidarea vocală) rămân în difuzorul principal.
+          iosConfig: IosRecordConfig(categoryOptions: [IosAudioCategoryOption.defaultToSpeaker, IosAudioCategoryOption.allowBluetooth]),
         ),
         path: path,
       );
@@ -174,7 +175,15 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
       return;
     }
 
-    final baseUrl = ref.read(settingsProvider).voiceServerUrl;
+    var baseUrl = ref.read(settingsProvider).voiceServerUrl;
+    // Pe un telefon real, adresa implicită (127.0.0.1) nu duce la calculator: caută serverul în
+    // rețeaua Wi-Fi și ține minte adresa găsită.
+    final found = await _api.findServer(baseUrl);
+    if (found != null && found != baseUrl) {
+      baseUrl = found;
+      ref.read(settingsProvider.notifier).update((s) => s.copyWith(voiceServerUrl: found));
+    }
+    if (!mounted) return;
     try {
       final res = await _api.analyzeWav(baseUrl, path);
       if (!mounted) return;
@@ -201,21 +210,10 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     final start = _startedAt ?? DateTime.now().subtract(Duration(seconds: TestKind.voice.seconds));
     final end = _endedAt ?? DateTime.now();
 
-    final sessionId = await db.startSession(
-      at: start,
-      activity: HandState.rest,
-      simulated: simulated,
-      kind: SessionKind.test,
-    );
+    final sessionId = await db.startSession(at: start, activity: HandState.rest, simulated: simulated, kind: SessionKind.test);
     await db.addTestResult(
       sessionId,
-      TestResultRecord(
-        test: TestKind.voice.id,
-        startedAt: start,
-        endedAt: end,
-        value: res.voiceTremorIndex.toDouble(),
-        metrics: res.toMetrics(),
-      ),
+      TestResultRecord(test: TestKind.voice.id, startedAt: start, endedAt: end, value: res.voiceTremorIndex.toDouble(), metrics: res.toMetrics()),
     );
     await db.setNote(
       sessionId,
@@ -282,10 +280,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                 style: TextStyle(fontSize: 17, height: 1.45),
               ),
               const SizedBox(height: 12),
-              Text(
-                'Server AI: $serverUrl',
-                style: TextStyle(fontSize: 14, color: AppColors.textMuted),
-              ),
+              Text('Server AI: $serverUrl', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
             ],
           ),
         ),
@@ -300,11 +295,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
           ),
         ],
         const Spacer(),
-        GradientButton(
-          label: 'Încep testul vocal',
-          icon: Symbols.mic_rounded,
-          onPressed: _begin,
-        ),
+        GradientButton(label: 'Încep testul vocal', icon: Symbols.mic_rounded, onPressed: _begin),
       ],
     );
   }
@@ -316,11 +307,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
         const BackHeader(title: 'Pregătește-te', subtitle: 'Spune „Aaaa” după semnal'),
         Expanded(
           child: Center(
-            child: CountdownRing(
-              fraction: _count / 3,
-              label: '$_count',
-              caption: 'începem imediat',
-            ),
+            child: CountdownRing(fraction: _count / 3, label: '$_count', caption: 'începem imediat'),
           ),
         ),
       ],
@@ -336,19 +323,10 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
         const BackHeader(title: 'Spune „Aaaa”', subtitle: 'Păstrează tonul constant'),
         Expanded(
           child: Center(
-            child: CountdownRing(
-              fraction: (1 - _elapsed / total).clamp(0, 1),
-              label: '$left',
-              caption: 'secunde rămase',
-            ),
+            child: CountdownRing(fraction: (1 - _elapsed / total).clamp(0, 1), label: '$left', caption: 'secunde rămase'),
           ),
         ),
-        OutlineBigButton(
-          icon: Symbols.stop_rounded,
-          title: 'Oprește',
-          centered: true,
-          onPressed: _stopEarly,
-        ),
+        OutlineBigButton(icon: Symbols.stop_rounded, title: 'Oprește', centered: true, onPressed: _stopEarly),
       ],
     );
   }
@@ -393,11 +371,17 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('INDICE TREMOR VOCAL (AI)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+                    Text(
+                      'INDICE TREMOR VOCAL (AI)',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                    ),
                     const SizedBox(height: 6),
                     Text('${res.voiceTremorIndex}', style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800, height: 1)),
                     const SizedBox(height: 4),
-                    Text('Probabilitate model: ${(res.parkinsonProbability * 100).round()}%', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                    Text(
+                      'Probabilitate model: ${(res.parkinsonProbability * 100).round()}%',
+                      style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                    ),
                   ],
                 ),
               ),
@@ -426,12 +410,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
           onPressed: _saving ? null : _saveResult,
         ),
         const SizedBox(height: 10),
-        OutlineBigButton(
-          icon: Symbols.replay_rounded,
-          title: 'Repetă testul vocal',
-          centered: true,
-          onPressed: _saving ? null : _begin,
-        ),
+        OutlineBigButton(icon: Symbols.replay_rounded, title: 'Repetă testul vocal', centered: true, onPressed: _saving ? null : _begin),
       ],
     );
   }

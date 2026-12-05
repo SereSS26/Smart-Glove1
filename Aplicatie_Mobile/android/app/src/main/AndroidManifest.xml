@@ -21,6 +21,7 @@
     <application
         android:label="Mănușa"
         android:name="${applicationName}"
+        android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -43,6 +44,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Linkul din e-mailul „Parolă nouă” (Supabase) deschide aplicația -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="ro.manusa.app" android:host="login-callback"/>
+            </intent-filter>
+            <!-- Linkurile le citește pluginul app_links (Supabase), nu navigatorul Flutter -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <!-- „Trimite către Mănușa”: textul sau poza rețetei, din alte aplicații -->
             <intent-filter>
                 <action android:name="android.intent.action.SEND"/>

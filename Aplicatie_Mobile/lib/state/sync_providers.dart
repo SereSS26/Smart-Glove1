@@ -45,11 +45,19 @@ class SyncStatus {
 class SyncController extends Notifier<SyncStatus> {
   Timer? _debounce;
   int? _sentThreshold;
+  int _generation = 0;
 
   @override
   SyncStatus build() {
     final user = ref.watch(authProvider);
-    ref.onDispose(() => _debounce?.cancel());
+    // O operație începută în alt cont nu actualizează starea contului nou.
+    _generation++;
+    _sentThreshold = null;
+    _debounce?.cancel();
+    ref.onDispose(() {
+      _generation++;
+      _debounce?.cancel();
+    });
     if (!Backend.enabled || user == null || user.isDoctor) return const SyncStatus();
     ref.listen(historyProvider, (_, _) => schedule());
     ref.listen(medsVersionProvider, (_, _) => schedule());
@@ -67,15 +75,21 @@ class SyncController extends Notifier<SyncStatus> {
   Future<void> syncNow() async {
     final user = ref.read(authProvider);
     if (!state.enabled || state.running || user == null) return;
+    final generation = _generation;
     state = state.copyWith(running: true);
     final service = SyncService(ref.read(databaseProvider).raw, SupabaseRemoteStore(Supabase.instance.client), userId: user.id);
     try {
       final threshold = ref.read(settingsProvider).alertThreshold;
       await service.push(threshold: threshold == _sentThreshold ? null : threshold);
+      final pending = await service.pending();
+      if (generation != _generation || !ref.mounted) return;
       _sentThreshold = threshold;
-      state = state.copyWith(running: false, lastSync: DateTime.now(), pending: await service.pending(), clearError: true);
+      state = state.copyWith(running: false, lastSync: DateTime.now(), pending: pending, clearError: true);
     } catch (e) {
-      state = state.copyWith(running: false, pending: await service.pending(), error: authMessage(e));
+      if (generation != _generation || !ref.mounted) return;
+      final pending = await service.pending();
+      if (generation != _generation || !ref.mounted) return;
+      state = state.copyWith(running: false, pending: pending, error: authMessage(e));
     }
   }
 }

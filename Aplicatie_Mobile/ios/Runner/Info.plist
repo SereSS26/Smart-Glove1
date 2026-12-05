@@ -10,6 +10,21 @@
 		<string>Mănușa</string>
 		<key>NSBluetoothAlwaysUsageDescription</key>
 		<string>Aplicația folosește Bluetooth ca să primească datele de la mănușă.</string>
+		<key>NSCameraUsageDescription</key>
+		<string>Camera se folosește ca să fotografiezi rețeta; textul se citește pe telefon.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>Alegi din galerie poza unei rețete, ca aplicația să citească medicamentele.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Microfonul înregistrează 5 secunde de voce pentru testul de tremor vocal.</string>
+		<key>NSLocalNetworkUsageDescription</key>
+		<string>Aplicația caută mănușa în rețeaua Wi-Fi și se leagă de ea; tot aici găsește serverul de analiză vocală.</string>
+		<key>NSAppTransportSecurity</key>
+		<dict>
+			<key>NSAllowsLocalNetworking</key>
+			<true/>
+		</dict>
+		<key>ITSAppUsesNonExemptEncryption</key>
+		<false/>
 		<key>CFBundleExecutable</key>
 		<string>$(EXECUTABLE_NAME)</string>
 		<key>CFBundleIdentifier</key>
@@ -17,7 +32,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>manusa_app</string>
+		<string>Mănușa</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>
@@ -26,6 +41,19 @@
 		<string>????</string>
 		<key>CFBundleVersion</key>
 		<string>$(FLUTTER_BUILD_NUMBER)</string>
+		<key>CFBundleURLTypes</key>
+		<array>
+			<dict>
+				<key>CFBundleURLName</key>
+				<string>ro.manusa.app</string>
+				<key>CFBundleURLSchemes</key>
+				<array>
+					<string>ro.manusa.app</string>
+				</array>
+			</dict>
+		</array>
+		<key>FlutterDeepLinkingEnabled</key>
+		<false/>
 		<key>LSRequiresIPhoneOS</key>
 		<true/>
 		<key>UIApplicationSceneManifest</key>

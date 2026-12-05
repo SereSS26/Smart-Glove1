@@ -50,12 +50,14 @@ abstract class AuthRepository {
   Future<AppUser> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) =>
       throw const AuthException('Conturile noi se fac doar cu serverul pornit.');
 
-  /// Trimite pe e-mail codul pentru o parolă nouă.
-  Future<void> sendResetCode(String email) => throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
+  /// Trimite pe e-mail linkul pentru o parolă nouă. Linkul deschide aplicația pe ecranul „Parolă nouă”.
+  Future<void> sendResetLink(String email) => throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
 
-  /// Verifică codul primit pe e-mail, pune parola nouă și intră în cont.
-  Future<AppUser> resetPassword({required String email, required String code, required String newPassword}) =>
-      throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
+  /// Aplicația a fost deschisă din linkul de resetare: urmează parola nouă.
+  Stream<void> get passwordRecovery => const Stream.empty();
+
+  /// Pune parola nouă (după linkul din e-mail) și intră în cont.
+  Future<AppUser> setNewPassword(String newPassword) => throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
 }
 
 /// Conturi demonstrative, scrise în cod: folosite când aplicația pornește fără server (de ex. în teste).

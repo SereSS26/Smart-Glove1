@@ -77,6 +77,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     final shown = q.isEmpty ? all : all.where((s) => s.patient.name.toLowerCase().contains(q)).toList();
     final attention = shown.where((s) => s.needsAttention).toList();
     final others = shown.where((s) => !s.needsAttention).toList();
+    final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
@@ -87,27 +88,22 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(greeting(DateTime.now()), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-                  Text(user?.name ?? '', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
+                  Text((largeText ? user?.shortName : user?.name) ?? '', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
                 ],
               ),
             ),
-            if (user != null) Avatar(initials: user.initials, size: 48),
+            if (user != null && !largeText) Avatar(initials: user.initials, size: 48),
           ],
         ),
         const SizedBox(height: 14),
-        Row(
+        MetricGrid(
           children: [
-            Expanded(
-              child: _CountTile(icon: Symbols.group_rounded, value: '${all.length}', label: all.length == 1 ? 'pacient' : 'pacienți'),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _CountTile(
-                icon: Symbols.priority_high_rounded,
-                value: '${all.where((s) => s.needsAttention).length}',
-                label: 'de urmărit',
-                warn: all.any((s) => s.needsAttention),
-              ),
+            _CountTile(icon: Symbols.group_rounded, value: '${all.length}', label: all.length == 1 ? 'pacient' : 'pacienți'),
+            _CountTile(
+              icon: Symbols.priority_high_rounded,
+              value: '${all.where((s) => s.needsAttention).length}',
+              label: 'de urmărit',
+              warn: all.any((s) => s.needsAttention),
             ),
           ],
         ),
@@ -130,7 +126,24 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
             padding: EdgeInsets.all(40),
             child: Center(child: CircularProgressIndicator()),
           ),
-        if (async.hasError) AppCard(child: Text('Nu am putut citi pacienții: ${async.error}')),
+        if (async.hasError)
+          AppCard(
+            child: EmptyState(
+              icon: Symbols.cloud_off_rounded,
+              text: 'Nu am putut încărca pacienții. Verifică internetul și încearcă din nou.',
+              actionLabel: 'Încearcă din nou',
+              onAction: () => ref.invalidate(patientSummariesProvider),
+            ),
+          ),
+        if (!async.isLoading && !async.hasError && all.isEmpty)
+          AppCard(
+            child: EmptyState(
+              icon: Symbols.group_rounded,
+              text: 'Nu ai pacienți în listă. Cere pacientului codul din Setări › Profil.',
+              actionLabel: ref.watch(clinicProvider).canLink ? 'Adaugă pacient' : null,
+              onAction: () => _addPatient(context),
+            ),
+          ),
         if (attention.isNotEmpty) ...[
           const Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel('Necesită atenție')),
           for (final s in attention) ...[_card(s, wide), const SizedBox(height: 10)],
@@ -166,23 +179,40 @@ class _CountTile extends StatelessWidget {
     return AppCard(
       color: warn ? AppColors.warningBg : null,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: Row(
-        children: [
-          Icon(icon, color: warn ? AppColors.warningFg : AppColors.accentDark, fill: 1),
-          const SizedBox(width: 10),
-          Text(
-            value,
-            style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: tabular),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: Text(
-              label,
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: warn ? AppColors.warningFg : AppColors.textMuted),
+      child: MediaQuery.textScalerOf(context).scale(17) > 22
+          ? Row(
+              children: [
+                Icon(icon, color: warn ? AppColors.warningFg : AppColors.accentDark, fill: 1),
+                const SizedBox(width: 12),
+                Text(
+                  value,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: tabular),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: warn ? AppColors.warningFg : AppColors.textMuted),
+                  ),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icon, color: warn ? AppColors.warningFg : AppColors.accentDark, fill: 1),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: tabular),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  label,
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: warn ? AppColors.warningFg : AppColors.textMuted),
+                ),
+              ],
             ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -239,25 +269,25 @@ class PatientCard extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(
-                    child: values.length >= 2
-                        ? TrendChart(values: values, threshold: p.threshold, height: 44, semanticsLabel: 'Tendința pe 14 zile')
-                        : Text('fără date recente', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-                  ),
-                  const SizedBox(width: 12),
-                  if (s.mean7 != null) ...[
+              if (values.length >= 2)
+                TrendChart(values: values, threshold: p.threshold, height: 44, semanticsLabel: 'Tendința pe 14 zile')
+              else
+                Text('Fără date recente', style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+              if (s.mean7 != null) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
                     Text(
-                      '${s.mean7!.round()}',
-                      style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: tabular),
+                      'Indice mediu: ${s.mean7!.round()}',
+                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, fontFeatures: tabular),
                     ),
-                    const SizedBox(width: 6),
                     SeverityChip(sev!),
                   ],
-                ],
-              ),
+                ),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -275,9 +305,17 @@ class PatientCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (s.delta7 != null) DeltaBadge(percent: s.delta7!, showWord: false),
+                  if (s.delta7 != null && MediaQuery.textScalerOf(context).scale(16) <= 22) DeltaBadge(percent: s.delta7!, showWord: false),
                 ],
               ),
+              if (s.delta7 != null && MediaQuery.textScalerOf(context).scale(16) > 22)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: DeltaBadge(percent: s.delta7!, showWord: false),
+                  ),
+                ),
               if (s.lastData != null && !s.needsAttention)
                 Text('ultimele date: ${Fmt.dayAndTime(s.lastData!)}', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
             ],
@@ -307,6 +345,7 @@ class _AddPatientDialogState extends ConsumerState<_AddPatientDialog> {
   }
 
   Future<void> _submit() async {
+    if (_busy) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -329,10 +368,7 @@ class _AddPatientDialogState extends ConsumerState<_AddPatientDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            'Pacientul găsește codul în aplicația lui, la Setări › Profil.',
-            style: TextStyle(fontSize: 16, color: AppColors.textMuted),
-          ),
+          Text('Pacientul găsește codul în aplicația lui, la Setări › Profil.', style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
           const SizedBox(height: 12),
           TextField(
             controller: _code,
@@ -340,7 +376,7 @@ class _AddPatientDialogState extends ConsumerState<_AddPatientDialog> {
             textCapitalization: TextCapitalization.characters,
             autocorrect: false,
             style: const TextStyle(fontSize: 22, letterSpacing: 2, fontWeight: FontWeight.w800),
-            decoration: InputDecoration(hintText: 'K7P-3QX', errorText: _error, errorMaxLines: 3),
+            decoration: InputDecoration(labelText: 'Codul pacientului', hintText: 'K7P-3QX', errorText: _error, errorMaxLines: 3),
             onSubmitted: (_) => _submit(),
           ),
         ],

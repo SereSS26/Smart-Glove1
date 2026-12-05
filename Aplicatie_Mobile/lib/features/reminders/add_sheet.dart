@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -32,12 +33,14 @@ Future<void> showAddSheet(BuildContext context) {
               const SizedBox(height: 12),
               SettingsGroup(
                 children: [
-                  NavRow(
-                    icon: Symbols.document_scanner_rounded,
-                    title: 'Scanează rețeta',
-                    subtitle: 'cu camera sau o poză din galerie',
-                    onTap: () => pick(() => go(const ScanScreen())),
-                  ),
+                  // Citirea textului din poză (ML Kit) merge doar în aplicația instalată, nu în browser.
+                  if (!kIsWeb)
+                    NavRow(
+                      icon: Symbols.document_scanner_rounded,
+                      title: 'Scanează rețeta',
+                      subtitle: 'cu camera sau o poză din galerie',
+                      onTap: () => pick(() => go(const ScanScreen())),
+                    ),
                   NavRow(
                     icon: Symbols.content_paste_rounded,
                     title: 'Importă din notițe',

@@ -80,9 +80,7 @@ final _atHourRe = RegExp(
   r'\b(?:ora|orele|la ora|la orele|la)\s+((?:[01]?\d|2[0-3])(?:\s*(?:,|si|și|și|-)\s*(?:[01]?\d|2[0-3]))*)(?![\d:.,]|\s*(?:mg|ore|zile|cp))',
 );
 final _daysRe = RegExp(r'(?:timp\s+de|pentru|x)?\s*(\d{1,3})\s*(zile|zi\b|saptamani|luni|luna)');
-final _qtyRe = RegExp(
-  r'(?:cutie\s+(?:de|cu)\s+|nr\.?\s*|#\s*|cant(?:itate)?\.?\s*:?\s*|n\s*=\s*|\()\s*(\d{1,3})\s*\)?(?:\s*' + _unitWord + r')?',
-);
+final _qtyRe = RegExp(r'(?:cutie\s+(?:de|cu)\s+|nr\.?\s*|#\s*|cant(?:itate)?\.?\s*:?\s*|n\s*=\s*|\()\s*(\d{1,3})\s*\)?(?:\s*' + _unitWord + r')?');
 
 const _stopWords = [
   'cnp',
@@ -322,8 +320,7 @@ List<ParsedMed> parsePrescription(String text) {
     }
     final name = _cleanName(namePart);
     final hasName =
-        _looksLikeName(name) &&
-        !RegExp(r'^(?:d\.?s|s|ds|mod de administrare|administrare|cate|câte|doza)\b', caseSensitive: false).hasMatch(name);
+        _looksLikeName(name) && !RegExp(r'^(?:d\.?s|s|ds|mod de administrare|administrare|cate|câte|doza)\b', caseSensitive: false).hasMatch(name);
 
     if (!hasName) {
       // Rând doar cu instrucțiuni: se lipește de medicamentul de deasupra.

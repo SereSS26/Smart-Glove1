@@ -7,7 +7,7 @@ import 'live_hand.dart';
 class FingerChart extends StatelessWidget {
   const FingerChart({super.key, required this.history, this.height = 40});
 
-  /// Câte o listă de 5 valori pe pachet (null = necalibrat).
+  /// Câte o listă de 2 valori pe pachet (null = necalibrat).
   final List<List<int?>> history;
   final double height;
 
@@ -20,7 +20,7 @@ class FingerChart extends StatelessWidget {
         height: height,
         width: double.infinity,
         child: CustomPaint(
-          painter: _FingerPainter(history: history, colors: [for (var i = 0; i < 5; i++) fingerColor(i)], base: AppColors.border),
+          painter: _FingerPainter(history: history, colors: [for (var i = 0; i < 2; i++) fingerColor(i)], base: AppColors.border),
         ),
       ),
     );
@@ -46,7 +46,7 @@ class _FingerPainter extends CustomPainter {
     );
     if (history.length < 2) return;
     final step = size.width / (history.length - 1);
-    for (var f = 0; f < 5; f++) {
+    for (var f = 0; f < 2; f++) {
       Path? path;
       for (var i = 0; i < history.length; i++) {
         final row = history[i];

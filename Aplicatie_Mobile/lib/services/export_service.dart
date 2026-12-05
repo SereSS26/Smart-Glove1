@@ -1,16 +1,16 @@
-import 'dart:io';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
+import '../core/contract.dart';
 import '../core/format.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/db/models.dart';
+import 'share_origin.dart';
 
 /// Raportul PDF și datele CSV ale unei sesiuni, trimise prin meniul de partajare al telefonului.
 class ExportService {
@@ -27,33 +27,26 @@ class ExportService {
           num(x.rms),
           x.index,
           x.state.label,
-          ...x.fingers.map((f) => f?.toString() ?? ''),
+          // Datele mai vechi pot avea cinci sloturi; exportăm numai senzorii montați.
+          for (var i = 0; i < GloveContract.fingerCount; i++) i < x.fingers.length ? x.fingers[i]?.toString() ?? '' : '',
         ].join(';'),
     ];
     return rows.join('\n');
   }
 
   static Future<void> shareCsv(SessionRecord s, List<SampleRecord> samples) async {
-    final file = File(p.join((await getTemporaryDirectory()).path, 'sesiune_${Fmt.fileStamp(s.startedAt)}.csv'));
     // BOM la început: Excel recunoaște diacriticele.
-    await file.writeAsString('﻿${buildCsv(s, samples)}');
+    final file = await shareFile('sesiune_${Fmt.fileStamp(s.startedAt)}.csv', utf8.encode('\uFEFF${buildCsv(s, samples)}'), 'text/csv');
     await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path, mimeType: 'text/csv')],
-        subject: 'Date sesiune ${Fmt.longDate(s.startedAt)}',
-      ),
+      ShareParams(files: [file], subject: 'Date sesiune ${Fmt.longDate(s.startedAt)}', sharePositionOrigin: shareOrigin()),
     );
   }
 
   static Future<void> sharePdf(SessionRecord s, List<SampleRecord> samples, List<EventRecord> events) async {
     final bytes = await buildPdf(s, samples, events);
-    final file = File(p.join((await getTemporaryDirectory()).path, 'raport_tremor_${Fmt.fileStamp(s.startedAt)}.pdf'));
-    await file.writeAsBytes(bytes);
+    final file = await shareFile('raport_tremor_${Fmt.fileStamp(s.startedAt)}.pdf', bytes, 'application/pdf');
     await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile(file.path, mimeType: 'application/pdf')],
-        subject: 'Raport tremor ${Fmt.longDate(s.startedAt)}',
-      ),
+      ShareParams(files: [file], subject: 'Raport tremor ${Fmt.longDate(s.startedAt)}', sharePositionOrigin: shareOrigin()),
     );
   }
 

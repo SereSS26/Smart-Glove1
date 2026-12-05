@@ -354,13 +354,7 @@ List<PlanEntry> dayPlan({
 }
 
 /// Aderența: din dozele programate deja trecute în [from, to), câte au fost luate, în procente.
-int? adherence({
-  required List<Medication> meds,
-  required List<Intake> intakes,
-  required DateTime from,
-  required DateTime to,
-  required DateTime now,
-}) {
+int? adherence({required List<Medication> meds, required List<Intake> intakes, required DateTime from, required DateTime to, required DateTime now}) {
   final taken = {
     for (final i in intakes)
       if (i.status == IntakeStatus.taken) '${i.medId}@${i.scheduledAt.millisecondsSinceEpoch}',

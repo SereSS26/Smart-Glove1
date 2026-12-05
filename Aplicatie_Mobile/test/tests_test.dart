@@ -151,6 +151,12 @@ void main() {
         expect(find.text('Tremor în mișcare'), findsOneWidget);
         expect(find.textContaining('Deget'), findsNothing);
         expect(tester.takeException(), isNull);
+        // Închide ecranul și lasă să expire cronometrele rămase (animațiile de derulare, interogările bazei).
+        await tester.pumpWidget(const SizedBox());
+        for (var i = 0; i < 5; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
+          await tester.pump(const Duration(seconds: 2));
+        }
       });
 
       testWidgets('testul de tapping pe ecran merge cap-coadă (text ${(scale * 100).round()} %)', (tester) async {

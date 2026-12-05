@@ -120,8 +120,8 @@ class BackHeader extends StatelessWidget {
       children: [
         if (showBack) ...[
           SizedBox(
-            width: 52,
-            height: 52,
+            width: AppSizes.touchTarget,
+            height: AppSizes.touchTarget,
             child: Material(
               color: AppColors.surface,
               shape: RoundedRectangleBorder(
@@ -257,7 +257,7 @@ class StatusPill extends StatelessWidget {
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
+          constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             child: Row(

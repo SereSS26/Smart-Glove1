@@ -10,6 +10,7 @@ import 'core/strings.dart';
 import 'core/tests.dart';
 import 'core/theme.dart';
 import 'features/auth/login_screen.dart';
+import 'features/auth/reset_password_screen.dart';
 import 'features/doctor/doctor_settings_screen.dart';
 import 'features/doctor/patients_screen.dart';
 import 'features/doctor/reports_screen.dart';
@@ -73,6 +74,8 @@ class AuthGate extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final onboardingDone = ref.watch(settingsProvider.select((s) => s.onboardingDone));
+    // Deschisă din linkul „Parolă nouă” din e-mail: întâi parola, apoi aplicația.
+    if (ref.watch(passwordRecoveryProvider)) return const NewPasswordScreen();
     if (user == null) return const LoginScreen();
     if (user.isDoctor) return const DoctorShell();
     return onboardingDone ? const PatientShell() : const OnboardingScreen();
@@ -198,33 +201,52 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   Widget build(BuildContext context) {
     ref.watch(alertServiceProvider);
     final tab = ref.watch(patientTabProvider);
+    final textScale = MediaQuery.textScalerOf(context).scale(15) / 15;
+    final largeText = textScale > 1.3;
     return Scaffold(
       body: SafeArea(
         bottom: false,
         // IndexedStack păstrează starea fiecărei file când treci de la una la alta.
-        child: IndexedStack(index: tab, children: const [LiveScreen(), HistoryScreen(), RemindersScreen(), SettingsScreen()]),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: IndexedStack(index: tab, children: const [LiveScreen(), HistoryScreen(), RemindersScreen(), SettingsScreen()]),
+          ),
+        ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tab,
-        onDestinationSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Symbols.ecg_heart_rounded),
-            selectedIcon: Icon(Symbols.ecg_heart_rounded, fill: 1),
-            label: S.tabLive,
+      bottomNavigationBar: Center(
+        heightFactor: 1,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 680),
+          child: NavigationBar(
+            height: 80 + 64 * (textScale - 1).clamp(0, 1.5),
+            selectedIndex: tab,
+            onDestinationSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
+            destinations: [
+              const NavigationDestination(
+                icon: Icon(Symbols.ecg_heart_rounded),
+                selectedIcon: Icon(Symbols.ecg_heart_rounded, fill: 1),
+                label: S.tabLive,
+              ),
+              const NavigationDestination(
+                icon: Icon(Symbols.bar_chart_rounded),
+                selectedIcon: Icon(Symbols.bar_chart_rounded, fill: 1),
+                label: S.tabHistory,
+              ),
+              NavigationDestination(
+                icon: Icon(Symbols.notifications_rounded),
+                selectedIcon: Icon(Symbols.notifications_rounded, fill: 1),
+                label: largeText ? 'Doze' : S.tabReminders,
+                tooltip: S.tabReminders,
+              ),
+              const NavigationDestination(
+                icon: Icon(Symbols.tune_rounded),
+                selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
+                label: S.tabSettings,
+              ),
+            ],
           ),
-          NavigationDestination(
-            icon: Icon(Symbols.bar_chart_rounded),
-            selectedIcon: Icon(Symbols.bar_chart_rounded, fill: 1),
-            label: S.tabHistory,
-          ),
-          NavigationDestination(
-            icon: Icon(Symbols.notifications_rounded),
-            selectedIcon: Icon(Symbols.notifications_rounded, fill: 1),
-            label: S.tabReminders,
-          ),
-          NavigationDestination(icon: Icon(Symbols.tune_rounded), selectedIcon: Icon(Symbols.tune_rounded, fill: 1), label: S.tabSettings),
-        ],
+        ),
       ),
     );
   }

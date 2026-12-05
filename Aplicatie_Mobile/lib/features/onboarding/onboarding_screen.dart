@@ -23,7 +23,7 @@ class OnboardingScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     Future<void> start({required bool demo}) async {
       await ref.read(notificationsProvider).requestPermission();
-      ref.read(settingsProvider.notifier).update((s) => s.copyWith(source: demo ? DataSource.demo : DataSource.usb));
+      ref.read(settingsProvider.notifier).update((s) => s.copyWith(source: demo ? DataSource.demo : DataSource.realGlove));
       if (!context.mounted) return;
       if (demo) {
         // Mănușa simulată e deja calibrată; se intră direct în aplicație.
@@ -87,7 +87,8 @@ class OnboardingScreen extends ConsumerWidget {
             const SizedBox(height: 12),
             Text(S.dataPolicy, style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
             const SizedBox(height: 24),
-            GradientButton(label: S.haveGlove, icon: Symbols.back_hand_rounded, onPressed: () => start(demo: false)),
+            if (DataSource.isRealGloveAvailable)
+              GradientButton(label: S.haveGlove, icon: Symbols.back_hand_rounded, onPressed: () => start(demo: false)),
             const SizedBox(height: 10),
             OutlineBigButton(icon: Symbols.auto_awesome_rounded, title: S.tryDemo, centered: true, onPressed: () => start(demo: true)),
           ],

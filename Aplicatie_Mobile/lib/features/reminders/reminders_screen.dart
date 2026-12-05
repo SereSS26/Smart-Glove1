@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -77,6 +78,15 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
           ],
         ),
         const SizedBox(height: 12),
+        if (kIsWeb) ...[
+          const AppCard(
+            child: Text(
+              'Versiunea din browser nu trimite notificări. Orele dozelor rămân afișate aici.',
+              style: TextStyle(fontSize: 17, height: 1.4),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         ...async.when(
           data: (d) => _content(d),
           loading: () => [
@@ -102,7 +112,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
         AppCard(
           child: EmptyState(
             icon: Symbols.medication_rounded,
-            text: 'Adaugă medicamentele tale: îți amintim de fiecare doză și îți spunem când se termină cutia.',
+            text: kIsWeb
+                ? 'Adaugă medicamentele tale ca să vezi orele dozelor și stocul disponibil.'
+                : 'Adaugă medicamentele tale: îți amintim de fiecare doză și îți spunem când se termină cutia.',
             actionLabel: 'Adaugă un medicament',
             onAction: _add,
           ),

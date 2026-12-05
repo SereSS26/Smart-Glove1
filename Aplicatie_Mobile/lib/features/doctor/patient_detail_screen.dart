@@ -91,7 +91,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             tooltip: 'Exportă',
             onPressed: _export,
             style: IconButton.styleFrom(
-              minimumSize: const Size(48, 48),
+              minimumSize: const Size(56, 56),
               backgroundColor: AppColors.accentSoft,
               foregroundColor: AppColors.accentDark,
             ),
@@ -124,7 +124,16 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
               child: Center(child: CircularProgressIndicator()),
             ),
           ],
-          error: (e, _) => [AppCard(child: Text('Nu am putut citi datele: $e'))],
+          error: (e, _) => [
+            AppCard(
+              child: EmptyState(
+                icon: Symbols.cloud_off_rounded,
+                text: 'Datele pacientului nu s-au putut încărca. Verifică internetul și încearcă din nou.',
+                actionLabel: 'Încearcă din nou',
+                onAction: () => ref.invalidate(patientDetailProvider((p.id, _days))),
+              ),
+            ),
+          ],
         ),
       ],
     );

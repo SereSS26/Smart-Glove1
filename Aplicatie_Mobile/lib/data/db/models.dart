@@ -56,14 +56,7 @@ class SessionRecord {
 
 /// Un eșantion pe secundă dintr-o sesiune.
 class SampleRecord {
-  const SampleRecord({
-    required this.at,
-    required this.frequency,
-    required this.rms,
-    required this.index,
-    required this.state,
-    required this.fingers,
-  });
+  const SampleRecord({required this.at, required this.frequency, required this.rms, required this.index, required this.state, required this.fingers});
 
   final DateTime at;
   final double frequency;

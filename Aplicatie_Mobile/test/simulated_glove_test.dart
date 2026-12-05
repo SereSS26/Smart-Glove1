@@ -15,6 +15,7 @@ void main() {
     expect(packets.length, inInclusiveRange(9, 11));
     expect(packets.every((p) => p.tremorIndex >= 0 && p.tremorIndex <= 100), isTrue);
     expect(packets.every((p) => p.onUsb), isTrue);
+    expect(packets.every((p) => p.fingers.length == 2), isTrue);
     await sub.cancel();
     glove.dispose();
   });

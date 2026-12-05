@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:ui' show DartPluginRegistrant;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:path/path.dart' as p;
@@ -83,11 +84,18 @@ class NotificationService {
       DarwinNotificationDetails(categoryIdentifier: c == NoteChannel.medications ? 'dose' : null);
 
   Future<void> init() async {
+    // Browserul nu poate programa notificările locale mobile (zonedSchedule).
+    // Păstrăm serviciul indisponibil; alertele și dozele rămân vizibile în aplicație.
+    if (kIsWeb) return;
     try {
       await _plugin.initialize(
         settings: InitializationSettings(
           android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
+          // Pe iPhone, permisiunea se cere abia la prima pornire (ecranul de bun venit), nu la deschiderea aplicației.
           iOS: DarwinInitializationSettings(
+            requestAlertPermission: false,
+            requestBadgePermission: false,
+            requestSoundPermission: false,
             notificationCategories: [
               DarwinNotificationCategory(
                 'dose',

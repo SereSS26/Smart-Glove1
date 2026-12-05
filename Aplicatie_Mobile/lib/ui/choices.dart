@@ -14,7 +14,13 @@ class Choice<T> {
 /// Plăci mari, una lângă alta, cu iconiță și etichetă (ex. USB · Wi-Fi · Demo).
 /// Cea aleasă are contur roz și fundal roz pal.
 class ChoiceTiles<T> extends StatelessWidget {
-  const ChoiceTiles({super.key, required this.options, required this.selected, required this.onChanged, this.height = 56});
+  const ChoiceTiles({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    this.height = AppSizes.touchTarget,
+  });
 
   final List<Choice<T>> options;
   final T selected;
@@ -23,10 +29,17 @@ class ChoiceTiles<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(width: 8), Expanded(child: _tile(options[i]))],
-      ],
+    return LayoutBuilder(
+      builder: (context, c) {
+        final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+        final columns = (c.maxWidth / (112 * scale)).floor().clamp(1, options.length);
+        final width = (c.maxWidth - 12 * (columns - 1)) / columns;
+        return Wrap(
+          spacing: 12,
+          runSpacing: 12,
+          children: [for (final option in options) SizedBox(width: width, child: _tile(option))],
+        );
+      },
     );
   }
 
@@ -46,6 +59,7 @@ class ChoiceTiles<T> extends StatelessWidget {
         child: InkWell(
           customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           onTap: () {
+            if (o.value == selected) return;
             Haptics.selection();
             onChanged(o.value);
           },
@@ -53,18 +67,18 @@ class ChoiceTiles<T> extends StatelessWidget {
             constraints: BoxConstraints(minHeight: height),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (o.icon != null) ...[Icon(o.icon, size: 22, color: fg), const SizedBox(width: 8)],
-                    Text(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (o.icon != null) ...[Icon(o.icon, size: 22, color: fg), const SizedBox(width: 8)],
+                  Flexible(
+                    child: Text(
                       o.label,
+                      textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: fg),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -76,7 +90,7 @@ class ChoiceTiles<T> extends StatelessWidget {
 
 /// Comutator segmentat: o „pastilă” albă alunecă peste un fond roz pal (ex. Zi · Săptămână · Lună).
 class AppSegmented<T> extends StatelessWidget {
-  const AppSegmented({super.key, required this.options, required this.selected, required this.onChanged, this.height = 52});
+  const AppSegmented({super.key, required this.options, required this.selected, required this.onChanged, this.height = 64});
 
   final List<Choice<T>> options;
   final T selected;
@@ -85,14 +99,31 @@ class AppSegmented<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(18)),
-      child: Row(
-        children: [
-          for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(width: 4), Expanded(child: _segment(options[i]))],
-        ],
-      ),
+    return LayoutBuilder(
+      builder: (context, c) {
+        final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
+        // Etichetele rămân la mărimea aleasă de utilizator; pe telefon mic trec pe rânduri.
+        final stacked = c.maxWidth / options.length < 88 * scale;
+        return Container(
+          padding: const EdgeInsets.all(4),
+          decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(18)),
+          child: stacked
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(height: 8), _segment(options[i])],
+                  ],
+                )
+              : Row(
+                  children: [
+                    for (var i = 0; i < options.length; i++) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(child: _segment(options[i])),
+                    ],
+                  ],
+                ),
+        );
+      },
     );
   }
 
@@ -103,7 +134,7 @@ class AppSegmented<T> extends StatelessWidget {
       button: true,
       inMutuallyExclusiveGroup: true,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: const Duration(milliseconds: 100),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
           color: on ? AppColors.surface : Colors.transparent,
@@ -115,20 +146,19 @@ class AppSegmented<T> extends StatelessWidget {
           child: InkWell(
             borderRadius: BorderRadius.circular(14),
             onTap: () {
+              if (o.value == selected) return;
               Haptics.selection();
               onChanged(o.value);
             },
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: height - 8),
+              constraints: BoxConstraints(minHeight: (height - 8).clamp(AppSizes.touchTarget, double.infinity)),
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      o.label,
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? AppColors.accentDark : AppColors.textMuted),
-                    ),
+                  child: Text(
+                    o.label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? AppColors.accentDark : AppColors.textMuted),
                   ),
                 ),
               ),
@@ -191,7 +221,7 @@ class _StepButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox.square(
-      dimension: 52,
+      dimension: AppSizes.touchTarget,
       child: OutlinedButton(
         onPressed: onPressed == null
             ? null
@@ -200,7 +230,7 @@ class _StepButton extends StatelessWidget {
                 onPressed!();
               },
         style: OutlinedButton.styleFrom(
-          minimumSize: const Size.square(52),
+          minimumSize: const Size.square(AppSizes.touchTarget),
           padding: EdgeInsets.zero,
           side: BorderSide(color: AppColors.border, width: 2),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),

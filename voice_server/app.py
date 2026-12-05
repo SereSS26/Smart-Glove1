@@ -38,6 +38,24 @@ def _load_artifacts() -> None:
 _load_artifacts()
 
 
+# Asemănarea minimă cu datele de antrenare: cea mai mare valoare a nucleului RBF față de vectorii-suport.
+# Între ele, exemplele de antrenare au cel puțin ~0,03; înregistrările complet străine ajung la ~1e-16.
+MIN_SIMILARITY = 0.01
+
+
+def _training_similarity(feats: Any) -> float:
+    """Cât de aproape e înregistrarea de cea mai apropiată voce din antrenare (0–1), pentru modelele SVM RBF."""
+    try:
+        import numpy as np
+
+        svc = _model.steps[-1][1]
+        z = _model[:-1].transform(feats.reshape(1, -1))[0]
+        d = ((svc.support_vectors_ - z) ** 2).sum(axis=1)
+        return float(np.exp(-svc._gamma * d).max())
+    except Exception:
+        return 1.0  # alt tip de model: fără verificare
+
+
 def _severity_label(index: int) -> str:
     if index <= 20:
         return "Normal"
@@ -77,6 +95,19 @@ async def analyze_voice(file: UploadFile = File(...)) -> dict[str, Any]:
         raise HTTPException(
             status_code=422,
             detail="Nu s-a detectat suficientă voce clară. Încearcă să spui „Aaaa” mai aproape de microfon.",
+        )
+
+    similarity = _training_similarity(feats)
+    if similarity < MIN_SIMILARITY:
+        # Înregistrarea nu seamănă cu nicio voce din antrenare: modelul (SVM cu nucleu RBF) ar întoarce
+        # doar constanta lui (~73 %), nu o evaluare. Mai bine spunem asta decât să dăm un scor fals.
+        raise HTTPException(
+            status_code=422,
+            detail=(
+                "Înregistrarea nu seamănă cu vocile pe care a învățat modelul (zgomot, microfon diferit "
+                "sau telefonul prea departe), deci rezultatul n-ar fi de încredere. Încearcă într-o cameră "
+                "liniștită, cu telefonul la 15–20 cm, și spune „Aaaa” constant."
+            ),
         )
 
     prob = float(_model.predict_proba(feats.reshape(1, -1))[0, 1])

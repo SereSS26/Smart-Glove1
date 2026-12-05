@@ -32,7 +32,7 @@ void main() {
     expect(s.alertCount, 1);
     expect(s.activity, HandState.rest);
     expect(s.duration, const Duration(minutes: 3));
-    expect((await db.samples(id)).last.fingers, [10, 20, 30, 40, null]);
+    expect((await db.samples(id)).last.fingers, [10, 20]);
   });
 
   test('sesiunile simulate nu apar în istoricul real', () async {

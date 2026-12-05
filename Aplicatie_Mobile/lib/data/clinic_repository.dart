@@ -7,14 +7,7 @@ import 'medications.dart';
 
 /// Un pacient al medicului.
 class ClinicPatient {
-  const ClinicPatient({
-    required this.id,
-    required this.name,
-    required this.age,
-    required this.diagnosis,
-    this.threshold = 60,
-    this.local = false,
-  });
+  const ClinicPatient({required this.id, required this.name, required this.age, required this.diagnosis, this.threshold = 60, this.local = false});
   final String id;
   final String name;
   final int age;

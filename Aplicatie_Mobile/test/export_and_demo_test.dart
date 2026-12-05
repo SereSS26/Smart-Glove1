@@ -37,8 +37,10 @@ void main() {
     final lines = csv.split('\n');
     expect(lines, hasLength(3));
     expect(lines[0], startsWith('timp;secunda;frecventa_hz'));
-    expect(lines[1], contains(';0;4,60;12,50;50;repaus;1;2;3;4;'));
-    expect(lines[2], contains(';1;0,00;3,00;20;acțiune;5;6;7;8;9'));
+    expect(lines[0], endsWith('deget_mare;deget_arătător'));
+    expect(lines[1], endsWith(';0;4,60;12,50;50;repaus;1;2'));
+    expect(lines[2], endsWith(';1;0,00;3,00;20;acțiune;5;6'));
+    expect(lines.every((line) => line.split(';').length == 8), isTrue);
   });
 
   test('datele demo umplu o săptămână de sesiuni simulate', () async {

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
@@ -31,8 +32,17 @@ class SupabaseAuth extends AuthRepository {
       unawaited(signOut());
       return null;
     }
-    final user = appUserFromProfile(jsonDecode(cached) as Map<String, dynamic>);
-    return user.id == session.user.id ? user : null;
+    try {
+      final user = appUserFromProfile(jsonDecode(cached) as Map<String, dynamic>);
+      return user.id == session.user.id ? user : null;
+    } on FormatException {
+      // Un profil local deteriorat nu trebuie să împiedice deschiderea aplicației.
+      unawaited(_prefs.remove(_profileKey));
+      return null;
+    } on TypeError {
+      unawaited(_prefs.remove(_profileKey));
+      return null;
+    }
   }
 
   @override
@@ -64,19 +74,25 @@ class SupabaseAuth extends AuthRepository {
     });
   }
 
+  /// Pe telefon se deschide aplicația; în browser se revine la adresa curentă,
+  /// inclusiv subfolderul GitHub Pages. Ambele se adaugă în Supabase Redirect URLs.
+  static String get resetRedirect => passwordResetRedirect(web: kIsWeb, base: Uri.base);
+
   @override
-  Future<void> sendResetCode(String email) async {
+  Future<void> sendResetLink(String email) async {
     final e = email.trim().toLowerCase();
-    if (e.isEmpty) throw const AuthException('Scrie e-mailul contului.');
-    await _guard(() => _client.auth.resetPasswordForEmail(e));
+    if (e.isEmpty || !e.contains('@')) throw const AuthException('Scrie e-mailul contului.');
+    await _guard(() => _client.auth.resetPasswordForEmail(e, redirectTo: resetRedirect));
   }
 
   @override
-  Future<AppUser> resetPassword({required String email, required String code, required String newPassword}) async {
-    if (code.trim().length < 6) throw const AuthException('Scrie codul de 6 cifre din e-mail.');
+  Stream<void> get passwordRecovery =>
+      _client.auth.onAuthStateChange.where((s) => s.event == sb.AuthChangeEvent.passwordRecovery).map((_) {});
+
+  @override
+  Future<AppUser> setNewPassword(String newPassword) async {
     if (newPassword.length < 6) throw const AuthException('Parola trebuie să aibă cel puțin 6 caractere.');
     return _guard(() async {
-      await _client.auth.verifyOTP(type: sb.OtpType.recovery, email: email.trim().toLowerCase(), token: code.trim());
       await _client.auth.updateUser(sb.UserAttributes(password: newPassword));
       return _loadProfile(remember: true);
     });
@@ -85,6 +101,7 @@ class SupabaseAuth extends AuthRepository {
   @override
   Future<void> signOut() async {
     await _prefs.remove(_profileKey);
+    await _prefs.remove(_rememberKey);
     try {
       await _client.auth.signOut();
     } catch (_) {
@@ -110,6 +127,10 @@ class SupabaseAuth extends AuthRepository {
     }
   }
 }
+
+String passwordResetRedirect({required bool web, required Uri base}) => web
+    ? Uri(scheme: base.scheme, host: base.host, port: base.hasPort ? base.port : null, path: base.path.isEmpty ? '/' : base.path).toString()
+    : 'ro.manusa.app://login-callback';
 
 /// Rândul din `profiles` → utilizatorul aplicației.
 AppUser appUserFromProfile(Map<String, dynamic> r) {
@@ -143,6 +164,11 @@ String authMessage(Object e) {
       'weak_password' => 'Parola trebuie să aibă cel puțin 6 caractere.',
       'otp_expired' => 'Codul e greșit sau a expirat. Cere altul.',
       'over_email_send_rate_limit' || 'over_request_rate_limit' => 'Prea multe încercări. Mai încearcă peste câteva minute.',
+      'email_address_not_authorized' =>
+        'Serverul de e-mail al versiunii de test trimite doar către adresele echipei. Cere-i lui Artur să-ți schimbe parola.',
+      'session_expired' ||
+      'flow_state_expired' ||
+      'flow_state_not_found' => 'Linkul a expirat sau a fost deschis pe alt telefon. Cere altul.',
       'email_address_invalid' || 'validation_failed' => 'E-mailul nu pare corect.',
       'same_password' => 'Parola nouă trebuie să fie diferită de cea veche.',
       'signup_disabled' => 'Crearea conturilor e oprită momentan.',

@@ -134,7 +134,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                         ],
                       ),
                     ),
-                    SwitchRow(title: S.vibrateOnAlert, value: _switch, onChanged: (v) => setState(() => _switch = v)),
+                    SwitchRow(title: 'Confirmare prin vibrația telefonului', value: _switch, onChanged: (v) => setState(() => _switch = v)),
                   ],
                 ),
               ),
@@ -204,9 +204,9 @@ class _GalleryScreenState extends State<GalleryScreen> {
                     const SizedBox(height: 12),
                     const Row(
                       children: [
-                        LiveHand(fingers: [80, 65, null, null, null]),
+                        LiveHand(fingers: [80, 65]),
                         SizedBox(width: 16),
-                        LiveHand(fingers: [10, 25, 40, 60, 90], width: 90),
+                        LiveHand(fingers: [10, 25], width: 90),
                       ],
                     ),
                   ],
