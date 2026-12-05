@@ -1,11 +1,17 @@
-# Mănușa — aplicația mobilă
+# Smart Glove — aplicația mobilă
 
-Aplicația Flutter pentru Android, iOS și web primește date de la mănușă (ESP32 + MPU6050 + **2 senzori flex: mare și arătător**, fără motor), înregistrează sesiuni și pregătește rapoarte pentru medic. Are autentificare Supabase și interfețe separate pacient/medic. [Încearcă versiunea web](https://seress26.github.io/Smart-Glove1/), cu senzori simulați. Planul actual: [PLAN_FINALIZARE.md](../PLAN_FINALIZARE.md).
+Aplicația Flutter pentru Android, iOS și web primește date de la mănușă (ESP32 + MPU6050 + **2 senzori flex: mare și arătător**, fără motor), înregistrează sesiuni și pregătește rapoarte pentru medic. Are autentificare Supabase și interfețe separate pacient/medic. [Încearcă versiunea web](https://seress26.github.io/Smart-Glove1/), cu senzori simulați. [Scanează un medicament sau încearcă demonstrația](../README.md).
+
+## Limba interfeței
+
+Selectorul din autentificare și din Setările pacientului sau medicului schimbă imediat interfața și salvează alegerea pe dispozitiv. Sunt disponibile română (implicit), engleză, franceză, germană, chineză simplificată, japoneză, arabă (RTL) și maghiară. Datele utilizatorului, denumirile medicamentelor și textul OCR rămân originale.
+
+[Recunoașterea codurilor și textului, surse și limitări](../docs/SCAN_RECOGNITION.md). Limba interfeței nu selectează automat un model OCR și nu traduce rețete.
 
 ## Rulare
 
 ```
-cd /Users/admin/Desktop/Manusa/Aplicatie_Mobile
+cd Aplicatie_Mobile
 flutter run              # pe emulator sau pe telefonul legat prin USB
 flutter test             # testele automate
 flutter build apk --release
@@ -27,6 +33,11 @@ flutter build web --release --no-wasm-dry-run --no-web-resources-cdn --base-href
 flutter build ios --release --no-codesign --dart-define-from-file=config/supabase.json
 ```
 
+```sh
+# Profilare reproductibilă: CPU pe 90 zile și rebuilduri Live la 10 Hz
+flutter test tool/performance_profile_test.dart --reporter expanded
+```
+
 Instrucțiuni complete și limite pe platforme: [DEPLOYMENT.md](../docs/DEPLOYMENT.md).
 
 APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se poate instala direct pe orice telefon Android 7+.
@@ -46,15 +57,7 @@ APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se
 
 ## Mănușa reală
 
-Firmware-ul mănușii e `../src/glove.cpp` (mediul PlatformIO `glove`). Trimite pachetul Live din contract (`lib/core/contract.dart`) pe USB și prin Bluetooth, 10 pe secundă.
-
-**Prin USB (mănușa legată la calculator):**
-1. Urcă firmware-ul: în folderul `Manusa`, `~/.platformio/penv/bin/pio run -e glove -t upload`.
-2. Închide monitorul serial și pornește puntea: `~/.platformio/penv/bin/python tools/usb_bridge.py` (lasă terminalul deschis).
-3. În aplicație: Setări › Sursa datelor › **USB**. Puntea face singură `adb reverse` către emulator sau telefonul legat prin cablu (portul 8765).
-4. Calibrează degetele din Live › Calibrează acum.
-
-**Prin Bluetooth (telefon real):** Setări › Sursa datelor › **Bluetooth**, apoi Setări › Mănușă › Conectează. Mănușa se anunță ca `Manusa-XXXX`.
+Firmware-ul principal se află în `../src/glove.cpp`, mediul PlatformIO `glove`. Aplicațiile native caută mănușa prin Wi-Fi. Telefonul și mănușa trebuie să fie în aceeași rețea. În Setări alege **Wi-Fi**, caută mănușa și pornește calibrarea. Măsurătorile sunt transmise la 10 Hz. Pentru probe pe Android există și o punte USB. [Montaj, configurarea rețelei și protocol](../docs/HARDWARE.md)
 
 ## De știut
 

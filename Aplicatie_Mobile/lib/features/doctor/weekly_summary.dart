@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/messages.dart';
 import '../../data/clinic_repository.dart';
 import '../../data/medications.dart';
 import '../../state/clinic_providers.dart';
@@ -14,7 +15,7 @@ const weeklySummaryId = 50000;
 String weeklySummaryText(List<PatientSummary> all) {
   final watch = all.where((s) => s.needsAttention).toList();
   final head =
-      '${all.length} ${all.length == 1 ? 'pacient' : 'pacienți'} · ${watch.isEmpty ? 'niciunul de urmărit' : '${watch.length} de urmărit'}';
+      '${all.length} ${all.length == 1 ? tr('pacient') : tr('pacienți')} · ${watch.isEmpty ? tr('niciunul de urmărit') : tr('{0} de urmărit', [watch.length])}';
   if (watch.isEmpty) return '$head.';
   return '$head: ${watch.map((s) => '${s.patient.name} (${s.reasons.first})').join(', ')}.';
 }
@@ -32,7 +33,7 @@ Future<void> syncWeeklySummary(WidgetRef ref) async {
     PlannedNote(
       id: weeklySummaryId,
       channel: NoteChannel.other,
-      title: 'Rezumatul săptămânii',
+      title: tr('Rezumatul săptămânii'),
       body: weeklySummaryText(all),
       payload: jsonEncode({'t': 'weekly'}),
       time: '09:00',

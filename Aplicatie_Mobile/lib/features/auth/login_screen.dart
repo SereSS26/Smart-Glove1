@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../auth/auth.dart';
 import '../../core/strings.dart';
+import '../../l10n/language_picker.dart';
 import '../../core/theme.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
@@ -65,6 +67,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -77,11 +80,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   const _Brand(),
+                  const SizedBox(height: 12),
+                  const Align(alignment: Alignment.center, child: LanguagePicker()),
                   const SizedBox(height: 24),
                   _card(),
                   const SizedBox(height: 20),
                   Text(
-                    'Valorile sunt orientative și nu înlocuiesc consultația medicală.',
+                    tr('Valorile sunt orientative și nu înlocuiesc consultația medicală.'),
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 16, height: 1.4, color: AppColors.textMuted),
                   ),
@@ -106,17 +111,18 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Bine ai venit', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
-            Text('Pentru pacient și medic', style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
+            Text(tr('Bine ai venit'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+            Text(tr('Pentru pacient și medic'), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
             const SizedBox(height: 16),
             TextField(
               controller: _email,
               keyboardType: TextInputType.emailAddress,
+              textDirection: TextDirection.ltr,
               textInputAction: TextInputAction.next,
               autofillHints: const [AutofillHints.email],
               autocorrect: false,
               style: const TextStyle(fontSize: 18),
-              decoration: const InputDecoration(labelText: 'E-mail', hintText: 'nume@exemplu.ro'),
+              decoration: InputDecoration(labelText: tr('E-mail'), hintText: 'nume@exemplu.ro'),
               onSubmitted: (_) => _passwordFocus.requestFocus(),
             ),
             const SizedBox(height: 12),
@@ -128,12 +134,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
               autofillHints: const [AutofillHints.password],
               style: const TextStyle(fontSize: 18),
               decoration: InputDecoration(
-                labelText: 'Parolă',
-                hintText: 'Parola ta',
+                labelText: tr('Parolă'),
+                hintText: tr('Parola ta'),
                 suffixIcon: IconButton(
                   iconSize: 26,
                   style: IconButton.styleFrom(minimumSize: const Size.square(56)),
-                  tooltip: _showPassword ? 'Ascunde parola' : 'Arată parola',
+                  tooltip: _showPassword ? tr('Ascunde parola') : tr('Arată parola'),
                   onPressed: () => setState(() => _showPassword = !_showPassword),
                   icon: Icon(_showPassword ? Symbols.visibility_off_rounded : Symbols.visibility_rounded, color: AppColors.textMuted),
                 ),
@@ -168,14 +174,14 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   child: Row(
                     children: [
                       Checkbox(value: _remember, onChanged: (v) => setState(() => _remember = v ?? true)),
-                      const Expanded(child: Text('Ține-mă minte', style: TextStyle(fontSize: 17))),
+                      Expanded(child: Text(tr('Ține-mă minte'), style: TextStyle(fontSize: 17))),
                     ],
                   ),
                 ),
               ),
             ),
             const SizedBox(height: 6),
-            GradientButton(label: _busy ? 'Se verifică…' : 'Intră', onPressed: _busy ? null : _signIn),
+            GradientButton(label: _busy ? tr('Se verifică…') : tr('Intră'), onPressed: _busy ? null : _signIn),
             if (ref.watch(authRepositoryProvider).canRegister) ...[
               const SizedBox(height: 6),
               Column(
@@ -183,15 +189,15 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                 children: [
                   TextButton(
                     onPressed: _busy ? null : () => _open(ResetPasswordScreen(email: _email.text.trim())),
-                    child: const Text('Ai uitat parola?'),
+                    child: Text(tr('Ai uitat parola?')),
                   ),
-                  TextButton(onPressed: _busy ? null : () => _open(const RegisterScreen()), child: const Text('Creează cont')),
+                  TextButton(onPressed: _busy ? null : () => _open(const RegisterScreen()), child: Text(tr('Creează cont'))),
                 ],
               ),
             ],
             const SizedBox(height: 14),
             Text(
-              'Încearcă aplicația',
+              tr('Încearcă aplicația'),
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 17, color: AppColors.textMuted),
             ),
@@ -199,13 +205,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _demo(HardcodedAuth.patient),
               icon: const Icon(Symbols.person_rounded),
-              label: const Text('Pacient', textAlign: TextAlign.center),
+              label: Text(tr('Pacient'), textAlign: TextAlign.center),
             ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _busy ? null : () => _demo(HardcodedAuth.doctor),
               icon: const Icon(Symbols.stethoscope_rounded),
-              label: const Text('Medic', textAlign: TextAlign.center),
+              label: Text(tr('Medic'), textAlign: TextAlign.center),
             ),
           ],
         ),
@@ -219,6 +225,7 @@ class _Brand extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Column(
       children: [
         ExcludeSemantics(
@@ -234,7 +241,7 @@ class _Brand extends StatelessWidget {
         Text(S.appTitle, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.15)),
         const SizedBox(height: 6),
         Text(
-          'Monitorizarea mâinii, pas cu pas',
+          tr('Monitorizarea mâinii, pas cu pas'),
           textAlign: TextAlign.center,
           style: TextStyle(fontSize: 18, height: 1.35, color: AppColors.textMuted),
         ),

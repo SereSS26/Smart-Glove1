@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 
@@ -18,16 +19,17 @@ IconData testIcon(TestKind t) => switch (t) {
 
 /// Eticheta scurtă din evaluare („1 · Repaus”).
 String testShortName(TestKind t) => switch (t) {
-  TestKind.rest => 'Repaus',
-  TestKind.postural => 'Postural',
-  TestKind.kinetic => 'În mișcare',
-  TestKind.tappingGlove => 'Tapping',
-  TestKind.tappingScreen => 'Tapping pe ecran',
-  TestKind.voice => 'Voce',
+  TestKind.rest => tr('Repaus'),
+  TestKind.postural => tr('Postural'),
+  TestKind.kinetic => tr('În mișcare'),
+  TestKind.tappingGlove => tr('Tapping'),
+  TestKind.tappingScreen => tr('Tapping pe ecran'),
+  TestKind.voice => tr('Voce'),
 };
 
 /// Rezultatul pe scurt: „42” sau „3,2 atingeri/s”.
-String formatTestValue(TestKind t, double v) => t.isScore ? '${v.round()}' : '${v.toStringAsFixed(1).replaceAll('.', ',')} atingeri/s';
+String formatTestValue(TestKind t, double v) =>
+    t.isScore ? '${v.round()}' : tr('{0} atingeri/s', [v.toStringAsFixed(1).replaceAll('.', ',')]);
 
 /// Inelul de timp al testului: se golește pe măsură ce trec secundele.
 class CountdownRing extends StatelessWidget {
@@ -118,8 +120,9 @@ class StepBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Semantics(
-      label: 'Pasul ${current + 1} din $count',
+      label: tr('Pasul {0} din {1}', [current + 1, count]),
       excludeSemantics: true,
       child: Row(
         children: [
@@ -155,11 +158,12 @@ class TapTargets extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     Widget target(int i) {
       final active = enabled && i == next;
       return Semantics(
         button: true,
-        label: i == 0 ? 'Cercul din stânga' : 'Cercul din dreapta',
+        label: i == 0 ? tr('Cercul din stânga') : tr('Cercul din dreapta'),
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
           onTapDown: enabled ? (_) => i == next ? onHit(i) : onMiss() : null,

@@ -16,19 +16,19 @@ enum DataSource {
   /// Mănușa reală, prin Wi-Fi: aplicația se leagă direct de serverul mănușii (portul 8765).
   wifi('Wi-Fi');
 
-  /// Ce apare în alegere, în ordinea din machete. Pe iPhone nu există USB prin calculator
+  /// Conexiunea principală a mănușii este prin Wi-Fi. Pe iPhone nu există USB prin calculator
   /// (puntea folosește `adb`, care e doar pentru Android), deci rămân Wi-Fi și Demo.
   /// În browser (versiunea web) nu există legătură directă cu mănușa: rămâne doar Demo.
-  static List<DataSource> get visible => kIsWeb ? const [demo] : (isUsbAvailable ? const [usb, wifi, demo] : const [wifi, demo]);
+  static List<DataSource> get visible => kIsWeb ? const [demo] : (isUsbAvailable ? const [wifi, demo, usb] : const [wifi, demo]);
 
   /// Legătura USB prin puntea de pe calculator merge doar pe Android (`adb reverse`).
-  static bool get isUsbAvailable => !kIsWeb && defaultTargetPlatform != TargetPlatform.iOS;
+  static bool get isUsbAvailable => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
   /// Mănușa reală se poate lega doar din aplicația instalată (nu din browser).
   static bool get isRealGloveAvailable => !kIsWeb;
 
-  /// Sursa pentru „Am mănușa”: USB pe Android, Wi-Fi pe iPhone, Demo în browser.
-  static DataSource get realGlove => kIsWeb ? demo : (isUsbAvailable ? usb : wifi);
+  /// Sursa pentru „Am mănușa”: Wi-Fi în aplicația nativă, Demo în browser.
+  static DataSource get realGlove => kIsWeb ? demo : wifi;
 
   const DataSource(this.label);
   final String label;

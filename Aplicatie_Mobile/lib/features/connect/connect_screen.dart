@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/glove_source.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
@@ -120,17 +121,18 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
   String? _problem() {
     if (_asking) return null;
-    if (_permissionDenied) return S.bluetoothNoPermission;
+    if (_permissionDenied) return tr(S.bluetoothNoPermission);
     return switch (_status) {
-      BleStatus.unsupported => S.bluetoothUnsupported,
-      BleStatus.poweredOff => S.bluetoothOff,
-      BleStatus.unauthorized => S.bluetoothNoPermission,
+      BleStatus.unsupported => tr(S.bluetoothUnsupported),
+      BleStatus.poweredOff => tr(S.bluetoothOff),
+      BleStatus.unauthorized => tr(S.bluetoothNoPermission),
       _ => null,
     };
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final kind = ref.watch(settingsProvider.select((s) => s.source));
     final source = ref.watch(gloveSourceProvider);
     final connection = ref.watch(connectionProvider).value ?? GloveConnection.disconnected;
@@ -141,7 +143,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
           children: [
-            BackHeader(title: S.connectTitle, onBack: widget.onContinue == null ? null : () => Navigator.of(context).maybePop()),
+            BackHeader(title: tr(S.connectTitle), onBack: widget.onContinue == null ? null : () => Navigator.of(context).maybePop()),
             const SizedBox(height: 14),
             AppCard(child: SourcePicker(onChanged: _onSourceChanged)),
             const SizedBox(height: 14),
@@ -158,28 +160,31 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
             ],
             if (kind == DataSource.wifi) ...[const WifiPanel(), const SizedBox(height: 14)],
             if (kind == DataSource.ble) ...[
-              _StatusBox(ok: problem == null, text: problem ?? (_asking ? S.checkingBluetooth : (_scanning ? S.searching : S.bluetoothOn))),
+              _StatusBox(
+                ok: problem == null,
+                text: problem ?? (_asking ? tr(S.checkingBluetooth) : (_scanning ? tr(S.searching) : tr(S.bluetoothOn))),
+              ),
               const SizedBox(height: 14),
-              const SectionLabel(S.foundGloves),
+              SectionLabel(tr(S.foundGloves)),
               const SizedBox(height: 10),
               if (_found.isEmpty)
-                Text(S.noGloves, style: TextStyle(fontSize: 18, color: AppColors.textMuted))
+                Text(tr(S.noGloves), style: TextStyle(fontSize: 18, color: AppColors.textMuted))
               else
                 for (final g in _found.values) ...[_FoundTile(glove: g, onConnect: () => _connect(g)), const SizedBox(height: 10)],
               const SizedBox(height: 4),
               OutlineBigButton(
                 icon: Symbols.refresh_rounded,
-                title: S.searchAgain,
+                title: tr(S.searchAgain),
                 centered: true,
                 onPressed: problem == null && !_scanning ? _startScan : null,
               ),
               const SizedBox(height: 10),
-              Text(S.keepClose, style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
+              Text(tr(S.keepClose), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
               const SizedBox(height: 18),
             ],
             if (widget.onContinue != null) ...[
               const SizedBox(height: 20),
-              GradientButton(label: S.continueLabel, onPressed: connection == GloveConnection.connected ? widget.onContinue : null),
+              GradientButton(label: tr(S.continueLabel), onPressed: connection == GloveConnection.connected ? widget.onContinue : null),
             ],
           ],
         ),
@@ -197,6 +202,7 @@ class _CurrentGlove extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final connected = connection == GloveConnection.connected;
     return AppCard(
       child: Row(
@@ -214,7 +220,7 @@ class _CurrentGlove extends StatelessWidget {
               children: [
                 Text(name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 Text(
-                  connected ? (simulated ? 'conectată · date simulate' : 'conectată') : S.gloveConnecting,
+                  connected ? (simulated ? tr('conectată · date simulate') : tr('conectată')) : tr(S.gloveConnecting),
                   style: TextStyle(fontSize: 16, color: AppColors.textMuted),
                 ),
               ],
@@ -270,6 +276,7 @@ class _FoundTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final bars = glove.rssi > -60 ? 3 : (glove.rssi > -75 ? 2 : 1);
     return AppCard(
       child: Column(
@@ -281,7 +288,7 @@ class _FoundTile extends StatelessWidget {
                 child: Text(glove.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
               ),
               Semantics(
-                label: 'Semnal: $bars din 3',
+                label: tr('Semnal: {0} din 3', [bars]),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -301,7 +308,7 @@ class _FoundTile extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          GradientButton(label: S.connect, onPressed: onConnect),
+          GradientButton(label: tr(S.connect), onPressed: onConnect),
         ],
       ),
     );
@@ -316,6 +323,7 @@ class _UsbHelp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -329,7 +337,10 @@ class _UsbHelp extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               Expanded(
-                child: Text(connected ? S.usbConnected : S.usbWaiting, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                child: Text(
+                  connected ? tr(S.usbConnected) : tr(S.usbWaiting),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                ),
               ),
             ],
           ),
@@ -338,7 +349,7 @@ class _UsbHelp extends StatelessWidget {
             for (var i = 0; i < S.usbSteps.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text('${i + 1}. ${S.usbSteps[i]}', style: const TextStyle(fontSize: 17)),
+                child: Text('${i + 1}. ${tr(S.usbSteps[i])}', style: const TextStyle(fontSize: 17)),
               ),
             Container(
               width: double.infinity,

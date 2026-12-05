@@ -35,11 +35,7 @@ final patientSummariesProvider = FutureProvider.autoDispose<List<PatientSummary>
   ref.watch(medsVersionProvider);
   final clinic = ref.watch(clinicProvider);
   final now = DateTime.now();
-  final from = DateTime(now.year, now.month, now.day - 20);
-  final to = DateTime(now.year, now.month, now.day + 1);
-  final out = await Future.wait([
-    for (final p in await clinic.patients()) clinic.record(p.id, from: from, to: to).then((r) => summarize(r, now: now)),
-  ]);
+  final out = await clinic.summaries(now: now);
   out.sort((a, b) {
     if (a.needsAttention != b.needsAttention) return a.needsAttention ? -1 : 1;
     return a.patient.name.compareTo(b.patient.name);

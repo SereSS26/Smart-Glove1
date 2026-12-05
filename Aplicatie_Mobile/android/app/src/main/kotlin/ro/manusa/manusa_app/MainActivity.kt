@@ -1,5 +1,6 @@
 package ro.manusa.manusa_app
 
+import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -7,6 +8,7 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.util.concurrent.Executors
 
 /**
  * „Trimite către Mănușa” din alte aplicații (Notițe, WhatsApp, Keep, Galerie):
@@ -14,28 +16,56 @@ import java.io.File
  */
 class MainActivity : FlutterActivity() {
     private var channel: MethodChannel? = null
-    private var pending: Map<String, String>? = null
+    private val reader = Executors.newSingleThreadExecutor()
+    private val pending = ArrayDeque<Map<String, String>>()
+    private var dartReady = false
+    private val inboxDir get() = File(cacheDir, "shared-prescriptions")
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ro.manusa/share").also { ch ->
             ch.setMethodCallHandler { call, result ->
-                if (call.method == "take") {
-                    result.success(pending)
-                    pending = null
-                } else {
-                    result.notImplemented()
+                when (call.method) {
+                    "take" -> {
+                        dartReady = true
+                        result.success(pending.removeFirstOrNull())
+                    }
+                    "releaseImage" -> {
+                        val path = call.arguments as? String
+                        val file = path?.let { File(it) }
+                        if (file?.parentFile == inboxDir) file.delete()
+                        result.success(null)
+                    }
+                    else -> result.notImplemented()
                 }
             }
         }
-        pending = read(intent)
+        reader.execute {
+            val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
+            inboxDir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
+        }
+        receive(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val item = read(intent) ?: return
-        val ch = channel
-        if (ch == null) pending = item else ch.invokeMethod("shared", item)
+        receive(intent)
+    }
+
+    override fun onDestroy() {
+        reader.shutdown()
+        super.onDestroy()
+    }
+
+    private fun receive(incoming: Intent?) {
+        if (incoming?.action != Intent.ACTION_SEND) return
+        reader.execute {
+            val item = read(incoming) ?: return@execute
+            runOnUiThread {
+                if (isDestroyed) return@runOnUiThread
+                if (dartReady) channel?.invokeMethod("shared", item) else pending.addLast(item)
+            }
+        }
     }
 
     private fun read(intent: Intent?): Map<String, String>? {
@@ -52,11 +82,28 @@ class MainActivity : FlutterActivity() {
                 @Suppress("DEPRECATION")
                 intent.getParcelableExtra(Intent.EXTRA_STREAM)
             }) ?: return null
+            if (uri.scheme != ContentResolver.SCHEME_CONTENT) return null
+            var temporary: File? = null
             return try {
-                val out = File(cacheDir, "reteta_${System.currentTimeMillis()}.jpg")
-                contentResolver.openInputStream(uri)?.use { input -> out.outputStream().use { input.copyTo(it) } } ?: return null
-                mapOf("image" to out.absolutePath)
-            } catch (e: Exception) {
+                contentResolver.openInputStream(uri)?.use { input ->
+                    inboxDir.mkdirs()
+                    val file = File.createTempFile("reteta_", ".img", inboxDir)
+                    temporary = file
+                    file.outputStream().use { output ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        var total = 0L
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            total += count
+                            require(total <= 32L * 1024 * 1024)
+                            output.write(buffer, 0, count)
+                        }
+                    }
+                    mapOf("image" to file.absolutePath)
+                }
+            } catch (_: Exception) {
+                temporary?.delete()
                 null
             }
         }

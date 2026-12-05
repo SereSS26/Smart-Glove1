@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/theme.dart';
 
 /// O bară din graficul Istoric; [value] null = nicio sesiune în acea zi/oră.
@@ -51,7 +52,7 @@ class _BarPainter extends CustomPainter {
       text: TextSpan(
         text: s,
         style: TextStyle(
-          fontFamily: 'Atkinson',
+          fontFamily: UiMessages.fontFamily,
           fontSize: size,
           color: color ?? AppColors.textMuted,
           fontWeight: bold ? FontWeight.w800 : FontWeight.w400,
@@ -91,7 +92,15 @@ class _BarPainter extends CustomPainter {
     for (var x = _left; x < size.width; x += 10) {
       canvas.drawLine(Offset(x, ty), Offset((x + 5).clamp(0, size.width), ty), dash);
     }
-    _text(canvas, 'prag $threshold', Offset(size.width, ty - 12), size: 13, color: AppColors.recording, bold: true, align: TextAlign.right);
+    _text(
+      canvas,
+      tr('prag {0}', [threshold]),
+      Offset(size.width, ty - 12),
+      size: 13,
+      color: AppColors.recording,
+      bold: true,
+      align: TextAlign.right,
+    );
 
     if (bars.isEmpty) return;
     final slot = plotW / bars.length;
@@ -162,8 +171,9 @@ class SessionChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Semantics(
-      label: 'Indicele de tremor pe durata sesiunii, cu ${alertPositions.length} alerte',
+      label: tr('Indicele de tremor pe durata sesiunii, cu {0} alerte', [alertPositions.length]),
       excludeSemantics: true,
       child: SizedBox(
         height: 130,

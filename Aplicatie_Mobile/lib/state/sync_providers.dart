@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
+import '../l10n/messages.dart';
 import '../auth/supabase_auth.dart';
 import '../core/backend.dart';
 import '../core/format.dart';
@@ -32,11 +33,13 @@ class SyncStatus {
 
   /// „Sincronizat la 14:05”, „3 elemente așteaptă internet”…
   String get label {
-    if (running) return 'Se sincronizează…';
-    final waiting = pending == 0 ? null : (pending == 1 ? 'un element așteaptă să urce' : '$pending elemente așteaptă să urce');
-    if (error != null) return waiting == null ? 'Nu s-a putut sincroniza' : 'Fără internet · $waiting';
+    if (running) return tr('Se sincronizează…');
+    final waiting = pending == 0
+        ? null
+        : (pending == 1 ? tr('un element așteaptă să urce') : tr('{0} elemente așteaptă să urce', [pending]));
+    if (error != null) return waiting == null ? tr('Nu s-a putut sincroniza') : tr('Fără internet · {0}', [waiting]);
     if (waiting != null) return waiting;
-    return lastSync == null ? 'Totul e salvat în cont' : 'Sincronizat la ${Fmt.time(lastSync!)}';
+    return lastSync == null ? tr('Totul e salvat în cont') : tr('Sincronizat la {0}', [Fmt.time(lastSync!)]);
   }
 }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../data/settings_store.dart';
@@ -24,11 +25,12 @@ class SourcePicker extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     final source = ref.watch(settingsProvider.select((s) => s.source));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Text(S.dataSource, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr(S.dataSource), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         ChoiceTiles<DataSource>(
           options: [for (final s in DataSource.visible) Choice(s, s.label, icon: _icons[s])],
@@ -39,7 +41,7 @@ class SourcePicker extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 8),
-        Text(S.dataSourceHints[source.index], style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+        Text(tr(S.dataSourceHints[source.index]), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
       ],
     );
   }

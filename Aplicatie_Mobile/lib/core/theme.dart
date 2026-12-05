@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
+
 /// Un set complet de culori: unul pentru tema deschisă, unul pentru cea întunecată.
 /// Paleta „roz medical” din machete (vezi `PLAN_INTERFATA.md`).
 class AppPalette {
@@ -217,9 +219,10 @@ enum Severity {
   moderate('moderat'),
   strong('puternic');
 
-  const Severity(this.label);
+  const Severity(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   Color get background => switch (this) {
     mild => AppColors.okBg,
@@ -279,7 +282,8 @@ ThemeData buildTheme(Brightness brightness) {
     outline: p.border,
     outlineVariant: p.track,
   );
-  const font = 'Atkinson';
+  final font = UiMessages.fontFamily;
+  const fallback = ['Atkinson', 'NotoSansSC', 'NotoSansJP', 'NotoSansArabic'];
   final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSizes.buttonRadius));
 
   return ThemeData(
@@ -287,6 +291,7 @@ ThemeData buildTheme(Brightness brightness) {
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: font,
+    fontFamilyFallback: fallback,
     scaffoldBackgroundColor: p.background,
     splashFactory: InkRipple.splashFactory,
     textTheme: const TextTheme(
@@ -296,7 +301,7 @@ ThemeData buildTheme(Brightness brightness) {
       bodyLarge: TextStyle(fontSize: 18, height: 1.35),
       bodyMedium: TextStyle(fontSize: 17, height: 1.35),
       labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1),
-    ).apply(bodyColor: p.text, displayColor: p.text),
+    ).apply(fontFamily: font, fontFamilyFallback: fallback, bodyColor: p.text, displayColor: p.text),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size.square(AppSizes.touchTarget))),
     iconTheme: IconThemeData(color: p.text, size: 24),
     dividerTheme: DividerThemeData(color: p.divider, thickness: 1, space: 1),
@@ -305,14 +310,20 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSizes.radius)),
-      titleTextStyle: TextStyle(fontFamily: font, fontSize: 22, fontWeight: FontWeight.w800, color: p.text),
-      contentTextStyle: TextStyle(fontFamily: font, fontSize: 18, height: 1.35, color: p.text),
+      titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 22, fontWeight: FontWeight.w800, color: p.text),
+      contentTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 18, height: 1.35, color: p.text),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
       backgroundColor: p.snackBg,
       actionTextColor: p.snackAction,
-      contentTextStyle: TextStyle(fontFamily: font, fontSize: 17, fontWeight: FontWeight.w700, color: p.snackFg),
+      contentTextStyle: TextStyle(
+        fontFamily: font,
+        fontFamilyFallback: fallback,
+        fontSize: 17,
+        fontWeight: FontWeight.w700,
+        color: p.snackFg,
+      ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
     ),
     inputDecorationTheme: InputDecorationTheme(
@@ -364,7 +375,7 @@ ThemeData buildTheme(Brightness brightness) {
         foregroundColor: p.onAccent,
         disabledBackgroundColor: p.track,
         disabledForegroundColor: p.textMuted,
-        textStyle: const TextStyle(fontFamily: font, fontSize: 20, fontWeight: FontWeight.w800),
+        textStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 20, fontWeight: FontWeight.w800),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -374,14 +385,14 @@ ThemeData buildTheme(Brightness brightness) {
         side: BorderSide(color: p.border, width: 2),
         backgroundColor: p.surface,
         foregroundColor: p.accentDark,
-        textStyle: const TextStyle(fontFamily: font, fontSize: 18, fontWeight: FontWeight.w800),
+        textStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 18, fontWeight: FontWeight.w800),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
         minimumSize: const Size(AppSizes.touchTarget, AppSizes.touchTarget),
         foregroundColor: p.accentDark,
-        textStyle: const TextStyle(fontFamily: font, fontSize: 17, fontWeight: FontWeight.w800),
+        textStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 17, fontWeight: FontWeight.w800),
       ),
     ),
   );

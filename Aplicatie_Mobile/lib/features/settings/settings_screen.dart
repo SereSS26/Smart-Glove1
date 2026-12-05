@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/contract.dart';
 import '../../core/format.dart';
 import '../../core/glove_source.dart';
 import '../../core/strings.dart';
+import '../../l10n/language_picker.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/demo_seed.dart';
@@ -32,6 +34,7 @@ class SettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     final settings = ref.watch(settingsProvider);
     final source = ref.watch(gloveSourceProvider);
     final connection = ref.watch(connectionProvider).value ?? GloveConnection.disconnected;
@@ -47,9 +50,9 @@ class SettingsScreen extends ConsumerWidget {
 
     final gloveState = switch (connection) {
       GloveConnection.connected =>
-        packet == null ? 'conectată · fără date' : 'conectată · ${packet.onUsb ? 'USB' : '${packet.batteryPercent} %'}',
-      GloveConnection.connecting => S.gloveConnecting.toLowerCase(),
-      GloveConnection.disconnected => 'deconectată',
+        packet == null ? tr('conectată · fără date') : tr('conectată · {0}', [packet.onUsb ? 'USB' : '${packet.batteryPercent} %']),
+      GloveConnection.connecting => tr(S.gloveConnecting).toLowerCase(),
+      GloveConnection.disconnected => tr('deconectată'),
     };
 
     final remPrefs = ref.watch(reminderPrefsProvider);
@@ -58,29 +61,31 @@ class SettingsScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
-        Text(S.settingsTitle, style: Theme.of(context).textTheme.headlineMedium),
+        Text(tr(S.settingsTitle), style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 12),
+        const LanguagePicker(),
         if (user != null) ...[const SizedBox(height: 12), ProfileCard(user: user)],
         if (ref.watch(syncProvider.select((s) => s.enabled))) ...[const SizedBox(height: 12), const SyncRow()],
-        label(S.gloveSection),
+        label(tr(S.gloveSection)),
         SettingsGroup(
           children: [
             NavRow(
               icon: Symbols.back_hand_rounded,
-              title: source.deviceName ?? 'Nicio mănușă aleasă',
+              title: source.deviceName ?? tr('Nicio mănușă aleasă'),
               subtitle: gloveState,
               onTap: () => _open(context, const ConnectScreen()),
             ),
             NavRow(
               icon: Symbols.tune_rounded,
-              title: S.calibration,
+              title: tr(S.calibration),
               subtitle:
-                  '${S.lastCalibration} ${settings.lastCalibration == null ? S.neverCalibrated : Fmt.dayAndTime(settings.lastCalibration!)}',
+                  '${tr(S.lastCalibration)} ${settings.lastCalibration == null ? tr(S.neverCalibrated) : Fmt.dayAndTime(settings.lastCalibration!)}',
               onTap: () => _open(context, const CalibrateScreen()),
             ),
             const Padding(padding: EdgeInsets.fromLTRB(16, 14, 16, 16), child: SourcePicker()),
           ],
         ),
-        label(S.alertsSection),
+        label(tr(S.alertsSection)),
         SettingsGroup(
           children: [
             Padding(
@@ -91,15 +96,15 @@ class SettingsScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(S.alertThreshold, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                        Text(S.alertThresholdHint, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                        Text(tr(S.alertThreshold), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        Text(tr(S.alertThresholdHint), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                       ],
                     ),
                   ),
                   StepperField(
                     value: '${settings.alertThreshold}',
-                    minusLabel: S.decrease,
-                    plusLabel: S.increase,
+                    minusLabel: tr(S.decrease),
+                    plusLabel: tr(S.increase),
                     onMinus: () => setThreshold(settings.alertThreshold - AppSettings.thresholdStep),
                     onPlus: () => setThreshold(settings.alertThreshold + AppSettings.thresholdStep),
                   ),
@@ -108,41 +113,41 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
-        label('Notificări'),
+        label(tr('Notificări')),
         SettingsGroup(
           children: [
             SwitchRow(
-              title: 'Medicamente',
-              subtitle: 'la ora fiecărei doze, cu „Am luat” și „Amână”',
+              title: tr('Medicamente'),
+              subtitle: tr('la ora fiecărei doze, cu „Am luat” și „Amână”'),
               value: remPrefs.meds,
               onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(meds: v)),
             ),
             SwitchRow(
-              title: 'Testul zilnic',
-              subtitle: 'la ora din reminderul de test',
+              title: tr('Testul zilnic'),
+              subtitle: tr('la ora din reminderul de test'),
               value: remPrefs.tests,
               onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(tests: v)),
             ),
             SwitchRow(
-              title: 'Stoc mic',
-              subtitle: 'când un medicament mai ajunge pentru puține zile',
+              title: tr('Stoc mic'),
+              subtitle: tr('când un medicament mai ajunge pentru puține zile'),
               value: remPrefs.stock,
               onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(stock: v)),
             ),
           ],
         ),
-        label(S.appSection),
+        label(tr(S.appSection)),
         SettingsGroup(
           children: [
             SwitchRow(
-              title: 'Vibrație pe telefon',
-              subtitle: 'un puls scurt al telefonului confirmă apăsarea',
+              title: tr('Vibrație pe telefon'),
+              subtitle: tr('un puls scurt al telefonului confirmă apăsarea'),
               value: ref.watch(hapticsProvider),
               onChanged: (v) => ref.read(hapticsProvider.notifier).set(v),
             ),
             SwitchRow(
-              title: 'Ghidare vocală în teste',
-              subtitle: 'telefonul citește instrucțiunile cu voce',
+              title: tr('Ghidare vocală în teste'),
+              subtitle: tr('telefonul citește instrucțiunile cu voce'),
               value: ref.watch(voiceGuideEnabledProvider),
               onChanged: (v) => ref.read(voiceGuideEnabledProvider.notifier).set(v),
             ),
@@ -151,13 +156,13 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(S.theme, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(tr(S.theme), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
                   AppSegmented<ThemeMode>(
-                    options: const [
-                      Choice(ThemeMode.system, S.themeSystem),
-                      Choice(ThemeMode.light, S.themeLight),
-                      Choice(ThemeMode.dark, S.themeDark),
+                    options: [
+                      Choice(ThemeMode.system, tr(S.themeSystem)),
+                      Choice(ThemeMode.light, tr(S.themeLight)),
+                      Choice(ThemeMode.dark, tr(S.themeDark)),
                     ],
                     selected: settings.themeMode,
                     onChanged: (v) => notifier.update((s) => s.copyWith(themeMode: v)),
@@ -167,33 +172,33 @@ class SettingsScreen extends ConsumerWidget {
             ),
             if (settings.demoMode)
               NavRow(
-                title: S.addDemoData,
+                title: tr(S.addDemoData),
                 icon: Symbols.add_chart_rounded,
                 onTap: () async {
-                  showMessage('Pregătesc 3 luni de date demo…');
+                  showMessage(tr('Pregătesc 3 luni de date demo…'));
                   await addDemoMonths(ref.read(databaseProvider), threshold: settings.alertThreshold);
                   ref.invalidate(historyProvider);
-                  showMessage(S.demoDataAdded);
+                  showMessage(tr(S.demoDataAdded));
                 },
               ),
             NavRow(
               icon: Symbols.graphic_eq_rounded,
-              title: 'Server analiză vocală (AI)',
+              title: tr('Server analiză vocală (AI)'),
               subtitle: settings.voiceServerUrl,
               onTap: () => _editVoiceServer(context, settings.voiceServerUrl, (u) => notifier.update((s) => s.copyWith(voiceServerUrl: u))),
             ),
-            NavRow(icon: Symbols.menu_book_rounded, title: S.instructions, onTap: () => _open(context, const InstructionsScreen())),
+            NavRow(icon: Symbols.menu_book_rounded, title: tr(S.instructions), onTap: () => _open(context, const InstructionsScreen())),
             NavRow(
               icon: Symbols.info_rounded,
-              title: S.about,
-              subtitle: S.notMedicalDevice,
+              title: tr(S.about),
+              subtitle: tr(S.notMedicalDevice),
               onTap: () => _open(context, const AboutScreen()),
             ),
             if (kDebugMode)
               NavRow(
                 icon: Symbols.widgets_rounded,
-                title: S.gallery,
-                subtitle: S.galleryHint,
+                title: tr(S.gallery),
+                subtitle: tr(S.galleryHint),
                 onTap: () => _open(context, const GalleryScreen()),
               ),
           ],
@@ -209,13 +214,15 @@ class SettingsScreen extends ConsumerWidget {
     await showDialog<void>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Server analiză vocală (AI)'),
+        title: Text(tr('Server analiză vocală (AI)')),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Adresă FastAPI (ex. http://127.0.0.1:8000 prin adb reverse, http://10.0.2.2:8000 pe emulator sau IP-ul PC-ului în Wi-Fi):',
+            Text(
+              tr(
+                'Adresă FastAPI (ex. http://127.0.0.1:8000 prin adb reverse, http://10.0.2.2:8000 pe emulator sau IP-ul PC-ului în Wi-Fi):',
+              ),
               style: TextStyle(fontSize: 14),
             ),
             const SizedBox(height: 10),
@@ -230,18 +237,18 @@ class SettingsScreen extends ConsumerWidget {
           TextButton(
             onPressed: () async {
               final ok = await const VoiceApiClient().checkHealth(controller.text);
-              showMessage(ok ? 'Serverul vocal este activ!' : 'Nu mă pot conecta la server.');
+              showMessage(ok ? tr('Serverul vocal este activ!') : tr('Nu mă pot conecta la server.'));
             },
-            child: const Text('Testează'),
+            child: Text(tr('Testează')),
           ),
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text(S.cancel)),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr(S.cancel))),
           FilledButton(
             onPressed: () {
               final v = controller.text.trim();
               if (v.isNotEmpty) onSave(v);
               Navigator.pop(c);
             },
-            child: const Text('Salvează'),
+            child: Text(tr('Salvează')),
           ),
         ],
       ),

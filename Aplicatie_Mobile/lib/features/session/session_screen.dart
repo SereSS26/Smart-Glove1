@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/contract.dart';
 import '../../core/format.dart';
@@ -41,12 +42,12 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text(S.stopConfirmTitle),
-        content: const Text(S.stopConfirmBody, style: TextStyle(fontSize: 18)),
+        title: Text(tr(S.stopConfirmTitle)),
+        content: Text(tr(S.stopConfirmBody), style: TextStyle(fontSize: 18)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text(S.keepRecording, style: TextStyle(fontSize: 18)),
+            child: Text(tr(S.keepRecording), style: TextStyle(fontSize: 18)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -55,7 +56,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               foregroundColor: AppColors.isDark ? AppPalette.dark.onAccent : Colors.white,
             ),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text(S.stopSession, style: TextStyle(fontSize: 18)),
+            child: Text(tr(S.stopSession), style: TextStyle(fontSize: 18)),
           ),
         ],
       ),
@@ -71,34 +72,35 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final text = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text(S.addNote),
+        title: Text(tr(S.addNote)),
         content: TextField(
           controller: controller,
           autofocus: true,
           maxLines: 3,
           style: const TextStyle(fontSize: 19),
-          decoration: const InputDecoration(hintText: S.notePlaceholder),
+          decoration: InputDecoration(hintText: tr(S.notePlaceholder)),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c),
-            child: const Text(S.cancel, style: TextStyle(fontSize: 18)),
+            child: Text(tr(S.cancel), style: TextStyle(fontSize: 18)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
             onPressed: () => Navigator.pop(c, controller.text),
-            child: const Text(S.save, style: TextStyle(fontSize: 18)),
+            child: Text(tr(S.save), style: TextStyle(fontSize: 18)),
           ),
         ],
       ),
     );
     if (text == null || text.trim().isEmpty) return;
     await ref.read(sessionProvider.notifier).addNote(text);
-    showMessage(S.noteSaved);
+    showMessage(tr(S.noteSaved));
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final session = ref.watch(sessionProvider);
     final live = ref.watch(liveProvider);
     final simulated = ref.watch(gloveSourceProvider.select((s) => s.isSimulated));
@@ -116,7 +118,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (simulated) ...[const SimulatedBanner(S.simulatedBanner), const SizedBox(height: 10)],
+              if (simulated) ...[SimulatedBanner(tr(S.simulatedBanner)), const SizedBox(height: 10)],
               // Antet roșu: înregistrare + cronometru. Săgeata duce înapoi la Live, sesiunea continuă.
               Container(
                 constraints: const BoxConstraints(minHeight: 64),
@@ -135,7 +137,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                       icon: Icon(
                         Symbols.arrow_back_rounded,
                         color: AppColors.recordingText,
-                        semanticLabel: 'Înapoi la Live, sesiunea continuă',
+                        semanticLabel: tr('Înapoi la Live, sesiunea continuă'),
                       ),
                     ),
                     Container(
@@ -150,7 +152,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(
-                          S.recording.toUpperCase(),
+                          tr(S.recording).toUpperCase(),
                           style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: AppColors.recordingText),
                         ),
                       ),
@@ -200,11 +202,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
                           children: [
-                            if (p != null) SeverityChip(Severity.fromIndex(p.tremorIndex)) else Text(S.noData, style: muted),
+                            if (p != null) SeverityChip(Severity.fromIndex(p.tremorIndex)) else Text(tr(S.noData), style: muted),
                             const SizedBox(height: 6),
                             Text.rich(
                               TextSpan(
-                                text: '${S.index} ',
+                                text: '${tr(S.index)} ',
                                 style: muted,
                                 children: [
                                   TextSpan(
@@ -225,7 +227,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              const SectionLabel(S.whatAreYouDoing),
+              SectionLabel(tr(S.whatAreYouDoing)),
               const SizedBox(height: 10),
               ChoiceTiles<HandState>(
                 height: 64,
@@ -234,26 +236,26 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 onChanged: (a) => ref.read(sessionProvider.notifier).setActivity(a),
               ),
               const SizedBox(height: 8),
-              Text(S.activityHints[session.activity.code], style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+              Text(tr(S.activityHints[session.activity.code]), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
               const SizedBox(height: 14),
               OutlineBigButton(
                 icon: Symbols.edit_note_rounded,
-                title: session.notes.isEmpty ? S.addNote : '${S.addNote} (${session.notes.length})',
-                subtitle: S.addNoteHint,
+                title: session.notes.isEmpty ? tr(S.addNote) : '${tr(S.addNote)} (${session.notes.length})',
+                subtitle: tr(S.addNoteHint),
                 onPressed: _addNote,
               ),
               const SizedBox(height: 10),
               OutlineBigButton(
                 icon: Symbols.flag_rounded,
-                title: session.marks == 0 ? S.markMoment : '${S.markMoment} (${session.marks})',
-                subtitle: S.markMomentHint,
+                title: session.marks == 0 ? tr(S.markMoment) : '${tr(S.markMoment)} (${session.marks})',
+                subtitle: tr(S.markMomentHint),
                 onPressed: () async {
                   await ref.read(sessionProvider.notifier).mark();
-                  showMessage(S.momentMarked);
+                  showMessage(tr(S.momentMarked));
                 },
               ),
               const Spacer(),
-              GradientButton(label: S.stopSession, icon: Symbols.stop_rounded, danger: true, height: 68, onPressed: _stop),
+              GradientButton(label: tr(S.stopSession), icon: Symbols.stop_rounded, danger: true, height: 68, onPressed: _stop),
             ],
           ),
         ),

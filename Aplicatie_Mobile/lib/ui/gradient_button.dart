@@ -1,3 +1,5 @@
+import '../l10n/messages.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -50,7 +52,7 @@ class _GradientButtonState extends State<GradientButton> {
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       backgroundColor: widget.danger ? AppColors.recording : AppColors.accent,
       foregroundColor: widget.danger && !AppColors.isDark ? Colors.white : AppColors.onAccent,
-      textStyle: const TextStyle(fontFamily: 'Atkinson', fontSize: 20, fontWeight: FontWeight.w800),
+      textStyle: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 20, fontWeight: FontWeight.w800),
     );
     final label = Text(widget.label, textAlign: TextAlign.center);
     if (widget.icon != null) {

@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import '../l10n/messages.dart';
+
 /// Rezultatul unui test de tapping.
 class TappingResult {
   const TappingResult({required this.taps, required this.rate, required this.amplitude, required this.regularity, required this.fatigue});
@@ -19,7 +21,7 @@ class TappingResult {
   final double fatigue;
 
   /// „regulat” / „puțin neregulat” / „neregulat”.
-  String get rhythmLabel => regularity < 0.15 ? 'ritm regulat' : (regularity < 0.3 ? 'ritm puțin neregulat' : 'ritm neregulat');
+  String get rhythmLabel => regularity < 0.15 ? tr('ritm regulat') : (regularity < 0.3 ? tr('ritm puțin neregulat') : tr('ritm neregulat'));
 
   Map<String, num> toMetrics() => {
     'taps': taps,

@@ -1,3 +1,4 @@
+import '../l10n/messages.dart';
 import '../core/tests.dart';
 import '../services/history_stats.dart';
 import 'db/app_database.dart';
@@ -7,7 +8,14 @@ import 'medications.dart';
 
 /// Un pacient al medicului.
 class ClinicPatient {
-  const ClinicPatient({required this.id, required this.name, required this.age, required this.diagnosis, this.threshold = 60, this.local = false});
+  const ClinicPatient({
+    required this.id,
+    required this.name,
+    required this.age,
+    required this.diagnosis,
+    this.threshold = 60,
+    this.local = false,
+  });
   final String id;
   final String name;
   final int age;
@@ -20,10 +28,13 @@ class ClinicPatient {
   String get initials => name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join().toUpperCase();
 
   /// „68 ani · boala Parkinson”; vârsta 0 înseamnă necunoscută.
-  String get details => [if (age > 0) '$age ani', if (diagnosis.isNotEmpty) diagnosis].join(' · ');
+  String get details => [
+    if (age > 0) tr('{0} ani', [age]),
+    if (diagnosis.isNotEmpty) diagnosis,
+  ].join(' · ');
 
   /// „Ion Popescu, 68 ani” sau doar numele, dacă vârsta nu e cunoscută.
-  String get nameAndAge => age > 0 ? '$name, $age ani' : name;
+  String get nameAndAge => age > 0 ? tr('{0}, {1} ani', [name, age]) : name;
 }
 
 /// Tot ce are medicul despre un pacient într-un interval.
@@ -58,11 +69,21 @@ abstract class ClinicRepository {
   Future<List<ClinicPatient>> patients();
   Future<PatientRecord> record(String patientId, {required DateTime from, required DateTime to});
 
+  /// Datele necesare cardurilor listei. Serverul poate citi întregul grup în
+  /// aceleași cereri, fără rezultatele detaliate ale testelor fiecărui pacient.
+  Future<List<PatientSummary>> summaries({required DateTime now}) async {
+    final from = DateTime(now.year, now.month, now.day - 20);
+    final to = DateTime(now.year, now.month, now.day + 1);
+    return Future.wait([
+      for (final patient in await patients()) record(patient.id, from: from, to: to).then((record) => summarize(record, now: now)),
+    ]);
+  }
+
   /// Medicul își poate adăuga pacienți după cod (doar cu serverul).
   bool get canLink => false;
 
   /// Adaugă pacientul cu [code] (ex. „K7P-3QX”); eroare cu mesaj în română dacă nu merge.
-  Future<void> linkPatient(String code) => throw const ClinicException('Pacienții se adaugă doar cu serverul pornit.');
+  Future<void> linkPatient(String code) => throw ClinicException(tr('Pacienții se adaugă doar cu serverul pornit.'));
 }
 
 /// Eroare cu mesaj gata de afișat.
@@ -119,13 +140,13 @@ PatientSummary summarize(PatientRecord r, {required DateTime now}) {
     if (last == null || s.at.isAfter(last)) last = s.at;
   }
   final reasons = <String>[
-    if (alertsToday >= 2) 'peste prag de $alertsToday ori azi',
-    if ((stats.deltaPercent ?? 0) >= 10) 'tremor în creștere: +${stats.deltaPercent} % în 7 zile',
-    if (adh != null && adh < 85) 'aderență $adh %',
+    if (alertsToday >= 2) tr('peste prag de {0} ori azi', [alertsToday]),
+    if ((stats.deltaPercent ?? 0) >= 10) tr('tremor în creștere: +{0} % în 7 zile', [stats.deltaPercent]),
+    if (adh != null && adh < 85) tr('aderență {0} %', [adh]),
     if (last == null)
-      'fără date încă'
+      tr('fără date încă')
     else if (today.difference(DateTime(last.year, last.month, last.day)).inDays >= 3)
-      'fără date de ${today.difference(DateTime(last.year, last.month, last.day)).inDays} zile',
+      tr('fără date de {0} zile', [today.difference(DateTime(last.year, last.month, last.day)).inDays]),
   ];
   return PatientSummary(
     patient: r.patient,
@@ -152,7 +173,12 @@ Future<PatientRecord> localRecord(AppDatabase db, {required DateTime from, requi
     simulated = samples.isNotEmpty;
   }
   final sessions = (await db.sessions(simulated: simulated, since: from, userId: ion)).where((s) => s.startedAt.isBefore(to)).toList();
-  final taps = (await db.resultsOf(TestKind.tappingGlove.id, simulated: simulated, limit: 30, userId: ion)).reversed.map((r) => r.value).toList();
+  final taps = (await db.resultsOf(
+    TestKind.tappingGlove.id,
+    simulated: simulated,
+    limit: 30,
+    userId: ion,
+  )).reversed.map((r) => r.value).toList();
   final repo = MedicationRepository(db.raw, userId: ion);
   return PatientRecord(
     patient: ClinicPatient(

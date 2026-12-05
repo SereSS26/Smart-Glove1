@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
@@ -37,9 +38,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     try {
       final picked = all.where((p) => _chosen.contains(p.id)).toList();
       final n = await exportPatients(ref, picked, ExportOptions(days: _days, pdf: _pdf, charts: _charts, sessions: _sessions, meds: _meds));
-      showMessage(n == 1 ? 'Raportul e gata de trimis.' : '$n rapoarte gata de trimis.');
+      showMessage(n == 1 ? tr('Raportul e gata de trimis.') : tr('{0} rapoarte gata de trimis.', [n]));
     } catch (e) {
-      showMessage('Nu am putut face rapoartele: $e');
+      showMessage(tr('Nu am putut face rapoartele: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -47,42 +48,43 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final patients = ref.watch(_clinicPatientsProvider).value ?? const <ClinicPatient>[];
     final allChosen = patients.isNotEmpty && _chosen.length == patients.length;
     Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: SectionLabel(t));
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
-        Text(S.tabReports, style: Theme.of(context).textTheme.headlineMedium),
+        Text(tr(S.tabReports), style: Theme.of(context).textTheme.headlineMedium),
         Text(
-          'Un fișier pentru fiecare pacient, trimis din telefon (e-mail, WhatsApp, Drive).',
+          tr('Un fișier pentru fiecare pacient, trimis din telefon (e-mail, WhatsApp, Drive).'),
           style: TextStyle(fontSize: 15, color: AppColors.textMuted),
         ),
-        label('Pacienții'),
+        label(tr('Pacienții')),
         SettingsGroup(
           children: [
             _CheckRow(
-              title: 'Toți pacienții',
+              title: tr('Toți pacienții'),
               value: allChosen,
               onChanged: (v) => setState(() => v ? _chosen.addAll(patients.map((p) => p.id)) : _chosen.clear()),
             ),
             for (final p in patients)
               _CheckRow(
                 title: p.name,
-                subtitle: p.local ? '${p.details} · de pe acest telefon' : p.details,
+                subtitle: p.local ? tr('{0} · de pe acest telefon', [p.details]) : p.details,
                 leading: Avatar(initials: p.initials, size: 36),
                 value: _chosen.contains(p.id),
                 onChanged: (v) => setState(() => v ? _chosen.add(p.id) : _chosen.remove(p.id)),
               ),
           ],
         ),
-        label('Perioada'),
+        label(tr('Perioada')),
         AppSegmented<int>(
-          options: const [Choice(7, '7 zile'), Choice(30, '30 zile'), Choice(90, '90 zile')],
+          options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
           selected: _days,
           onChanged: (d) => setState(() => _days = d),
         ),
-        label('Formatul'),
+        label(tr('Formatul')),
         ChoiceTiles<bool>(
           options: const [
             Choice(true, 'PDF', icon: Symbols.picture_as_pdf_rounded),
@@ -92,18 +94,23 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           onChanged: (v) => setState(() => _pdf = v),
         ),
         if (_pdf) ...[
-          label('Ce conține'),
+          label(tr('Ce conține')),
           SettingsGroup(
             children: [
-              SwitchRow(title: 'Grafice', subtitle: 'indicele cu pragul', value: _charts, onChanged: (v) => setState(() => _charts = v)),
-              SwitchRow(title: 'Sesiuni și teste', value: _sessions, onChanged: (v) => setState(() => _sessions = v)),
-              SwitchRow(title: 'Medicație', value: _meds, onChanged: (v) => setState(() => _meds = v)),
+              SwitchRow(
+                title: tr('Grafice'),
+                subtitle: tr('indicele cu pragul'),
+                value: _charts,
+                onChanged: (v) => setState(() => _charts = v),
+              ),
+              SwitchRow(title: tr('Sesiuni și teste'), value: _sessions, onChanged: (v) => setState(() => _sessions = v)),
+              SwitchRow(title: tr('Medicație'), value: _meds, onChanged: (v) => setState(() => _meds = v)),
             ],
           ),
         ],
         const SizedBox(height: 22),
         GradientButton(
-          label: _chosen.isEmpty ? 'Alege cel puțin un pacient' : 'Generează și trimite (${_chosen.length})',
+          label: _chosen.isEmpty ? tr('Alege cel puțin un pacient') : tr('Generează și trimite ({0})', [_chosen.length]),
           icon: Symbols.send_rounded,
           onPressed: _chosen.isEmpty || _busy ? null : () => _go(patients),
         ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/tests.dart';
@@ -47,7 +48,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     try {
       await action();
     } catch (e) {
-      showMessage('Nu a mers: $e');
+      showMessage(tr('Nu a mers: {0}', [e]));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -57,11 +58,11 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        content: const Text(S.deleteConfirm, style: TextStyle(fontSize: 19)),
+        content: Text(tr(S.deleteConfirm), style: TextStyle(fontSize: 19)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(c, false),
-            child: const Text(S.cancel, style: TextStyle(fontSize: 18)),
+            child: Text(tr(S.cancel), style: TextStyle(fontSize: 18)),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
@@ -70,7 +71,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
               foregroundColor: AppColors.isDark ? AppPalette.dark.onAccent : Colors.white,
             ),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text(S.delete, style: TextStyle(fontSize: 18)),
+            child: Text(tr(S.delete), style: TextStyle(fontSize: 18)),
           ),
         ],
       ),
@@ -83,6 +84,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final detail = ref.watch(_detailProvider(widget.sessionId));
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
 
@@ -92,7 +94,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('$e')),
           data: (d) {
-            if (d == null) return const Center(child: Text('Sesiunea nu mai există.'));
+            if (d == null) return Center(child: Text(tr('Sesiunea nu mai există.')));
             final s = d.session;
             final duration = s.duration.inSeconds.clamp(1, 1 << 30);
             final alerts = d.events.where((e) => e.kind == EventKind.alert).toList();
@@ -100,17 +102,17 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
               padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
               children: [
                 BackHeader(
-                  title: S.session,
+                  title: tr(S.session),
                   subtitle: '${Fmt.longDate(s.startedAt)} · ${s.activity.label}',
-                  trailing: s.simulated ? const _Tag(S.simulatedTag) : null,
+                  trailing: s.simulated ? _Tag(tr(S.simulatedTag)) : null,
                 ),
                 const SizedBox(height: 14),
                 MetricGrid(
                   children: [
-                    MetricTile(label: S.durationLabel, value: Fmt.duration(s.duration)),
-                    MetricTile(label: S.avgFrequency, value: s.avgFrequency == null ? '—' : '${Fmt.hz(s.avgFrequency!)} Hz'),
-                    MetricTile(label: S.avgIndex, value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
-                    MetricTile(label: S.maxIndex, value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
+                    MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),
+                    MetricTile(label: tr(S.avgFrequency), value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)])),
+                    MetricTile(label: tr(S.avgIndex), value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
+                    MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -121,7 +123,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(S.indexOverTime, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                          Text(tr(S.indexOverTime), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                           Row(
                             children: [
                               Container(
@@ -131,7 +133,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                               ),
                               const SizedBox(width: 7),
                               Text(
-                                alerts.length == 1 ? '1 alertă' : '${alerts.length} ${S.alerts}',
+                                alerts.length == 1 ? tr('1 alertă') : '${alerts.length} ${tr(S.alerts)}',
                                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recordingText),
                               ),
                             ],
@@ -166,7 +168,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(S.note, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+                        Text(tr(S.note), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
                         Text(s.note, style: const TextStyle(fontSize: 18)),
                       ],
                     ),
@@ -174,14 +176,14 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                 ],
                 const SizedBox(height: 18),
                 GradientButton(
-                  label: S.sendPdf,
+                  label: tr(S.sendPdf),
                   icon: Symbols.send_rounded,
                   onPressed: _busy || d.samples.isEmpty ? null : () => _run(() => ExportService.sharePdf(s, d.samples, d.events)),
                 ),
                 const SizedBox(height: 10),
                 OutlineBigButton(
                   icon: Symbols.download_rounded,
-                  title: S.exportCsv,
+                  title: tr(S.exportCsv),
                   centered: true,
                   onPressed: _busy || d.samples.isEmpty ? null : () => _run(() => ExportService.shareCsv(s, d.samples)),
                 ),
@@ -190,7 +192,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                   style: TextButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: AppColors.recording),
                   onPressed: () => _delete(s.id),
                   icon: const Icon(Symbols.delete_rounded),
-                  label: const Text(S.deleteSession, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  label: Text(tr(S.deleteSession), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 ),
               ],
             );
@@ -208,11 +210,12 @@ class _TestResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('Testele evaluării', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          Text(tr('Testele evaluării'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
           const SizedBox(height: 6),
           for (final r in results) ...[
             Builder(
@@ -222,10 +225,19 @@ class _TestResults extends StatelessWidget {
                 final tremor = k?.isTremor ?? (!isVoice);
                 final value = (tremor || isVoice) ? r.value.round() : null;
                 final subtitle = isVoice
-                    ? 'Jitter ${(r.metrics['jitter_pct'] ?? 0).toStringAsFixed(2)}% · Shimmer ${(r.metrics['shimmer_pct'] ?? 0).toStringAsFixed(2)}% · HNR ${(r.metrics['hnr_db'] ?? 0).toStringAsFixed(1)} dB'
+                    ? tr('Jitter {0}% · Shimmer {1}% · HNR {2} dB', [
+                        (r.metrics['jitter_pct'] ?? 0).toStringAsFixed(2),
+                        (r.metrics['shimmer_pct'] ?? 0).toStringAsFixed(2),
+                        (r.metrics['hnr_db'] ?? 0).toStringAsFixed(1),
+                      ])
                     : tremor
-                        ? 'maxim ${r.metrics['max'] ?? '—'} · ${(r.metrics['freq'] ?? 0) > 0 ? '${Fmt.hz((r.metrics['freq']!).toDouble())} Hz' : 'fără tremor măsurabil'}'
-                        : '${r.metrics['taps'] ?? 0} atingeri · ${r.value.toStringAsFixed(1).replaceAll('.', ',')} atingeri/s';
+                    ? tr('maxim {0} · {1}', [
+                        r.metrics['max'] ?? '—',
+                        (r.metrics['freq'] ?? 0) > 0
+                            ? tr('{0} Hz', [Fmt.hz((r.metrics['freq']!).toDouble())])
+                            : tr('fără tremor măsurabil'),
+                      ])
+                    : tr('{0} atingeri · {1} atingeri/s', [r.metrics['taps'] ?? 0, r.value.toStringAsFixed(1).replaceAll('.', ',')]);
                 return ConstrainedBox(
                   constraints: const BoxConstraints(minHeight: 56),
                   child: Row(
@@ -235,10 +247,7 @@ class _TestResults extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(k?.title ?? r.test, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                            Text(
-                              subtitle,
-                              style: TextStyle(fontSize: 15, color: AppColors.textMuted),
-                            ),
+                            Text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                           ],
                         ),
                       ),
@@ -253,7 +262,7 @@ class _TestResults extends StatelessWidget {
                 values: [for (final v in r.trace) v.toDouble()],
                 height: 56,
                 lastDot: false,
-                semanticsLabel: 'Mișcarea degetului la tapping',
+                semanticsLabel: tr('Mișcarea degetului la tapping'),
               ),
             Divider(color: AppColors.divider),
           ],

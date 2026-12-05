@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/contract.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
@@ -41,7 +42,7 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = S.calibrationFailed;
+          _error = tr(S.calibrationFailed);
         });
       }
       return;
@@ -61,7 +62,7 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
     setState(() {
       _busy = false;
       if (!confirmed) {
-        _error = S.calibrationFailed;
+        _error = tr(S.calibrationFailed);
       } else {
         _step++;
       }
@@ -71,6 +72,7 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final done = _step >= 3;
     return Scaffold(
       body: SafeArea(
@@ -81,9 +83,9 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               BackHeader(
-                title: S.calibrationTitle,
+                title: tr(S.calibrationTitle),
                 trailing: Text(
-                  done ? '' : 'Pasul ${_step + 1} din 3',
+                  done ? '' : tr('Pasul {0} din 3', [_step + 1]),
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textMuted),
                 ),
               ),
@@ -124,14 +126,14 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        done ? S.calibrationDone : S.calibrationInstructions[_step],
+                        done ? tr(S.calibrationDone) : tr(S.calibrationInstructions[_step]),
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
                       ),
                       if (done) ...[
                         const SizedBox(height: 8),
                         Text(
-                          S.calibrationDoneBody,
+                          tr(S.calibrationDoneBody),
                           textAlign: TextAlign.center,
                           style: TextStyle(fontSize: 18, color: AppColors.textMuted),
                         ),
@@ -148,7 +150,7 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
                     for (var i = 0; i < 3; i++)
                       _StepRow(
                         number: i + 1,
-                        label: S.calibrationSteps[i],
+                        label: tr(S.calibrationSteps[i]),
                         state: i < _step ? _Step.done : (i == _step ? _Step.current : _Step.todo),
                       ),
                   ],
@@ -164,13 +166,13 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
                 const SizedBox(height: 8),
               ],
               GradientButton(
-                label: done ? S.done : (_busy ? S.saving : S.calibrationButtons[_step]),
+                label: done ? tr(S.done) : (_busy ? tr(S.saving) : tr(S.calibrationButtons[_step])),
                 onPressed: _busy ? null : (done ? () => widget.onDone != null ? widget.onDone!() : Navigator.of(context).pop() : _save),
               ),
               if (!done) ...[
                 const SizedBox(height: 8),
                 Text(
-                  S.holdPosition,
+                  tr(S.holdPosition),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16, color: AppColors.textMuted),
                 ),
@@ -196,6 +198,7 @@ class _StepRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final active = state != _Step.todo;
     return SizedBox(
       height: 48,
@@ -223,7 +226,7 @@ class _StepRow extends StatelessWidget {
           ),
           if (state == _Step.current)
             Text(
-              'acum',
+              tr('acum'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.accentDark),
             ),
         ],

@@ -1,3 +1,6 @@
+import '../../l10n/messages.dart';
+import '../../core/format.dart';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -11,7 +14,7 @@ import '../../ui/ui.dart';
 import 'exact_alarm_prompt.dart';
 import 'medication_form.dart';
 
-const testReminderTitle = 'Evaluare completă';
+String get testReminderTitle => tr('Evaluare completă');
 
 /// Adaugă sau editează un reminder de test ori unul simplu.
 class ReminderEditScreen extends ConsumerStatefulWidget {
@@ -49,20 +52,21 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
     await askExactAlarms(context, ref);
     if (!mounted) return;
     Navigator.of(context).pop();
-    showMessage('Reminderul „${_r.title.trim()}” sună la ${_r.time}, ${_r.daysLabel}.');
+    showMessage(tr('Reminderul „{0}” sună la {1}, {2}.', [_r.title.trim(), _r.time, _r.daysLabel]));
   }
 
   Future<void> _delete() async {
     await ref.read(remindersActionsProvider).deleteReminder(_r);
     if (!mounted) return;
     Navigator.of(context).pop();
-    showMessage('Reminderul a fost șters.');
+    showMessage(tr('Reminderul a fost șters.'));
   }
 
   @override
   Widget build(BuildContext context) {
-    const letters = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
-    const names = ['luni', 'marți', 'miercuri', 'joi', 'vineri', 'sâmbătă', 'duminică'];
+    final tr = translationsOf(context);
+    final letters = Fmt.weekdayLabels();
+    final names = [tr('luni'), tr('marți'), tr('miercuri'), tr('joi'), tr('vineri'), tr('sâmbătă'), tr('duminică')];
     final editing = widget.reminder != null;
     return Scaffold(
       body: SafeArea(
@@ -70,30 +74,30 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
           children: [
             BackHeader(
-              title: _test ? 'Reminder de test' : (editing ? 'Editează reminderul' : 'Reminder nou'),
-              subtitle: _test ? 'Te anunță când e timpul pentru evaluarea zilnică (cam 3 minute).' : null,
+              title: _test ? tr('Reminder de test') : (editing ? tr('Editează reminderul') : tr('Reminder nou')),
+              subtitle: _test ? tr('Te anunță când e timpul pentru evaluarea zilnică (cam 3 minute).') : null,
             ),
             if (!_test) ...[
-              const FieldLabel('Ce îți amintim'),
+              FieldLabel(tr('Ce îți amintim')),
               TextField(
                 controller: _title,
                 textCapitalization: TextCapitalization.sentences,
                 style: const TextStyle(fontSize: 18),
-                decoration: const InputDecoration(hintText: 'ex. Exerciții pentru mâini'),
+                decoration: InputDecoration(hintText: tr('ex. Exerciții pentru mâini')),
                 onChanged: (v) => setState(() => _r = _r.copyWith(title: v)),
               ),
             ],
-            const FieldLabel('Ora'),
+            FieldLabel(tr('Ora')),
             OutlineBigButton(
               icon: Symbols.schedule_rounded,
               title: _r.time,
-              subtitle: 'Apasă ca s-o schimbi',
+              subtitle: tr('Apasă ca s-o schimbi'),
               onPressed: () async {
                 final t = await pickTime(context, _r.time);
                 if (t != null) setState(() => _r = _r.copyWith(time: t));
               },
             ),
-            FieldLabel('Zilele', hint: _r.days.isEmpty ? 'alege cel puțin o zi' : _r.daysLabel),
+            FieldLabel(tr('Zilele'), hint: _r.days.isEmpty ? tr('alege cel puțin o zi') : _r.daysLabel),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -110,14 +114,14 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
               ],
             ),
             const SizedBox(height: 28),
-            GradientButton(label: 'Salvează', icon: Symbols.check_rounded, onPressed: _valid ? _save : null),
+            GradientButton(label: tr('Salvează'), icon: Symbols.check_rounded, onPressed: _valid ? _save : null),
             if (editing) ...[
               const SizedBox(height: 12),
               TextButton.icon(
                 onPressed: _delete,
                 icon: Icon(Symbols.delete_rounded, color: AppColors.bad),
                 label: Text(
-                  'Șterge reminderul',
+                  tr('Șterge reminderul'),
                   style: TextStyle(color: AppColors.bad, fontSize: 17, fontWeight: FontWeight.w800),
                 ),
               ),

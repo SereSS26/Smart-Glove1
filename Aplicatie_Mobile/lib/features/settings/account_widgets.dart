@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../auth/auth.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
@@ -44,6 +45,7 @@ class ProfileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     Widget row(String label, Widget value) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Row(
@@ -79,7 +81,7 @@ class ProfileCard extends StatelessWidget {
             Divider(color: AppColors.divider),
             const _MyDoctors(),
             row(
-              S.myCode,
+              tr(S.myCode),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
@@ -105,14 +107,14 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
   final ok = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: const Text(S.logoutConfirm),
-      content: const Text(S.logoutBody),
+      title: Text(tr(S.logoutConfirm)),
+      content: Text(tr(S.logoutBody)),
       actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(S.cancel)),
+        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr(S.cancel))),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
           onPressed: () => Navigator.pop(c, true),
-          child: const Text(S.logout),
+          child: Text(tr(S.logout)),
         ),
       ],
     ),
@@ -126,13 +128,14 @@ class _LogoutLink extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     return Align(
       alignment: Alignment.centerLeft,
       child: TextButton.icon(
         style: TextButton.styleFrom(foregroundColor: AppColors.recording, minimumSize: const Size(48, 48)),
         onPressed: () => confirmLogout(context, ref),
         icon: const Icon(Symbols.logout_rounded, size: 22),
-        label: const Text(S.logout, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+        label: Text(tr(S.logout), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
       ),
     );
   }
@@ -144,6 +147,7 @@ class LogoutButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.recording,
@@ -152,7 +156,7 @@ class LogoutButton extends ConsumerWidget {
       ),
       onPressed: () => confirmLogout(context, ref),
       icon: const Icon(Symbols.logout_rounded),
-      label: const Text(S.logout),
+      label: Text(tr(S.logout)),
     );
   }
 }
@@ -163,12 +167,13 @@ class SyncRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     final status = ref.watch(syncProvider);
     return SettingsGroup(
       children: [
         NavRow(
           icon: status.error != null ? Symbols.cloud_off_rounded : Symbols.cloud_done_rounded,
-          title: 'Sincronizare cu contul',
+          title: tr('Sincronizare cu contul'),
           subtitle: status.label,
           onTap: () => ref.read(syncProvider.notifier).syncNow(),
         ),
@@ -183,14 +188,17 @@ class _MyDoctors extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     const strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
     Widget line(Widget value) => ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 44),
       child: Row(
         children: [
-          Text(S.myDoctor, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+          Text(tr(S.myDoctor), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
           const SizedBox(width: 12),
-          Expanded(child: Align(alignment: Alignment.centerRight, child: value)),
+          Expanded(
+            child: Align(alignment: Alignment.centerRight, child: value),
+          ),
         ],
       ),
     );
@@ -198,10 +206,16 @@ class _MyDoctors extends ConsumerWidget {
     final async = ref.watch(myDoctorsProvider);
     final doctors = async.value;
     if (doctors == null) {
-      return line(Text(async.hasError ? 'fără internet' : '…', style: TextStyle(fontSize: 16, color: AppColors.textMuted)));
+      return line(Text(async.hasError ? tr('fără internet') : '…', style: TextStyle(fontSize: 16, color: AppColors.textMuted)));
     }
     if (doctors.isEmpty) {
-      return line(Text('încă niciunul · dă-i codul de mai jos', textAlign: TextAlign.end, style: TextStyle(fontSize: 15, color: AppColors.textMuted)));
+      return line(
+        Text(
+          tr('încă niciunul · dă-i codul de mai jos'),
+          textAlign: TextAlign.end,
+          style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+        ),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -214,7 +228,7 @@ class _MyDoctors extends ConsumerWidget {
               style: TextButton.styleFrom(foregroundColor: AppColors.recording),
               onPressed: () => _revoke(context, ref, d.id, d.name),
               icon: const Icon(Symbols.person_remove_rounded, size: 20),
-              label: const Text('Oprește accesul'),
+              label: Text(tr('Oprește accesul')),
             ),
           ),
         ],
@@ -226,14 +240,14 @@ class _MyDoctors extends ConsumerWidget {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Oprești accesul pentru $name?'),
-        content: const Text('Medicul nu îți mai vede sesiunile, testele și medicamentele. Îi poți da din nou codul oricând.'),
+        title: Text(tr('Oprești accesul pentru {0}?', [name])),
+        content: Text(tr('Medicul nu îți mai vede sesiunile, testele și medicamentele. Îi poți da din nou codul oricând.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text(S.cancel)),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr(S.cancel))),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Oprește'),
+            child: Text(tr('Oprește')),
           ),
         ],
       ),
@@ -242,9 +256,9 @@ class _MyDoctors extends ConsumerWidget {
     try {
       await ref.read(careTeamProvider)!.revoke(id);
       ref.invalidate(myDoctorsProvider);
-      showMessage('Accesul pentru $name e oprit.');
+      showMessage(tr('Accesul pentru {0} e oprit.', [name]));
     } catch (_) {
-      showMessage('Nu a mers. Verifică internetul și încearcă din nou.');
+      showMessage(tr('Nu a mers. Verifică internetul și încearcă din nou.'));
     }
   }
 }

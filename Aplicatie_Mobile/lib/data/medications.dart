@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui' show Color;
 
+import '../l10n/messages.dart';
 import '../core/format.dart';
 import 'db/models.dart';
 
@@ -12,10 +13,13 @@ enum MedForm {
   sachet('plic', 'plic', 'plicuri'),
   ml('ml', 'ml', 'ml');
 
-  const MedForm(this.label, this.short, this.plural);
-  final String label;
-  final String short;
-  final String plural;
+  const MedForm(this._label, this._short, this._plural);
+  final String _label;
+  String get label => tr(_label);
+  final String _short;
+  String get short => tr(_short);
+  final String _plural;
+  String get plural => tr(_plural);
 
   /// Picăturile și mililitrii se numără întregi; comprimatele merg și pe jumătate.
   double get step => this == drops || this == ml ? 1 : 0.5;
@@ -73,11 +77,13 @@ class Medication {
   final String strength;
   final MedForm form;
 
-  /// Câte unități la o priză (1, ½, 2…).
+  /// Câte unități la o priză; 0 înseamnă nespecificat, se urmează rețeta.
   final double dose;
 
   /// Orele prizelor, „HH:mm”, sortate.
   final List<String> times;
+
+  /// -1 înseamnă că utilizatorul nu urmărește stocul.
   final double stock;
   final int packSize;
 
@@ -95,21 +101,24 @@ class Medication {
   Color get swatch => medColors[color % medColors.length];
 
   /// „1 cp”, „½ cp”, „2 caps.”
-  String get doseShort => '${Fmt.qty(dose)} ${form.short}';
+  bool get hasDose => dose > 0;
+  bool get hasStock => stock >= 0;
+  int get dailyFrequency => times.length;
+  String get doseShort => hasDose ? '${Fmt.qty(dose)} ${form.short}' : tr('conform rețetei');
 
   /// „1 comprimat”, „2 comprimate”, „½ comprimat”
-  String get doseLong => '${Fmt.qty(dose)} ${dose > 1 ? form.plural : form.label}';
+  String get doseLong => hasDose ? '${Fmt.qty(dose)} ${dose > 1 ? form.plural : form.label}' : tr('conform rețetei');
 
   /// Consumul pe zi: doza × de câte ori pe zi.
   double get dailyUse => dose * times.length;
 
   /// Câte zile mai ajunge stocul (null = nu se consumă zilnic).
-  double? get daysLeft => dailyUse <= 0 ? null : stock / dailyUse;
+  double? get daysLeft => !hasStock || dailyUse <= 0 ? null : stock / dailyUse;
 
   bool get lowStock => daysLeft != null && daysLeft! <= warnDays;
 
   /// Cât din cutie a rămas, 0–1, pentru bara stocului.
-  double get stockFraction => packSize <= 0 ? 0 : (stock / packSize).clamp(0, 1).toDouble();
+  double get stockFraction => !hasStock || packSize <= 0 ? 0 : (stock / packSize).clamp(0, 1).toDouble();
 
   Medication copyWith({
     int? id,
@@ -238,9 +247,9 @@ class ReminderItem {
 
   /// „În fiecare zi”, „L, Mi, V”
   String get daysLabel {
-    if (everyDay) return 'în fiecare zi';
-    const short = ['L', 'Ma', 'Mi', 'J', 'V', 'S', 'D'];
-    if (days.length == 5 && !days.contains(6) && !days.contains(7)) return 'de luni până vineri';
+    if (everyDay) return tr('în fiecare zi');
+    final short = Fmt.weekdayLabels();
+    if (days.length == 5 && !days.contains(6) && !days.contains(7)) return tr('de luni până vineri');
     return ([...days]..sort()).map((d) => short[d - 1]).join(', ');
   }
 
@@ -354,7 +363,13 @@ List<PlanEntry> dayPlan({
 }
 
 /// Aderența: din dozele programate deja trecute în [from, to), câte au fost luate, în procente.
-int? adherence({required List<Medication> meds, required List<Intake> intakes, required DateTime from, required DateTime to, required DateTime now}) {
+int? adherence({
+  required List<Medication> meds,
+  required List<Intake> intakes,
+  required DateTime from,
+  required DateTime to,
+  required DateTime now,
+}) {
   final taken = {
     for (final i in intakes)
       if (i.status == IntakeStatus.taken) '${i.medId}@${i.scheduledAt.millisecondsSinceEpoch}',
@@ -408,10 +423,10 @@ String? afterDoseInsight(List<SampleRecord> samples, List<Intake> intakes) {
   }
   if (na < 60 || no < 60 || so == 0) return null;
   final d = ((sa / na - so / no) / (so / no) * 100).round();
-  if (d.abs() < 5) return 'În cele 2 ore după o doză, tremorul e cam la fel ca în rest.';
+  if (d.abs() < 5) return tr('În cele 2 ore după o doză, tremorul e cam la fel ca în rest.');
   return d < 0
-      ? 'În cele 2 ore după o doză, indicele e în medie cu ${-d} % mai mic.'
-      : 'În cele 2 ore după o doză, indicele e în medie cu $d % mai mare.';
+      ? tr('În cele 2 ore după o doză, indicele e în medie cu {0} % mai mic.', [-d])
+      : tr('În cele 2 ore după o doză, indicele e în medie cu {0} % mai mare.', [d]);
 }
 
 /// Ce notificare programată trebuie să existe. [weekday] = null înseamnă zilnic; [once] = o singură dată.
@@ -466,7 +481,7 @@ List<PlannedNote> plannedNotes({
   for (final m in meds.where((m) => m.active && m.id != null)) {
     if (prefs.meds) {
       for (var i = 0; i < m.times.length && i < 10; i++) {
-        final title = 'E ora pentru ${m.title}';
+        final title = tr('E ora pentru {0}', [m.title]);
         final body = '${m.doseLong[0].toUpperCase()}${m.doseLong.substring(1)}${m.note.isEmpty ? '' : ' · ${m.note}'}';
         out.add(
           PlannedNote(
@@ -488,10 +503,13 @@ List<PlannedNote> plannedNotes({
         PlannedNote(
           id: 30000 + m.id!,
           channel: NoteChannel.stock,
-          title: 'Stoc mic: ${m.title}',
+          title: tr('Stoc mic: {0}', [m.title]),
           body: days <= 0
-              ? 'S-a terminat ${m.name}. Cumpără o cutie.'
-              : 'Mai ai ${m.name} pentru ${days == 1 ? 'o zi' : '$days zile'}. Cumpără o cutie.',
+              ? tr('S-a terminat {0}. Cumpără o cutie.', [m.name])
+              : tr('Mai ai {0} pentru {1}. Cumpără o cutie.', [
+                  m.name,
+                  days == 1 ? tr('o zi') : tr('{0} zile', [days]),
+                ]),
           payload: jsonEncode({'t': 'stock', 'm': m.id}),
           once: now.isBefore(today10) ? today10 : today10.add(const Duration(days: 1)),
         ),
@@ -504,8 +522,8 @@ List<PlannedNote> plannedNotes({
     final base = PlannedNote(
       id: 0,
       channel: test ? NoteChannel.tests : NoteChannel.other,
-      title: test ? 'E timpul pentru testul de azi' : r.title,
-      body: test ? 'Evaluarea completă durează cam 3 minute.' : 'Reminder la ${r.time}',
+      title: test ? tr('E timpul pentru testul de azi') : r.title,
+      body: test ? tr('Evaluarea completă durează cam 3 minute.') : tr('Reminder la {0}', [r.time]),
       payload: jsonEncode({'t': test ? 'test' : 'other', 'r': r.id}),
     );
     final days = r.everyDay ? [null] : r.days;

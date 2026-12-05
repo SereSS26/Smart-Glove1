@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../auth/auth.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -132,11 +133,12 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return AuthFormPage(
-      title: 'Creează cont',
-      intro: 'Contul e pentru pacient. După ce intri, găsești în Setări codul pe care îl dai medicului tău.',
+      title: tr('Creează cont'),
+      intro: tr('Contul e pentru pacient. După ce intri, găsești în Setări codul pe care îl dai medicului tău.'),
       children: [
-        fieldLabel('Nume și prenume'),
+        fieldLabel(tr('Nume și prenume')),
         TextField(
           controller: _name,
           textCapitalization: TextCapitalization.words,
@@ -153,7 +155,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  fieldLabel('Vârsta'),
+                  fieldLabel(tr('Vârsta')),
                   TextField(
                     controller: _age,
                     keyboardType: TextInputType.number,
@@ -169,29 +171,30 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  fieldLabel('Diagnostic (opțional)'),
+                  fieldLabel(tr('Diagnostic (opțional)')),
                   TextField(
                     controller: _diagnosis,
                     textInputAction: TextInputAction.next,
                     style: const TextStyle(fontSize: 18),
-                    decoration: const InputDecoration(hintText: 'tremor esențial'),
+                    decoration: InputDecoration(hintText: tr('tremor esențial')),
                   ),
                 ],
               ),
             ),
           ],
         ),
-        fieldLabel('E-mail'),
+        fieldLabel(tr('E-mail')),
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
+          textDirection: TextDirection.ltr,
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.email],
           autocorrect: false,
           style: const TextStyle(fontSize: 18),
           decoration: const InputDecoration(hintText: 'nume@exemplu.ro'),
         ),
-        fieldLabel('Parolă (cel puțin 6 caractere)'),
+        fieldLabel(tr('Parolă (cel puțin 6 caractere)')),
         TextField(
           controller: _password,
           obscureText: true,
@@ -201,7 +204,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
           onSubmitted: (_) => _submit(),
         ),
         FormError(_error),
-        GradientButton(label: _busy ? 'Se creează…' : 'Creează contul', onPressed: _busy ? null : _submit, height: 60),
+        GradientButton(label: _busy ? tr('Se creează…') : tr('Creează contul'), onPressed: _busy ? null : _submit, height: 60),
       ],
     );
   }

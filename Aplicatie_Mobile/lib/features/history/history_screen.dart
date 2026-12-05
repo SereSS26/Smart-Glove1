@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
@@ -108,7 +109,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     try {
       await ReportService.share([
         PeriodReport(
-          patient: user?.name ?? 'Pacient',
+          patient: user?.name ?? tr('Pacient'),
           details: user?.details ?? '',
           stats: d.stats,
           sessions: d.sessions,
@@ -118,12 +119,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
       ], threshold: ref.read(settingsProvider).alertThreshold);
     } catch (e) {
-      showMessage('Nu am putut face raportul: $e');
+      showMessage(tr('Nu am putut face raportul: {0}', [e]));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final data = ref.watch(historyDataProvider((_period, _offset)));
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
     final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
@@ -136,9 +138,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         children: [
           Row(
             children: [
-              Expanded(child: Text(S.historyTitle, style: Theme.of(context).textTheme.headlineMedium)),
+              Expanded(child: Text(tr(S.historyTitle), style: Theme.of(context).textTheme.headlineMedium)),
               IconButton.outlined(
-                tooltip: 'Trimite raportul perioadei',
+                tooltip: tr('Trimite raportul perioadei'),
                 constraints: const BoxConstraints(minWidth: 56, minHeight: 56),
                 style: IconButton.styleFrom(
                   side: BorderSide(color: AppColors.border),
@@ -151,7 +153,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           ),
           const SizedBox(height: 12),
           AppSegmented<Period>(
-            options: const [Choice(Period.day, S.day), Choice(Period.week, S.week), Choice(Period.month, 'Lună')],
+            options: [Choice(Period.day, tr(S.day)), Choice(Period.week, tr(S.week)), Choice(Period.month, tr('Lună'))],
             selected: _period,
             onChanged: (v) => setState(() {
               _period = v;
@@ -161,7 +163,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           const SizedBox(height: 10),
           Row(
             children: [
-              _NavButton(icon: Symbols.chevron_left_rounded, label: 'Perioada anterioară', onTap: () => setState(() => _offset++)),
+              _NavButton(icon: Symbols.chevron_left_rounded, label: tr('Perioada anterioară'), onTap: () => setState(() => _offset++)),
               Expanded(
                 child: Column(
                   children: [
@@ -174,20 +176,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       TextButton(
                         style: TextButton.styleFrom(minimumSize: const Size(56, 56), padding: EdgeInsets.zero),
                         onPressed: () => setState(() => _offset = 0),
-                        child: const Text('Înapoi la azi'),
+                        child: Text(tr('Înapoi la azi')),
                       ),
                   ],
                 ),
               ),
               _NavButton(
                 icon: Symbols.chevron_right_rounded,
-                label: 'Perioada următoare',
+                label: tr('Perioada următoare'),
                 onTap: _offset == 0 ? null : () => setState(() => _offset--),
               ),
             ],
           ),
           const SizedBox(height: 12),
-          if (demo) ...[const SimulatedBanner('Sesiuni simulate · mod demonstrativ'), const SizedBox(height: 12)],
+          if (demo) ...[SimulatedBanner(tr('Sesiuni simulate · mod demonstrativ')), const SizedBox(height: 12)],
           data.when(
             loading: () => const Padding(
               padding: EdgeInsets.all(40),
@@ -195,8 +197,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ),
             error: (e, _) => EmptyState(
               icon: Symbols.cloud_off_rounded,
-              text: 'Istoricul nu s-a putut încărca. Încearcă din nou.',
-              actionLabel: 'Reîncarcă istoricul',
+              text: tr('Istoricul nu s-a putut încărca. Încearcă din nou.'),
+              actionLabel: tr('Reîncarcă istoricul'),
               onAction: () => ref.invalidate(historyDataProvider((_period, _offset))),
             ),
             data: (d) => _content(d, threshold, demo),
@@ -221,25 +223,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         MetricGrid(
           children: [
             MetricTile(
-              label: 'Media indicelui',
+              label: tr('Media indicelui'),
               value: s.mean == null ? '—' : '${s.mean!.round()}',
               badge: s.deltaPercent == null ? null : DeltaBadge(percent: s.deltaPercent!, showWord: false),
-              sub: s.deltaPercent == null ? 'fără comparație' : '${s.deltaPercent! <= 0 ? 'mai bine' : 'mai rău'} față de perioada trecută',
+              sub: s.deltaPercent == null
+                  ? tr('fără comparație')
+                  : tr('{0} față de perioada trecută', [s.deltaPercent! <= 0 ? tr('mai bine') : tr('mai rău')]),
             ),
             MetricTile(
-              label: 'Peste prag',
+              label: tr('Peste prag'),
               value: s.overThreshold == null ? '—' : '${s.overThreshold!.round()} %',
-              sub: 'din timpul înregistrat · prag $threshold',
+              sub: tr('din timpul înregistrat · prag {0}', [threshold]),
             ),
             MetricTile(
-              label: 'Aderență',
+              label: tr('Aderență'),
               value: d.adherence == null ? '—' : '${d.adherence} %',
-              sub: d.adherence == null ? 'adaugă medicamente în Remindere' : 'doze luate la timp',
+              sub: d.adherence == null ? tr('adaugă medicamente în Remindere') : tr('doze luate la timp'),
             ),
             MetricTile(
-              label: 'Teste făcute',
-              value: _period == Period.day ? '${s.testDays}' : '${s.testDays} din ${s.range.days}',
-              sub: _period == Period.day ? 'evaluări azi' : 'zile cu evaluare',
+              label: tr('Teste făcute'),
+              value: _period == Period.day ? '${s.testDays}' : tr('{0} din {1}', [s.testDays, s.range.days]),
+              sub: _period == Period.day ? tr('evaluări azi') : tr('zile cu evaluare'),
             ),
           ],
         ),
@@ -249,14 +253,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(switch (_period) {
-                Period.day => 'Indicele pe ore',
-                Period.week => 'Indicele pe zile',
-                Period.month => 'Luna dintr-o privire',
+                Period.day => tr('Indicele pe ore'),
+                Period.week => tr('Indicele pe zile'),
+                Period.month => tr('Luna dintr-o privire'),
               }, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               Text(switch (_period) {
-                Period.day => 'pastilele de sub bare = doze luate',
-                Period.week => 'media fiecărei zile, din 100',
-                Period.month => 'fiecare zi, colorată după media ei',
+                Period.day => tr('pastilele de sub bare = doze luate'),
+                Period.week => tr('media fiecărei zile, din 100'),
+                Period.month => tr('fiecare zi, colorată după media ei'),
               }, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
               const SizedBox(height: 10),
               if (_period == Period.month)
@@ -290,8 +294,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       child: Icon(Symbols.lightbulb_rounded, color: AppColors.accentDark),
                     ),
                     const SizedBox(width: 10),
-                    const Expanded(
-                      child: Text('Perspective', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    Expanded(
+                      child: Text(tr('Perspective'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                     ),
                   ],
                 ),
@@ -301,7 +305,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     padding: const EdgeInsets.only(bottom: 6),
                     child: Text(i, style: const TextStyle(fontSize: 17, height: 1.4)),
                   ),
-                Text('Observații din datele tale, nu sfaturi medicale.', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                Text(tr('Observații din datele tale, nu sfaturi medicale.'), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
               ],
             ),
           ),
@@ -312,12 +316,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           crossAxisAlignment: WrapCrossAlignment.center,
           runSpacing: 8,
           children: [
-            const SectionLabel(S.sessions),
+            SectionLabel(tr(S.sessions)),
             SizedBox(
               width: 260,
               child: AppSegmented<_Filter>(
                 height: 46,
-                options: const [Choice(_Filter.all, 'Toate'), Choice(_Filter.tests, 'Evaluări'), Choice(_Filter.free, 'Libere')],
+                options: [Choice(_Filter.all, tr('Toate')), Choice(_Filter.tests, tr('Evaluări')), Choice(_Filter.free, tr('Libere'))],
                 selected: _filter,
                 onChanged: (v) => setState(() => _filter = v),
               ),
@@ -326,7 +330,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
         const SizedBox(height: 10),
         if (shown.isEmpty)
-          EmptyState(icon: Symbols.insights_rounded, text: demo ? S.noSessionsDemo : S.noSessions)
+          EmptyState(icon: Symbols.insights_rounded, text: demo ? tr(S.noSessionsDemo) : tr(S.noSessions))
         else
           for (final x in shown.take(40)) ...[SessionTile(session: x), const SizedBox(height: 10)],
       ],
@@ -362,6 +366,7 @@ class TappingCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final last = rates.last;
     final before = rates.sublist(0, rates.length - 1);
     final avg = before.reduce((a, b) => a + b) / before.length;
@@ -372,7 +377,7 @@ class TappingCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(child: SectionLabel('Tapping cu mănușa')),
+              Expanded(child: SectionLabel(tr('Tapping cu mănușa'))),
               DeltaBadge(percent: delta, lowerIsBetter: false),
             ],
           ),
@@ -383,7 +388,7 @@ class TappingCard extends StatelessWidget {
               style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, fontFeatures: tabular),
               children: [
                 TextSpan(
-                  text: '  atingeri/s · ultimele ${rates.length} teste',
+                  text: tr('  atingeri/s · ultimele {0} teste', [rates.length]),
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.textMuted),
                 ),
               ],
@@ -394,7 +399,7 @@ class TappingCard extends StatelessWidget {
           TrendChart(
             values: [for (final r in rates) (r / 6 * 100).clamp(0, 100).toDouble()],
             height: 56,
-            semanticsLabel: 'Tapping în ultimele teste',
+            semanticsLabel: tr('Tapping în ultimele teste'),
           ),
         ],
       ),
@@ -411,11 +416,12 @@ class SessionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final s = session;
     final kind = switch (s.kind) {
-      SessionKind.assessment => 'Evaluare completă',
-      SessionKind.test => 'Test',
-      SessionKind.free => 'Înregistrare liberă',
+      SessionKind.assessment => tr('Evaluare completă'),
+      SessionKind.test => tr('Test'),
+      SessionKind.free => tr('Înregistrare liberă'),
     };
     return DecoratedBox(
       decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppShadows.card),
@@ -447,7 +453,11 @@ class SessionTile extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    [kind, Fmt.duration(s.duration), if (s.avgFrequency != null) '${Fmt.hz(s.avgFrequency!)} Hz'].join(' · '),
+                    [
+                      kind,
+                      Fmt.duration(s.duration),
+                      if (s.avgFrequency != null) tr('{0} Hz', [Fmt.hz(s.avgFrequency!)]),
+                    ].join(' · '),
                     style: TextStyle(fontSize: 17, color: AppColors.textMuted),
                   ),
                   const SizedBox(height: 8),

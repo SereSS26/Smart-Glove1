@@ -1,3 +1,4 @@
+import '../l10n/messages.dart';
 import 'medications.dart';
 
 /// Un medicament citit dintr-o rețetă sau dintr-un mesaj. [uncertain] spune ce trebuie verificat cu ochii.
@@ -12,6 +13,7 @@ class ParsedMed {
     this.days,
     Set<String>? uncertain,
     this.source = '',
+    this.suggestedNote = '',
   }) : uncertain = uncertain ?? {};
 
   String name;
@@ -26,11 +28,15 @@ class ParsedMed {
   /// Durata tratamentului în zile, dacă scrie.
   int? days;
 
-  /// 'name', 'dose', 'times', 'stock'.
+  /// 'name', 'strength', 'dose', 'times', 'stock'.
   final Set<String> uncertain;
 
   /// Rândul (sau rândurile) din care a fost citit.
   String source;
+
+  /// Only the product label, never the whole image, patient header or source URL.
+  /// The review screen exposes the resulting note for correction before saving.
+  String suggestedNote;
 
   Medication toMedication({int color = 0, DateTime? now}) {
     final qty = quantity;
@@ -38,12 +44,15 @@ class ParsedMed {
       name: name,
       strength: strength,
       form: form,
-      dose: dose,
-      times: times,
-      stock: (qty ?? 30).toDouble(),
-      packSize: qty ?? 30,
+      dose: uncertain.contains('dose') ? 0 : dose,
+      times: uncertain.contains('times') ? const [] : times,
+      stock: qty?.toDouble() ?? -1,
+      packSize: qty ?? 0,
       color: color,
-      note: days == null ? '' : 'timp de $days zile',
+      note: [
+        if (suggestedNote.trim().isNotEmpty) tr('Citit din: „{0}”', [suggestedNote.trim()]),
+        if (days != null) tr('timp de {0} zile', [days]),
+      ].join(' · '),
       createdAt: now ?? DateTime.now(),
     );
   }
@@ -80,7 +89,9 @@ final _atHourRe = RegExp(
   r'\b(?:ora|orele|la ora|la orele|la)\s+((?:[01]?\d|2[0-3])(?:\s*(?:,|si|și|și|-)\s*(?:[01]?\d|2[0-3]))*)(?![\d:.,]|\s*(?:mg|ore|zile|cp))',
 );
 final _daysRe = RegExp(r'(?:timp\s+de|pentru|x)?\s*(\d{1,3})\s*(zile|zi\b|saptamani|luni|luna)');
-final _qtyRe = RegExp(r'(?:cutie\s+(?:de|cu)\s+|nr\.?\s*|#\s*|cant(?:itate)?\.?\s*:?\s*|n\s*=\s*|\()\s*(\d{1,3})\s*\)?(?:\s*' + _unitWord + r')?');
+final _qtyRe = RegExp(
+  r'(?:cutie\s+(?:de|cu)\s+|nr\.?\s*|#\s*|cant(?:itate)?\.?\s*:?\s*|n\s*=\s*|\()\s*(\d{1,3})\s*\)?(?:\s*' + _unitWord + r')?',
+);
 
 const _stopWords = [
   'cnp',
@@ -192,6 +203,7 @@ _Dosing _dosing(String folded) {
       final nonZero = parts.whereType<double>().where((p) => p > 0).toSet();
       if (times.isNotEmpty) {
         d.times = times;
+        d.timesGuessed = true;
         if (nonZero.length == 1) d.dose = nonZero.first;
         if (nonZero.length > 1) {
           d.dose = nonZero.reduce((a, b) => a > b ? a : b);
@@ -253,15 +265,17 @@ _Dosing _dosing(String folded) {
       d.times = sortTimes([...clocks, ...atHours]);
     } else if (words.isNotEmpty) {
       d.times = words;
+      d.timesGuessed = true;
     } else if (every != null) {
       d.times = _everyHours(int.parse(every.group(1)!));
       d.timesGuessed = true;
     } else if (perDay != null) {
       final n = _wordNum(perDay.group(1)) ?? _wordNum(perDay.group(2)) ?? _wordNum(perDay.group(3)) ?? 1;
       d.times = _timesFor(n);
-      d.timesGuessed = n > 3;
+      d.timesGuessed = true;
     } else if (RegExp(r'/\s*zi\b|\bzilnic|pe zi\b').hasMatch(rest)) {
       d.times = ['08:00'];
+      d.timesGuessed = true;
     }
   }
   return d;
@@ -302,6 +316,7 @@ List<ParsedMed> parsePrescription(String text) {
   final out = <ParsedMed>[];
   for (final line in lines) {
     final folded = _fold(line);
+    if (_identityOrHeader(line) || RegExp(r'https?://|www\.', caseSensitive: false).hasMatch(line)) continue;
     final strength = _strengthRe.firstMatch(line);
     // Concentrația iese din calcul, ca „1,25 mg” să nu pară o oră sau o doză.
     final dosing = _dosing(folded.replaceAll(_strengthRe, ' '));
@@ -320,7 +335,8 @@ List<ParsedMed> parsePrescription(String text) {
     }
     final name = _cleanName(namePart);
     final hasName =
-        _looksLikeName(name) && !RegExp(r'^(?:d\.?s|s|ds|mod de administrare|administrare|cate|câte|doza)\b', caseSensitive: false).hasMatch(name);
+        _looksLikeName(name) &&
+        !RegExp(r'^(?:d\.?s|s|ds|mod de administrare|administrare|cate|câte|doza)\b', caseSensitive: false).hasMatch(name);
 
     if (!hasName) {
       // Rând doar cu instrucțiuni: se lipește de medicamentul de deasupra.
@@ -329,15 +345,14 @@ List<ParsedMed> parsePrescription(String text) {
     }
     if (strength == null && !dosing.any) continue; // un rând oarecare, fără concentrație și fără doză
 
-    final st = strength == null
-        ? ''
-        : '${strength.group(1)!.replaceAll('.', ',')}${strength.group(2) == null ? '' : '/${strength.group(2)!.replaceAll('.', ',')}'} ${_unitLabel(strength.group(3)!)}';
+    final st = strength == null ? '' : _completeStrength(line, strength);
     final med = ParsedMed(name: name, strength: st, source: line);
     if (strength == null || name.split(' ').length > 3 || RegExp(r'[0-9@#%&]').hasMatch(name)) med.uncertain.add('name');
     _apply(med, dosing);
     out.add(med);
   }
   for (final m in out) {
+    m.suggestedNote = [m.name, m.strength].where((part) => part.isNotEmpty).join(' ');
     if (m.uncertain.contains('_noTimes')) {
       m.uncertain
         ..remove('_noTimes')
@@ -346,6 +361,20 @@ List<ParsedMed> parsePrescription(String text) {
     if (m.quantity == null) m.uncertain.add('stock');
   }
   return out;
+}
+
+String _completeStrength(String line, RegExpMatch first) {
+  String part(RegExpMatch m) =>
+      '${m.group(1)!.replaceAll('.', ',')}${m.group(2) == null ? '' : '/${m.group(2)!.replaceAll('.', ',')}'} ${_unitLabel(m.group(3)!)}';
+  var strength = part(first);
+  var end = first.end;
+  for (final next in _strengthRe.allMatches(line).skip(1)) {
+    final separator = line.substring(end, next.start).trim();
+    if (separator != '/' && separator != '+') break;
+    strength += '$separator${part(next)}';
+    end = next.end;
+  }
+  return strength;
 }
 
 String _unitLabel(String u) => switch (u.toLowerCase()) {
@@ -388,3 +417,50 @@ void _merge(ParsedMed m, _Dosing d, String line) {
   m.quantity ??= d.quantity;
   m.days ??= d.days;
 }
+
+/// Do not turn a patient's name, contact details or a clinician's header into a drug.
+bool _identityOrHeader(String line) =>
+    RegExp(
+      r'^(?:pacient(?:ul|a)?|nume(?:le)?|prenume|cnp|data(?: nasterii)?|diagnostic|medic(?:ul)?|doctor|dr\.?|spital|clinica|adresa|telefon|tel\.?|email|semnatura|parafa|reteta|prescriptie|cnas|cod(?: reteta)?|serie)\b',
+    ).hasMatch(_fold(line).trim()) ||
+    RegExp(r'\b[1-8]\d{12}\b|\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b').hasMatch(line);
+
+/// OCR from a package is an unverified transcription. Only names next to a
+/// printed strength qualify; instructions/identity headers never become names.
+List<ParsedMed> parseMedicinePackage(String text) {
+  final lines = text.split(RegExp(r'[\r\n]+')).map((line) => line.trim()).where((line) => line.isNotEmpty).toList();
+  final candidates = <ParsedMed>[];
+  final seen = <String>{};
+  for (var i = 0; i < lines.length; i++) {
+    final line = lines[i];
+    if (_identityOrHeader(line) || _packageNoise(line)) continue;
+    var joined = line;
+    if (!_strengthRe.hasMatch(joined) && i + 1 < lines.length && RegExp(r'^\d').hasMatch(lines[i + 1])) joined = '$line ${lines[i + 1]}';
+    for (final med in parsePrescription(joined)) {
+      if (med.strength.isEmpty || _identityOrHeader(med.name) || _packageNoise(med.name) || med.name.split(' ').length > 5) continue;
+      if (!seen.add(_fold('${med.name} ${med.strength}'))) continue;
+      med.dose = 0;
+      med.times = [];
+      med.quantity = null;
+      med.days = null;
+      med.uncertain.addAll({'name', 'dose', 'times', 'stock'});
+      med.source = 'Text citit de pe cutie, identificare neverificată.\n${med.source}';
+      markOcrProposal(med);
+      candidates.add(med);
+    }
+  }
+  return candidates.take(5).toList();
+}
+
+/// OCR can confuse digits even at high overall confidence. Keep the original
+/// transcription for review, but require a person to enter the printed strength.
+/// A checked GTIN does not use this path and retains its verified product label.
+void markOcrProposal(ParsedMed med) {
+  med.strength = '';
+  med.suggestedNote = med.name;
+  med.uncertain.addAll({'name', 'strength'});
+}
+
+bool _packageNoise(String line) => RegExp(
+  r'^(?:contine|fiecare|compozitie|substanta|substante|excipien|a se |a nu |nu |pentru |mod de |administr|doza|dozaj|cititi|pastra|producator|fabricant|detinator|comprimate|capsule|numar|lot|exp|sn:|pc:|gtin|ean|terapia$|roche$|teva$|zentiva$|krka$)',
+).hasMatch(_fold(line).trim());

@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/strings.dart';
+import '../../l10n/language_picker.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../state/providers.dart';
@@ -19,6 +21,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     final user = ref.watch(authProvider);
     final settings = ref.watch(settingsProvider);
     final prefs = ref.watch(doctorPrefsProvider);
@@ -28,16 +31,18 @@ class DoctorSettingsScreen extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
-        Text(S.settingsTitle, style: Theme.of(context).textTheme.headlineMedium),
+        Text(tr(S.settingsTitle), style: Theme.of(context).textTheme.headlineMedium),
+        const SizedBox(height: 12),
+        const LanguagePicker(),
         const SizedBox(height: 12),
         if (user != null) ProfileCard(user: user),
         if (!kIsWeb) ...[
-          label('Notificări'),
+          label(tr('Notificări')),
           SettingsGroup(
             children: [
               SwitchRow(
-                title: 'Rezumatul săptămânal',
-                subtitle: 'luni, la 09:00 · pacienții de urmărit',
+                title: tr('Rezumatul săptămânal'),
+                subtitle: tr('luni, la 09:00 · pacienții de urmărit'),
                 value: prefs.weeklySummary,
                 onChanged: (v) {
                   notifier.update((p) => p.copyWith(weeklySummary: v));
@@ -53,7 +58,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Alertele imediate despre pacienți apar după conectarea aplicației la server.',
+                        tr('Alertele imediate despre pacienți apar după conectarea aplicației la server.'),
                         style: TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.4),
                       ),
                     ),
@@ -63,7 +68,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
             ],
           ),
         ],
-        label('Export'),
+        label(tr('Export')),
         SettingsGroup(
           children: [
             Padding(
@@ -71,7 +76,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Format implicit', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  Text(tr('Format implicit'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   AppSegmented<bool>(
                     options: const [Choice(true, 'PDF'), Choice(false, 'CSV')],
@@ -79,10 +84,10 @@ class DoctorSettingsScreen extends ConsumerWidget {
                     onChanged: (v) => notifier.update((p) => p.copyWith(pdf: v)),
                   ),
                   const SizedBox(height: 14),
-                  const Text('Perioada implicită', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  Text(tr('Perioada implicită'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   AppSegmented<int>(
-                    options: const [Choice(7, '7 zile'), Choice(30, '30 zile'), Choice(90, '90 zile')],
+                    options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
                     selected: prefs.days,
                     onChanged: (v) => notifier.update((p) => p.copyWith(days: v)),
                   ),
@@ -91,7 +96,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
             ),
           ],
         ),
-        label('Aspect'),
+        label(tr('Aspect')),
         SettingsGroup(
           children: [
             Padding(
@@ -99,13 +104,13 @@ class DoctorSettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text(S.theme, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  Text(tr(S.theme), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 8),
                   AppSegmented<ThemeMode>(
-                    options: const [
-                      Choice(ThemeMode.system, S.themeSystem),
-                      Choice(ThemeMode.light, S.themeLight),
-                      Choice(ThemeMode.dark, S.themeDark),
+                    options: [
+                      Choice(ThemeMode.system, tr(S.themeSystem)),
+                      Choice(ThemeMode.light, tr(S.themeLight)),
+                      Choice(ThemeMode.dark, tr(S.themeDark)),
                     ],
                     selected: settings.themeMode,
                     onChanged: (v) => ref.read(settingsProvider.notifier).update((s) => s.copyWith(themeMode: v)),
@@ -115,8 +120,8 @@ class DoctorSettingsScreen extends ConsumerWidget {
             ),
             NavRow(
               icon: Symbols.info_rounded,
-              title: 'Despre aplicație',
-              subtitle: S.notMedicalDevice,
+              title: tr('Despre aplicație'),
+              subtitle: tr(S.notMedicalDevice),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),
             ),
           ],

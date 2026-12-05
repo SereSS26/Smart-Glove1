@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/glove_source.dart';
 import '../../core/strings.dart';
@@ -49,13 +50,14 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
   }
 
   void _use(String host, {String? name}) {
-    ref.read(settingsProvider.notifier).update((s) => s.copyWith(wifiHost: host.trim(), wifiName: name ?? s.wifiName ?? 'Mănușa'));
+    ref.read(settingsProvider.notifier).update((s) => s.copyWith(wifiHost: host.trim(), wifiName: name ?? s.wifiName ?? tr('Mănușa')));
     _address.text = host.trim();
     FocusScope.of(context).unfocus();
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final settings = ref.watch(settingsProvider);
     final connection = ref.watch(connectionProvider).value ?? GloveConnection.disconnected;
     final connected = connection == GloveConnection.connected;
@@ -79,12 +81,12 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
                   children: [
                     Text(
                       connected
-                          ? 'Primesc date prin Wi-Fi'
-                          : (hasHost ? 'Mă conectez la ${settings.wifiName ?? 'mănușă'}…' : 'Nicio mănușă aleasă'),
+                          ? tr('Primesc date prin Wi-Fi')
+                          : (hasHost ? tr('Mă conectez la {0}…', [settings.wifiName ?? tr('mănușă')]) : tr('Nicio mănușă aleasă')),
                       style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                     ),
                     Text(
-                      hasHost ? settings.wifiHost! : 'Caută mănușa în rețea sau scrie adresa ei.',
+                      hasHost ? settings.wifiHost! : tr('Caută mănușa în rețea sau scrie adresa ei.'),
                       style: TextStyle(fontSize: 15, color: AppColors.textMuted),
                     ),
                   ],
@@ -96,15 +98,15 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
         const SizedBox(height: 14),
         OutlineBigButton(
           icon: Symbols.wifi_find_rounded,
-          title: _searching ? 'Caut în rețea…' : 'Caută mănușa în rețea',
-          subtitle: 'telefonul și mănușa trebuie să fie în aceeași rețea',
+          title: _searching ? tr('Caut în rețea…') : tr('Caută mănușa în rețea'),
+          subtitle: tr('telefonul și mănușa trebuie să fie în aceeași rețea'),
           onPressed: _searching ? null : _search,
         ),
         if (_found != null) ...[
           const SizedBox(height: 12),
           if (_found!.isEmpty)
             Text(
-              'Nicio mănușă nu a răspuns. Verifică dacă mănușa e pornită și pusă pe Wi-Fi. În emulator, scrie adresa de mână.',
+              tr('Nicio mănușă nu a răspuns. Verifică dacă mănușa e pornită și pusă pe Wi-Fi. În emulator, scrie adresa de mână.'),
               style: TextStyle(fontSize: 16, color: AppColors.textMuted),
             )
           else
@@ -124,7 +126,7 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
                     SizedBox(
                       width: 150,
                       child: GradientButton(
-                        label: S.connect,
+                        label: tr(S.connect),
                         height: 52,
                         onPressed: () => _use(g.host, name: g.name),
                       ),
@@ -136,7 +138,7 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
             ],
         ],
         const SizedBox(height: 16),
-        const SectionLabel('Adresa scrisă de mână'),
+        SectionLabel(tr('Adresa scrisă de mână')),
         const SizedBox(height: 8),
         Row(
           children: [
@@ -145,7 +147,7 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
                 controller: _address,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 style: const TextStyle(fontSize: 18),
-                decoration: const InputDecoration(hintText: 'ex. 192.168.1.37'),
+                decoration: InputDecoration(hintText: tr('ex. 192.168.1.37')),
               ),
             ),
             const SizedBox(width: 10),
@@ -155,19 +157,19 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
                 style: OutlinedButton.styleFrom(minimumSize: const Size(0, 60)),
                 onPressed: () {
                   if (!WifiFinder.isValidHost(_address.text)) {
-                    showMessage('Adresa nu e bună. Scrie-o ca în exemplu: 192.168.1.37');
+                    showMessage(tr('Adresa nu e bună. Scrie-o ca în exemplu: 192.168.1.37'));
                     return;
                   }
                   _use(_address.text);
                 },
-                child: const Text('Folosește'),
+                child: Text(tr('Folosește')),
               ),
             ),
           ],
         ),
         const SizedBox(height: 8),
         Text(
-          'Adresa o vezi în monitorul serial al mănușii, pe rândul „Wi-Fi conectat”.',
+          tr('Adresa o vezi în monitorul serial al mănușii, pe rândul „Wi-Fi conectat”.'),
           style: TextStyle(fontSize: 15, color: AppColors.textMuted),
         ),
       ],
@@ -198,7 +200,7 @@ class _WifiSetupCardState extends ConsumerState<WifiSetupCard> {
   Future<void> _send() async {
     final ssid = _ssid.text.trim();
     if (ssid.isEmpty || ssid.contains(';')) {
-      showMessage('Scrie numele rețelei (fără „;”).');
+      showMessage(tr('Scrie numele rețelei (fără „;”).'));
       return;
     }
     final source = ref.read(gloveSourceProvider);
@@ -207,14 +209,15 @@ class _WifiSetupCardState extends ConsumerState<WifiSetupCard> {
     if (ok) {
       _password.clear();
       FocusScope.of(context).unfocus();
-      showMessage('Am trimis rețeaua mănușii. Adresa ei apare în monitorul serial.');
+      showMessage(tr('Am trimis rețeaua mănușii. Adresa ei apare în monitorul serial.'));
     } else {
-      showMessage('Mănușa nu e legată prin USB.');
+      showMessage(tr('Mănușa nu e legată prin USB.'));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -223,21 +226,21 @@ class _WifiSetupCardState extends ConsumerState<WifiSetupCard> {
             children: [
               Icon(Symbols.wifi_rounded, color: AppColors.accentDark, size: 26),
               const SizedBox(width: 10),
-              const Expanded(
-                child: Text('Pune mănușa pe Wi-Fi', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+              Expanded(
+                child: Text(tr('Pune mănușa pe Wi-Fi'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
               ),
             ],
           ),
           const SizedBox(height: 4),
           Text(
-            'Mănușa ține minte rețeaua. Data viitoare o folosești fără cablu de date: alege Wi-Fi ca sursă.',
+            tr('Mănușa ține minte rețeaua. Data viitoare o folosești fără cablu de date: alege Wi-Fi ca sursă.'),
             style: TextStyle(fontSize: 15, color: AppColors.textMuted),
           ),
           const SizedBox(height: 12),
           TextField(
             controller: _ssid,
             style: const TextStyle(fontSize: 18),
-            decoration: const InputDecoration(hintText: 'Numele rețelei'),
+            decoration: InputDecoration(hintText: tr('Numele rețelei')),
           ),
           const SizedBox(height: 10),
           TextField(
@@ -245,16 +248,16 @@ class _WifiSetupCardState extends ConsumerState<WifiSetupCard> {
             obscureText: !_show,
             style: const TextStyle(fontSize: 18),
             decoration: InputDecoration(
-              hintText: 'Parola rețelei',
+              hintText: tr('Parola rețelei'),
               suffixIcon: IconButton(
-                tooltip: _show ? 'Ascunde parola' : 'Arată parola',
+                tooltip: _show ? tr('Ascunde parola') : tr('Arată parola'),
                 onPressed: () => setState(() => _show = !_show),
                 icon: Icon(_show ? Symbols.visibility_off_rounded : Symbols.visibility_rounded),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          OutlinedButton.icon(onPressed: _send, icon: const Icon(Symbols.send_rounded), label: const Text('Trimite mănușii')),
+          OutlinedButton.icon(onPressed: _send, icon: const Icon(Symbols.send_rounded), label: Text(tr('Trimite mănușii'))),
         ],
       ),
     );

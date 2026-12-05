@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/messages.dart';
 import '../core/format.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
@@ -47,6 +48,8 @@ class ReportService {
   static Future<Uint8List> build(PeriodReport r, {required int threshold}) async {
     final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'));
     final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf'));
+    final script = UiMessages.scriptFonts[UiMessages.language];
+    final fallback = script == null ? <pw.Font>[] : [pw.Font.ttf(await rootBundle.load('assets/fonts/scripts/$script.ttf'))];
     const paper = AppPalette.light;
     final accent = PdfColor.fromInt(paper.accent.toARGB32());
     final deep = PdfColor.fromInt(paper.accentDark.toARGB32());
@@ -56,27 +59,35 @@ class ReportService {
 
     String pct(double? v) => v == null ? '—' : '${v.round()} %';
     final rows = <List<String>>[
-      ['Media indicelui', s.mean == null ? '—' : '${s.mean!.round()} (${Severity.fromIndex(s.mean!.round()).label})'],
-      ['Față de perioada anterioară', s.deltaPercent == null ? '—' : '${s.deltaPercent! > 0 ? '+' : ''}${s.deltaPercent} %'],
-      ['Timp peste prag ($threshold)', pct(s.overThreshold)],
-      ['Vârf', s.peak?.toString() ?? '—'],
-      ['Sesiuni · zile cu teste', '${s.sessions} · ${s.testDays}'],
-      if (r.tappingRate != null) ['Tapping cu mănușa', '${r.tappingRate!.toStringAsFixed(1).replaceAll('.', ',')} atingeri/s'],
-      if (r.adherence != null) ['Aderență la medicamente', '${r.adherence} %'],
+      [tr('Media indicelui'), s.mean == null ? '—' : '${s.mean!.round()} (${Severity.fromIndex(s.mean!.round()).label})'],
+      [tr('Față de perioada anterioară'), s.deltaPercent == null ? '—' : '${s.deltaPercent! > 0 ? '+' : ''}${s.deltaPercent} %'],
+      [
+        tr('Timp peste prag ({0})', [threshold]),
+        pct(s.overThreshold),
+      ],
+      [tr('Vârf'), s.peak?.toString() ?? '—'],
+      [tr('Sesiuni · zile cu teste'), '${s.sessions} · ${s.testDays}'],
+      if (r.tappingRate != null)
+        [
+          tr('Tapping cu mănușa'),
+          tr('{0} atingeri/s', [r.tappingRate!.toStringAsFixed(1).replaceAll('.', ',')]),
+        ],
+      if (r.adherence != null) [tr('Aderență la medicamente'), '${r.adherence} %'],
     ];
     final bars = s.bars.where((b) => b.value != null).toList();
 
     final doc = pw.Document(
-      theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      theme: pw.ThemeData.withFont(base: regular, bold: bold, fontFallback: fallback),
     );
     doc.addPage(
       pw.MultiPage(
+        textDirection: UiMessages.language == 'ar' ? pw.TextDirection.rtl : pw.TextDirection.ltr,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(36),
-        footer: (c) => pw.Text(S.pdfFooter, style: pw.TextStyle(fontSize: 9, color: muted)),
+        footer: (c) => pw.Text(tr(S.pdfFooter), style: pw.TextStyle(fontSize: 9, color: muted)),
         build: (c) => [
           pw.Text(
-            'Raport tremor · ${r.patient}',
+            tr('Raport tremor · {0}', [r.patient]),
             style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: deep),
           ),
           pw.SizedBox(height: 2),
@@ -91,7 +102,10 @@ class ReportService {
           ),
           if (r.includeCharts && bars.length >= 2) ...[
             pw.SizedBox(height: 18),
-            pw.Text('Indicele de tremor (0–100), linia roșie = pragul', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+            pw.Text(
+              tr('Indicele de tremor (0–100), linia roșie = pragul'),
+              style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold),
+            ),
             pw.SizedBox(height: 8),
             pw.SizedBox(
               height: 160,
@@ -121,24 +135,24 @@ class ReportService {
           ],
           if (r.medications.isNotEmpty) ...[
             pw.SizedBox(height: 18),
-            pw.Text('Medicație', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+            pw.Text(tr('Medicație'), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             for (final m in r.medications) pw.Text('• $m', style: const pw.TextStyle(fontSize: 11)),
           ],
           if (r.includeSessions && r.sessions.isNotEmpty) ...[
             pw.SizedBox(height: 18),
-            pw.Text('Sesiuni', style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+            pw.Text(tr('Sesiuni'), style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             pw.TableHelper.fromTextArray(
-              headers: ['Data', 'Fel', 'Durată', 'Indice mediu', 'Maxim'],
+              headers: [tr('Data'), tr('Fel'), tr('Durată'), tr('Indice mediu'), tr('Maxim')],
               data: [
                 for (final x in r.sessions.take(60))
                   [
                     Fmt.longDate(x.startedAt),
                     switch (x.kind) {
-                      SessionKind.free => 'liberă',
-                      SessionKind.assessment => 'evaluare',
-                      SessionKind.test => 'test',
+                      SessionKind.free => tr('liberă'),
+                      SessionKind.assessment => tr('evaluare'),
+                      SessionKind.test => tr('test'),
                     },
                     Fmt.duration(x.duration),
                     '${x.avgIndex}',
@@ -177,7 +191,7 @@ class ReportService {
     await SharePlus.instance.share(
       ShareParams(
         files: files,
-        subject: reports.length == 1 ? 'Raport tremor · ${reports.first.patient}' : 'Rapoarte tremor',
+        subject: reports.length == 1 ? tr('Raport tremor · {0}', [reports.first.patient]) : tr('Rapoarte tremor'),
         sharePositionOrigin: shareOrigin(),
       ),
     );

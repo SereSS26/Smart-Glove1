@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:share_plus/share_plus.dart';
 
+import '../l10n/messages.dart';
 import '../core/contract.dart';
 import '../core/format.dart';
 import '../core/strings.dart';
@@ -38,7 +39,7 @@ class ExportService {
     // BOM la început: Excel recunoaște diacriticele.
     final file = await shareFile('sesiune_${Fmt.fileStamp(s.startedAt)}.csv', utf8.encode('\uFEFF${buildCsv(s, samples)}'), 'text/csv');
     await SharePlus.instance.share(
-      ShareParams(files: [file], subject: 'Date sesiune ${Fmt.longDate(s.startedAt)}', sharePositionOrigin: shareOrigin()),
+      ShareParams(files: [file], subject: tr('Date sesiune {0}', [Fmt.longDate(s.startedAt)]), sharePositionOrigin: shareOrigin()),
     );
   }
 
@@ -46,7 +47,7 @@ class ExportService {
     final bytes = await buildPdf(s, samples, events);
     final file = await shareFile('raport_tremor_${Fmt.fileStamp(s.startedAt)}.pdf', bytes, 'application/pdf');
     await SharePlus.instance.share(
-      ShareParams(files: [file], subject: 'Raport tremor ${Fmt.longDate(s.startedAt)}', sharePositionOrigin: shareOrigin()),
+      ShareParams(files: [file], subject: tr('Raport tremor {0}', [Fmt.longDate(s.startedAt)]), sharePositionOrigin: shareOrigin()),
     );
   }
 
@@ -55,29 +56,32 @@ class ExportService {
     final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'));
     final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf'));
     // Raportul e tipărit pe hârtie albă: folosește mereu paleta deschisă, oricare ar fi tema aplicației.
+    final script = UiMessages.scriptFonts[UiMessages.language];
+    final fallback = script == null ? <pw.Font>[] : [pw.Font.ttf(await rootBundle.load('assets/fonts/scripts/$script.ttf'))];
     const paper = AppPalette.light;
     final accent = PdfColor.fromInt(paper.accent.toARGB32());
     final muted = PdfColor.fromInt(paper.textMuted.toARGB32());
     final alertColor = PdfColor.fromInt(paper.recording.toARGB32());
 
-    final doc = pw.Document(title: 'Raport tremor', author: S.appTitle);
+    final doc = pw.Document(title: tr('Raport tremor'), author: S.appTitle);
     doc.addPage(
       pw.MultiPage(
+        textDirection: UiMessages.language == 'ar' ? pw.TextDirection.rtl : pw.TextDirection.ltr,
         pageFormat: PdfPageFormat.a4,
         margin: const pw.EdgeInsets.all(40),
-        theme: pw.ThemeData.withFont(base: regular, bold: bold),
+        theme: pw.ThemeData.withFont(base: regular, bold: bold, fontFallback: fallback),
         footer: (c) => pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Text(S.pdfFooter, style: pw.TextStyle(fontSize: 9, color: muted)),
+            pw.Text(tr(S.pdfFooter), style: pw.TextStyle(fontSize: 9, color: muted)),
             pw.Text('${c.pageNumber}/${c.pagesCount}', style: pw.TextStyle(fontSize: 9, color: muted)),
           ],
         ),
         build: (c) => [
-          pw.Text('Raport de tremor', style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
+          pw.Text(tr('Raport de tremor'), style: pw.TextStyle(fontSize: 24, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 4),
           pw.Text(
-            '${Fmt.longDate(s.startedAt)} · ${Fmt.duration(s.duration)} · ${s.activity.label}${s.simulated ? ' · DATE SIMULATE' : ''}',
+            '${Fmt.longDate(s.startedAt)} · ${Fmt.duration(s.duration)} · ${s.activity.label}${s.simulated ? tr(' · DATE SIMULATE') : ''}',
             style: pw.TextStyle(fontSize: 12, color: muted),
           ),
           pw.SizedBox(height: 18),
@@ -86,11 +90,11 @@ class ExportService {
             cellAlignment: pw.Alignment.centerLeft,
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: muted, fontSize: 11),
             cellStyle: const pw.TextStyle(fontSize: 13),
-            headers: [S.durationLabel, S.avgFrequency, S.avgIndex, S.maxIndex, 'Alerte'],
+            headers: [S.durationLabel, S.avgFrequency, S.avgIndex, S.maxIndex, tr('Alerte')],
             data: [
               [
                 Fmt.duration(s.duration),
-                s.avgFrequency == null ? '—' : '${Fmt.hz(s.avgFrequency!)} Hz',
+                s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)]),
                 '${s.avgIndex} (${Severity.fromIndex(s.avgIndex).label})',
                 '${s.maxIndex} (${Severity.fromIndex(s.maxIndex).label})',
                 '${s.alertCount}',
@@ -103,13 +107,13 @@ class ExportService {
           _chart(samples, s, accent, alertColor, muted),
           pw.SizedBox(height: 18),
           if (s.note.isNotEmpty) ...[
-            pw.Text(S.note, style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.Text(tr(S.note), style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             pw.Text(s.note, style: const pw.TextStyle(fontSize: 12)),
             pw.SizedBox(height: 18),
           ],
           if (events.isNotEmpty) ...[
-            pw.Text('Evenimente', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.Text(tr('Evenimente'), style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             for (final e in events) pw.Text('${Fmt.time(e.at)}  ${_eventLabel(e)}', style: const pw.TextStyle(fontSize: 12)),
           ],
@@ -120,13 +124,13 @@ class ExportService {
   }
 
   static String _eventLabel(EventRecord e) => switch (e.kind) {
-    EventKind.alert => 'Alertă: ${e.text}',
-    EventKind.mark => 'Moment marcat',
-    EventKind.note => 'Notă: ${e.text}',
+    EventKind.alert => tr('Alertă: {0}', [e.text]),
+    EventKind.mark => tr('Moment marcat'),
+    EventKind.note => tr('Notă: {0}', [e.text]),
   };
 
   static pw.Widget _chart(List<SampleRecord> samples, SessionRecord s, PdfColor line, PdfColor alert, PdfColor muted) {
-    if (samples.length < 2) return pw.Text('Prea puține date pentru grafic.', style: pw.TextStyle(color: muted));
+    if (samples.length < 2) return pw.Text(tr('Prea puține date pentru grafic.'), style: pw.TextStyle(color: muted));
     final total = samples.last.at.difference(samples.first.at).inSeconds.clamp(1, 1 << 30).toDouble();
     return pw.SizedBox(
       height: 150,

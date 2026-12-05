@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
 import '../core/theme.dart';
 
 /// Culoarea fiecărui deget, aceeași pe mână, în listă și pe grafic.
@@ -15,15 +16,17 @@ class LiveHand extends StatelessWidget {
   final List<int?> fingers;
   final double width;
 
-  static const _names = ['degetul mare', 'arătătorul'];
+  static List<String> get _names => [tr('degetul mare'), tr('arătătorul')];
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final parts = [
-      for (var i = 0; i < 2; i++) '${_names[i]} ${i < fingers.length && fingers[i] != null ? '${fingers[i]} la sută' : 'necalibrat'}',
+      for (var i = 0; i < 2; i++)
+        '${_names[i]} ${i < fingers.length && fingers[i] != null ? tr('{0} la sută', [fingers[i]]) : tr('necalibrat')}',
     ];
     return Semantics(
-      label: 'Mâna: ${parts.join(', ')}',
+      label: tr('Mâna: {0}', [parts.join(', ')]),
       excludeSemantics: true,
       child: SizedBox(
         width: width,

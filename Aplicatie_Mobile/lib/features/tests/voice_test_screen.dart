@@ -11,6 +11,7 @@ import 'package:permission_handler/permission_handler.dart';
 import 'package:record/record.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/contract.dart';
 import '../../core/tests.dart';
@@ -79,7 +80,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     final status = await Permission.microphone.request();
     if (!status.isGranted) {
       if (mounted) {
-        showMessage('Este nevoie de permisiunea pentru microfon ca să facem testul vocal.');
+        showMessage(tr('Este nevoie de permisiunea pentru microfon ca să facem testul vocal.'));
       }
       return;
     }
@@ -121,7 +122,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
       _startedAt = DateTime.now();
       _elapsed = 0;
       HapticFeedback.heavyImpact();
-      _voice.say('Acum.');
+      _voice.say(tr('Acum.'));
       setState(() => _phase = _VoicePhase.recording);
 
       final targetSec = TestKind.voice.seconds;
@@ -138,7 +139,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
       if (mounted) {
         setState(() {
           _phase = _VoicePhase.intro;
-          _error = 'Nu am putut porni microfonul: $e';
+          _error = tr('Nu am putut porni microfonul: {0}', [e]);
         });
       }
     }
@@ -162,7 +163,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     _endedAt = DateTime.now();
     HapticFeedback.heavyImpact();
     SystemSound.play(SystemSoundType.alert);
-    _voice.say('Gata. Analizez.');
+    _voice.say(tr('Gata. Analizez.'));
     if (!mounted) return;
     setState(() => _phase = _VoicePhase.analyzing);
 
@@ -170,7 +171,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     if (path == null || !await File(path).exists()) {
       setState(() {
         _phase = _VoicePhase.intro;
-        _error = 'Înregistrarea audio a eșuat. Încearcă din nou.';
+        _error = tr('Înregistrarea audio a eșuat. Încearcă din nou.');
       });
       return;
     }
@@ -213,11 +214,17 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     final sessionId = await db.startSession(at: start, activity: HandState.rest, simulated: simulated, kind: SessionKind.test);
     await db.addTestResult(
       sessionId,
-      TestResultRecord(test: TestKind.voice.id, startedAt: start, endedAt: end, value: res.voiceTremorIndex.toDouble(), metrics: res.toMetrics()),
+      TestResultRecord(
+        test: TestKind.voice.id,
+        startedAt: start,
+        endedAt: end,
+        value: res.voiceTremorIndex.toDouble(),
+        metrics: res.toMetrics(),
+      ),
     );
     await db.setNote(
       sessionId,
-      'Test vocal AI (${res.severity}) · Jitter ${res.jitterPct.toStringAsFixed(2)}% · HNR ${res.hnrDb.toStringAsFixed(1)} dB',
+      tr('Test vocal AI ({0}) · Jitter {1}% · HNR {2} dB', [res.severity, res.jitterPct.toStringAsFixed(2), res.hnrDb.toStringAsFixed(1)]),
     );
     await db.finishSession(sessionId, at: end);
 
@@ -226,7 +233,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     ref.read(patientTabProvider.notifier).go(Tabs.history);
-    showMessage('Testul vocal a fost salvat în Istoric.');
+    showMessage(tr('Testul vocal a fost salvat în Istoric.'));
   }
 
   @override
@@ -252,7 +259,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const BackHeader(title: 'Tremor vocal (AI)', subtitle: 'Analiză acustică · 5 secunde'),
+        BackHeader(title: tr('Tremor vocal (AI)'), subtitle: tr('Analiză acustică · 5 secunde')),
         const SizedBox(height: 18),
         AppCard(
           child: Column(
@@ -267,20 +274,20 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                     child: Icon(Symbols.mic_rounded, color: AppColors.accent, size: 28),
                   ),
                   const SizedBox(width: 14),
-                  const Expanded(
-                    child: Text('Cum faci testul', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  Expanded(
+                    child: Text(tr('Cum faci testul'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                   ),
                 ],
               ),
               const SizedBox(height: 14),
-              const Text(
-                '1. Așază-te într-un loc liniștit și ține telefonul la ~20 cm de gură.\n'
-                '2. După numărătoare, spune vocala „Aaaa” pe un ton constant timp de 5 secunde.\n'
-                '3. Modelul AI analizează stabilitatea vocii (jitter, shimmer, HNR).',
+              Text(
+                tr(
+                  '1. Așază-te într-un loc liniștit și ține telefonul la ~20 cm de gură.\n2. După numărătoare, spune vocala „Aaaa” pe un ton constant timp de 5 secunde.\n3. Modelul AI analizează stabilitatea vocii (jitter, shimmer, HNR).',
+                ),
                 style: TextStyle(fontSize: 17, height: 1.45),
               ),
               const SizedBox(height: 12),
-              Text('Server AI: $serverUrl', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+              Text(tr('Server AI: {0}', [serverUrl]), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
             ],
           ),
         ),
@@ -295,7 +302,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
           ),
         ],
         const Spacer(),
-        GradientButton(label: 'Încep testul vocal', icon: Symbols.mic_rounded, onPressed: _begin),
+        GradientButton(label: tr('Încep testul vocal'), icon: Symbols.mic_rounded, onPressed: _begin),
       ],
     );
   }
@@ -304,10 +311,10 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const BackHeader(title: 'Pregătește-te', subtitle: 'Spune „Aaaa” după semnal'),
+        BackHeader(title: tr('Pregătește-te'), subtitle: tr('Spune „Aaaa” după semnal')),
         Expanded(
           child: Center(
-            child: CountdownRing(fraction: _count / 3, label: '$_count', caption: 'începem imediat'),
+            child: CountdownRing(fraction: _count / 3, label: '$_count', caption: tr('începem imediat')),
           ),
         ),
       ],
@@ -320,26 +327,26 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const BackHeader(title: 'Spune „Aaaa”', subtitle: 'Păstrează tonul constant'),
+        BackHeader(title: tr('Spune „Aaaa”'), subtitle: tr('Păstrează tonul constant')),
         Expanded(
           child: Center(
-            child: CountdownRing(fraction: (1 - _elapsed / total).clamp(0, 1), label: '$left', caption: 'secunde rămase'),
+            child: CountdownRing(fraction: (1 - _elapsed / total).clamp(0, 1), label: '$left', caption: tr('secunde rămase')),
           ),
         ),
-        OutlineBigButton(icon: Symbols.stop_rounded, title: 'Oprește', centered: true, onPressed: _stopEarly),
+        OutlineBigButton(icon: Symbols.stop_rounded, title: tr('Oprește'), centered: true, onPressed: _stopEarly),
       ],
     );
   }
 
   Widget _buildAnalyzing() {
-    return const Column(
+    return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         CircularProgressIndicator(),
         SizedBox(height: 18),
-        Text('Analizez înregistrarea vocală...', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+        Text(tr('Analizez înregistrarea vocală...'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         SizedBox(height: 6),
-        Text('Extrag jitter, shimmer, HNR și scorul AI', style: TextStyle(fontSize: 16)),
+        Text(tr('Extrag jitter, shimmer, HNR și scorul AI'), style: TextStyle(fontSize: 16)),
       ],
     );
   }
@@ -358,8 +365,8 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
               child: Icon(Symbols.check_rounded, color: AppColors.ok, size: 30),
             ),
             const SizedBox(width: 14),
-            const Expanded(
-              child: Text('Analiză vocală gata', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
+            Expanded(
+              child: Text(tr('Analiză vocală gata'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800)),
             ),
           ],
         ),
@@ -372,14 +379,14 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'INDICE TREMOR VOCAL (AI)',
+                      tr('INDICE TREMOR VOCAL (AI)'),
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted),
                     ),
                     const SizedBox(height: 6),
                     Text('${res.voiceTremorIndex}', style: const TextStyle(fontSize: 44, fontWeight: FontWeight.w800, height: 1)),
                     const SizedBox(height: 4),
                     Text(
-                      'Probabilitate model: ${(res.parkinsonProbability * 100).round()}%',
+                      tr('Probabilitate model: {0}%', [(res.parkinsonProbability * 100).round()]),
                       style: TextStyle(fontSize: 15, color: AppColors.textMuted),
                     ),
                   ],
@@ -392,25 +399,30 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
         const SizedBox(height: 12),
         MetricGrid(
           children: [
-            MetricTile(label: 'Jitter', value: '${res.jitterPct.toStringAsFixed(2)} %', sub: 'instabilitate frecvență'),
-            MetricTile(label: 'Shimmer', value: '${res.shimmerPct.toStringAsFixed(2)} %', sub: 'instabilitate amplitudine'),
-            MetricTile(label: 'HNR', value: '${res.hnrDb.toStringAsFixed(1)} dB', sub: 'claritate armonică'),
-            MetricTile(label: 'Pitch (F0)', value: '${res.f0Hz.round()} Hz', sub: 'frecvență fundamentală'),
+            MetricTile(label: 'Jitter', value: '${res.jitterPct.toStringAsFixed(2)} %', sub: tr('instabilitate frecvență')),
+            MetricTile(label: 'Shimmer', value: '${res.shimmerPct.toStringAsFixed(2)} %', sub: tr('instabilitate amplitudine')),
+            MetricTile(label: 'HNR', value: tr('{0} dB', [res.hnrDb.toStringAsFixed(1)]), sub: tr('claritate armonică')),
+            MetricTile(label: tr('Pitch (F0)'), value: tr('{0} Hz', [res.f0Hz.round()]), sub: tr('frecvență fundamentală')),
           ],
         ),
         const SizedBox(height: 12),
         Text(
-          'Acest scor este un indicator orientativ de monitorizare vocală și nu înlocuiește consultul medical.',
+          tr('Acest scor este un indicator orientativ de monitorizare vocală și nu înlocuiește consultul medical.'),
           style: TextStyle(fontSize: 14, color: AppColors.textMuted),
         ),
         const SizedBox(height: 20),
         GradientButton(
-          label: _saving ? 'Se salvează...' : 'Salvează în Istoric',
+          label: _saving ? tr('Se salvează...') : tr('Salvează în Istoric'),
           icon: Symbols.save_rounded,
           onPressed: _saving ? null : _saveResult,
         ),
         const SizedBox(height: 10),
-        OutlineBigButton(icon: Symbols.replay_rounded, title: 'Repetă testul vocal', centered: true, onPressed: _saving ? null : _begin),
+        OutlineBigButton(
+          icon: Symbols.replay_rounded,
+          title: tr('Repetă testul vocal'),
+          centered: true,
+          onPressed: _saving ? null : _begin,
+        ),
       ],
     );
   }

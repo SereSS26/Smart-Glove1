@@ -4,6 +4,7 @@ import 'package:intl/date_symbol_data_local.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase, FlutterAuthClientOptions;
 
+import 'l10n/messages.dart';
 import 'app.dart';
 import 'auth/password_recovery.dart';
 import 'core/backend.dart';
@@ -15,6 +16,7 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await initializeDateFormatting('ro');
   final prefs = await SharedPreferences.getInstance();
+  await UiMessages.load(prefs.getString('ui.language') ?? 'ro');
   PasswordRecoveryTracker? recovery;
   if (Backend.enabled) {
     final tracker = recovery = PasswordRecoveryTracker();

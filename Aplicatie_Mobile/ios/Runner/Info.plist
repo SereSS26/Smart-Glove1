@@ -4,10 +4,21 @@
 	<dict>
 		<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
+		<key>CFBundleLocalizations</key>
+		<array>
+			<string>ro</string>
+			<string>en</string>
+			<string>fr</string>
+			<string>de</string>
+			<string>zh-Hans</string>
+			<string>ja</string>
+			<string>ar</string>
+			<string>hu</string>
+		</array>
 		<key>CFBundleDevelopmentRegion</key>
 		<string>$(DEVELOPMENT_LANGUAGE)</string>
 		<key>CFBundleDisplayName</key>
-		<string>Mănușa</string>
+		<string>Smart Glove</string>
 		<key>NSBluetoothAlwaysUsageDescription</key>
 		<string>Aplicația folosește Bluetooth ca să primească datele de la mănușă.</string>
 		<key>NSCameraUsageDescription</key>
@@ -32,7 +43,7 @@
 		<key>CFBundleInfoDictionaryVersion</key>
 		<string>6.0</string>
 		<key>CFBundleName</key>
-		<string>Mănușa</string>
+		<string>Smart Glove</string>
 		<key>CFBundlePackageType</key>
 		<string>APPL</string>
 		<key>CFBundleShortVersionString</key>

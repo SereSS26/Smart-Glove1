@@ -1,88 +1,64 @@
-# Mănușa
+# Smart Glove
 
-Mănușă inteligentă pentru monitorizarea tremorului mâinii, cu aplicație mobilă pentru pacient și medic.
-Un ESP32 cu senzor de mișcare MPU6050 la baza palmei măsoară mișcarea mâinii, iar **doi senzori flex urmăresc degetul mare și arătătorul**. Hardware-ul nu are motor de vibrații. Aplicația arată datele în timp real, ghidează testele, păstrează istoricul, amintește de medicamente și le arată medicului evoluția.
+O aplicație pentru persoanele cu Parkinson și medicii lor, disponibilă în opt limbi. Pacientul urmărește tremorul mâinii, își organizează medicamentele și păstrează un istoric al sesiunilor. Medicul poate deschide fișa unui pacient și urmări schimbările de la o săptămână la alta.
 
-> Nu este dispozitiv medical. Valorile sunt orientative și nu înlocuiesc evaluarea unui medic.
+[**Deschide aplicația**](https://seress26.github.io/Smart-Glove1/) · [Vezi prezentarea video](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) · [Descarcă pentru Android](https://github.com/SereSS26/Smart-Glove1/releases/download/v0.4.0-test/Smart-Glove-test.apk)
 
-<p align="center">
-  <img src="Aplicatie_Mobile/screenshots/accessibility/patient.png" alt="Interfața pacientului: buton mare pentru sesiune, tremor și doi senzori flex" width="300">
-  <img src="Aplicatie_Mobile/screenshots/accessibility/doctor.png" alt="Interfața medicului: pacienți și evoluția tremorului" width="300">
-</p>
-<p align="center"><a href="docs/media/manusa-demo.mp4">Video al versiunii anterioare (MP4, 26 s)</a></p>
+[![Redă prezentarea Smart Glove. Ecranul pacientului cu o sesiune simulată, indicele de tremor și doi senzori flex.](docs/media/prezentare.jpg)](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4)
+
+Filmul arată interfața aplicației cu date demonstrative. Poți urmări pașii și fără sunet.
 
 ## Încearcă aplicația pe telefon
 
-<p align="center">
-  <a href="https://seress26.github.io/Smart-Glove1/">
-    <img src="https://img.shields.io/badge/Deschide%20aplica%C8%9Bia-iPhone%20%C8%99i%20Android-A3214F?style=for-the-badge&logo=googlechrome&logoColor=white" alt="Deschide aplicația în browser pe iPhone sau Android">
-  </a>
-</p>
+**[Deschide Smart Glove în browser](https://seress26.github.io/Smart-Glove1/)**. Pe pagina de autentificare, mergi la **Încearcă aplicația** și alege **Pacient** sau **Medic**. Aceste conturi sunt partajate și conțin date fictive. Folosește exemple fictive când le încerci.
 
-**[Deschide Mănușa în browser](https://seress26.github.io/Smart-Glove1/)**, apoi alege **Pacient** sau **Medic** din secțiunea „Încearcă aplicația”. Sunt conturi reale de test din baza Supabase, cu date fictive. În versiunea web, mănușa este simulată și acest lucru este afișat explicit. Nu introduce date personale în conturile publice demo.
+- **iPhone** — Deschide aplicația în Safari, apasă **Partajare → Adaugă pe ecranul principal → Adaugă**. Iconița Smart Glove va deschide aplicația web.
+- **Android** — Folosește browserul sau descarcă APK-ul de test din GitHub Releases. Pentru notificări locale și legătura cu mănușa prin Wi-Fi, instalează APK-ul. [Versiunea pentru Android](https://github.com/SereSS26/Smart-Glove1/releases/tag/v0.4.0-test)
+- **De pe calculator** — Scanează acest cod cu telefonul pentru a deschide aplicația web.
 
-- **iPhone:** deschide linkul în Safari. Din meniul de partajare poți alege **Adaugă pe ecranul principal**.
-- **Android:** deschide același link în Chrome sau instalează APK-ul de mai jos pentru conectarea la hardware.
-- **Calculator/tabletă:** medicul are listă de pacienți și grafice; pe ecran lat, lista și detaliile apar alăturat.
+<img src="docs/media/descarca-qr.png" width="116" alt="Cod QR către aplicația web Smart Glove">
 
-Versiunea web permite autentificare, sesiuni simulate, istoric, contul medicului și exporturi. Conectarea la mănușa reală, notificările locale, scanarea rețetei și testul vocal necesită aplicația nativă. Instalarea nativă pe iPhone prin TestFlight/App Store necesită semnare Apple Developer; un APK nu se instalează pe iPhone.
+## Alege limba interfeței
 
-<p align="center">
-  <a href="https://github.com/SereSS26/Smart-Glove1/releases/download/v0.3.0-test/Manusa-test.apk">
-    <img src="https://img.shields.io/badge/Descarc%C4%83%20pentru%20Android-APK%20de%20test-D6336C?style=for-the-badge&logo=android&logoColor=white" alt="Descarcă pentru Android">
-  </a>
-</p>
+Din selectorul de limbă de pe autentificare sau din **Setări**, pacientul și medicul pot alege **română, engleză, franceză, germană, chineză simplificată, japoneză, arabă sau maghiară**. Interfața se schimbă imediat, iar alegerea se păstrează pe dispozitiv. Româna este limba implicită; araba folosește afișare de la dreapta la stânga.
 
-<p align="center">
-  <img src="docs/media/descarca-qr.png" alt="Cod QR pentru descărcarea aplicației" width="160"><br>
-  <sub>Scanează codul cu camera telefonului ca să descarci direct.</sub>
-</p>
+Denumirile medicamentelor, identificatorii, notițele și textul rețetei rămân în forma originală. Alegerea limbii interfeței nu traduce și nu interpretează rețeta.
 
-**Pași de instalare (Android 7 sau mai nou):**
+## Medicamente și ore de administrare
 
-1. Pe telefon, apasă butonul **Descarcă pentru Android** de mai sus sau scanează codul QR. Se descarcă `Manusa-test.apk` (aproximativ 100 MB).
-2. Deschide fișierul din notificarea de descărcare sau din aplicația **Fișiere › Descărcări**.
-3. Android întreabă dacă permiți instalarea din această sursă: apasă **Setări**, activează **Permite din această sursă**, apoi revino și apasă **Instalează**.
-4. Dacă apare un avertisment Google Play Protect („aplicație necunoscută”), alege **Instalează oricum**. Apare pentru că aplicația nu vine din Magazin Play.
-5. Deschide **Mănușa** din lista de aplicații.
+Din **Remindere**, poți adăuga un medicament în patru moduri.
 
-**De știut despre versiunea de test:**
+| Ce ai la îndemână | Ce faci în aplicație |
+|---|---|
+| O cutie cu un cod | Fotografiezi codul QR, DataMatrix sau codul de bare. Aplicația verifică identificatorul și îl caută într-un catalog local restrâns de opt produse. |
+| O cutie cu etichetă | Fotografiezi denumirea și concentrația. Aplicația propune denumirea și o notiță. Copiezi concentrația de pe etichetă în câmpul de verificare. |
+| Rețeta medicului | Fotografiezi rețeta sau alegi o imagine din galerie. Verifici fiecare denumire citită. Dacă scrisul e greu de descifrat, poți corecta rezultatul sau introduce manual medicamentul. |
+| Doar denumirea | O scrii direct. Poți adăuga și o notiță. |
 
-- Poți intra cu butoanele **Pacient / Medic** sau îți poți face un cont nou de pacient cu **Creează cont**. Contul de medic vede 5 pacienți demo, cu date pe 90 de zile. Un cont nou de pacient nu primește automat acces de medic; rolul de medic se acordă în administrarea bazei.
-- Serverul Supabase trebuie să fie activ; dacă proiectul este suspendat, autentificarea revine după reluarea lui din administrare.
-- Fără mănușă, alege sursa **Demo** pe ecranul Live: aplicația folosește o mănușă simulată, ca să poți încerca toate ecranele.
-- Testul de tremor vocal trimite înregistrarea la serverul `voice_server`, pornit pe un calculator din aceeași rețea Wi-Fi (pe Mac: `voice_server/start_mac.sh`, vezi [voice_server/README.md](voice_server/README.md)). Aplicația găsește singură serverul în rețea; adresa se poate scrie și de mână, în **Setări › Server analiză vocală (AI)**.
-- Dacă înregistrarea are prea mult zgomot sau nu seamănă cu vocile pe care a învățat modelul, aplicația spune că rezultatul n-ar fi de încredere și cere o înregistrare nouă, în loc să dea un scor.
-- E o versiune de test: o versiune viitoare poate cere dezinstalarea acesteia întâi.
+Confirmi detaliile și stabilești programul primit de la medic: de câte ori pe zi și la ce ore apare medicamentul. Codul cutiei nu stabilește doza, orele sau stocul rămas. Fotografia este procesată pe dispozitiv. Un cod necunoscut poate fi completat din textul de pe cutie sau manual. Scanarea nu este un catalog național complet și nu garantează citirea scrisului de mână. [Cum funcționează recunoașterea și ce produse include](docs/SCAN_RECOGNITION.md). În browser poți consulta programul. Notificările la orele alese funcționează în aplicația nativă, cu permisiunea telefonului.
 
-Toate versiunile sunt în [Releases](https://github.com/SereSS26/Smart-Glove1/releases).
+**Încearcă scanarea fără o cutie.** Salvează imaginea demonstrativă și alege-o din galerie la scanarea cutiei. [Imagine cu un cod de test](docs/media/exemplu-scanare.png)
 
-## Ce face aplicația
+## Măsurători și evoluție
 
 | Pentru pacient | Pentru medic |
 |---|---|
-| Live: tremorul (frecvență, indice tehnic 0–100) și îndoirea degetului mare + arătătorului | Lista pacienților, cu cei care necesită atenție primii |
-| Teste ghidate: tremor în repaus, postural, în mișcare, tapping, voce (AI) | Graficele fiecărui pacient pe 7, 30 sau 90 de zile |
-| Istoric pe zi, săptămână și lună, cu raport PDF | Rapoarte PDF și CSV |
-| Alerte peste prag, vizibile în aplicație; feedback opțional pe telefon | Adăugarea unui pacient după codul lui |
-| Remindere pentru medicamente și scanarea rețetei | |
+| Date Live despre tremor și mișcarea degetului mare și a arătătorului | Listă cu pacienții asociați contului |
+| Sesiuni, teste ghidate și istoric | Grafice pentru ultimele 7, 30 sau 90 de zile |
+| Programul medicamentelor și evidența dozelor | Rapoarte PDF și exporturi CSV |
 
-## Structura proiectului
+Interfața folosește caractere Atkinson, ținte de atingere mari și spațiu între acțiuni. Un cont nou se creează din **Creează cont**. Rolul de medic este acordat în administrarea bazei de date.
 
-| Folder | Ce conține |
+Mănușa fizică folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Conexiunea principală prevăzută pentru telefon este Wi-Fi. În browser poți încerca aceleași ecrane cu senzori simulați. Valorile sunt orientative. Proiectul nu este un dispozitiv medical.
+
+## Dezvoltare
+
+| Componentă | Unde o găsești |
 |---|---|
-| [`Aplicatie_Mobile/`](Aplicatie_Mobile/) | aplicația Flutter (Android, iOS și web); rulare și detalii în [README-ul ei](Aplicatie_Mobile/README.md) |
-| [`src/`](src/) | firmware-ul ESP32 (PlatformIO); mănușa: `glove.cpp`, mediul `glove` |
-| [`tools/`](tools/) | puntea USB dintre mănușă și aplicație (`usb_bridge.py`) |
-| [`voice_server/`](voice_server/) | serverul Python pentru analiza tremorului vocal |
-| [`Documentatie/`](Documentatie/) | documentația proiectului |
-
-## Interfață și verificări
-
-Interfața folosește fontul Atkinson, butoane principale de minimum 64 dp, controale de minimum 56 dp în componentele comune, spațiu între acțiuni, etichete text și feedback vizual. Acțiunile principale ignoră apăsările repetate într-un interval de 650 ms. Textul mărit și ecranele înguste sunt verificate prin teste; aceasta nu înlocuiește evaluarea cu utilizatori.
-
-[Planul și rezultatele](PLAN_FINALIZARE.md), [protocolul hardware](docs/HARDWARE.md) și [rularea/publicarea](docs/DEPLOYMENT.md) descriu implementarea și limitele. Workflow-ul [Verify and publish](.github/workflows/verify-and-publish.yml) rulează analiza, testele și build-urile web/Android/iOS. Pe `main`, publică automat versiunea web pe GitHub Pages.
-
-## Echipa
+| Aplicația Flutter pentru iOS, Android și web | [Cod și rulare locală](Aplicatie_Mobile/) |
+| Baza de date și rolurile Supabase | [Migrări](Aplicatie_Mobile/supabase/migrations/) |
+| Mănușa și protocolul de date | [Firmware ESP32](src/glove.cpp) · [Montaj și protocol](docs/HARDWARE.md) |
+| Analiza vocală opțională în rețeaua locală | [Server și instrucțiuni](voice_server/README.md) |
+| Verificări, semnare și publicare | [Ghidul proiectului](docs/DEPLOYMENT.md) · [Rezultate CI](https://github.com/SereSS26/Smart-Glove1/actions/workflows/verify-and-publish.yml) |
 
 Proiect realizat de Artur, Solo și Alina.

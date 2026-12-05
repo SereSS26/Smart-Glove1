@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/tests.dart';
@@ -70,8 +71,8 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
       await db.addTestResult(id, o.result);
     }
     final note = [
-      if (_tookMeds != null) _tookMeds! ? 'Medicamentul luat azi' : 'Medicamentul nu e luat azi',
-      if (_feeling != null) 'Stare: $_feeling',
+      if (_tookMeds != null) _tookMeds! ? tr('Medicamentul luat azi') : tr('Medicamentul nu e luat azi'),
+      if (_feeling != null) tr('Stare: {0}', [tr(_feeling!)]),
     ].join(' · ');
     if (note.isNotEmpty) await db.setNote(id, note);
     await db.finishSession(id, at: widget.outcomes.last.result.endedAt);
@@ -80,11 +81,12 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
     if (!mounted) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
     ref.read(patientTabProvider.notifier).go(Tabs.history);
-    showMessage('Evaluarea e salvată în Istoric.');
+    showMessage(tr('Evaluarea e salvată în Istoric.'));
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final tremor = widget.outcomes.where((o) => o.kind.isTremor).toList();
     final tremorAvg = tremor.isEmpty ? null : tremor.map((o) => o.result.value).reduce((a, b) => a + b) / tremor.length;
     final prevTremor = [for (final o in tremor) _previous[o.kind]].whereType<double>().toList();
@@ -115,7 +117,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.tests.length > 1 ? 'Evaluare gata' : '${widget.tests.first.title}: gata',
+                        widget.tests.length > 1 ? tr('Evaluare gata') : tr('{0}: gata', [widget.tests.first.title]),
                         style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15),
                       ),
                       Text(
@@ -138,16 +140,16 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const SectionLabel('Tremor'),
+                          SectionLabel(tr('Tremor')),
                           const SizedBox(height: 8),
                           SeverityChip(Severity.fromIndex(tremorAvg.round())),
                           const SizedBox(height: 8),
                           if (tremorDelta != null) ...[
                             DeltaBadge(percent: tremorDelta),
                             const SizedBox(height: 4),
-                            Text('față de evaluarea anterioară', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                            Text(tr('față de evaluarea anterioară'), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
                           ] else
-                            Text('prima evaluare: baza de comparație', style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                            Text(tr('prima evaluare: baza de comparație'), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
                         ],
                       ),
                     ),
@@ -172,22 +174,22 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Text('Ai luat medicamentul azi?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(tr('Ai luat medicamentul azi?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
                   ChoiceTiles<bool?>(
-                    options: const [Choice(true, 'Da'), Choice(false, 'Nu')],
+                    options: [Choice(true, tr('Da')), Choice(false, tr('Nu'))],
                     selected: _tookMeds,
                     onChanged: (v) => setState(() => _tookMeds = v),
                   ),
                   const SizedBox(height: 16),
-                  const Text('Cum te simți?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(tr('Cum te simți?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 10),
                   ChoiceTiles<String?>(
                     height: 76,
-                    options: const [
-                      Choice('bine', 'Bine', icon: Symbols.sentiment_satisfied_rounded),
-                      Choice('așa și așa', 'Așa și așa', icon: Symbols.sentiment_neutral_rounded),
-                      Choice('rău', 'Rău', icon: Symbols.sentiment_dissatisfied_rounded),
+                    options: [
+                      Choice('bine', tr('Bine'), icon: Symbols.sentiment_satisfied_rounded),
+                      Choice('așa și așa', tr('Așa și așa'), icon: Symbols.sentiment_neutral_rounded),
+                      Choice('rău', tr('Rău'), icon: Symbols.sentiment_dissatisfied_rounded),
                     ],
                     selected: _feeling,
                     onChanged: (v) => setState(() => _feeling = v),
@@ -196,9 +198,13 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
               ),
             ),
             const SizedBox(height: 18),
-            GradientButton(label: _saving ? 'Se salvează…' : 'Salvează', icon: Symbols.task_alt_rounded, onPressed: _saving ? null : _save),
+            GradientButton(
+              label: _saving ? tr('Se salvează…') : tr('Salvează'),
+              icon: Symbols.task_alt_rounded,
+              onPressed: _saving ? null : _save,
+            ),
             const SizedBox(height: 10),
-            OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: const Text('Renunță, nu salva')),
+            OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(tr('Renunță, nu salva'))),
           ],
         ),
       ),
@@ -209,7 +215,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
     final k = o.kind;
     final v = o.result.value;
     final detail = k.isTremor
-        ? 'indice ${v.round()} · ${Severity.fromIndex(v.round()).label}'
+        ? tr('indice {0} · {1}', [v.round(), Severity.fromIndex(v.round()).label])
         : '${formatTestValue(k, v)} · ${o.tapping?.rhythmLabel ?? ''}';
     final d = _delta(k, v);
     return ConstrainedBox(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
 import '../core/theme.dart';
 
 /// Sigla: o palmă cu o linie de puls, desenată pe o grilă de 48×48 (ca în machete).
@@ -14,8 +15,9 @@ class HandPulseLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Semantics(
-      label: 'Sigla Mănușa',
+      label: tr('Sigla Smart Glove'),
       image: true,
       child: SizedBox.square(
         dimension: size,

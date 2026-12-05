@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart' show showMessage;
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -13,7 +14,7 @@ import '../../ui/ui.dart';
 import '../settings/account_widgets.dart';
 import 'patient_detail_screen.dart';
 
-String greeting(DateTime now) => now.hour < 11 ? 'Bună dimineața,' : (now.hour < 18 ? 'Bună ziua,' : 'Bună seara,');
+String greeting(DateTime now) => now.hour < 11 ? tr('Bună dimineața,') : (now.hour < 18 ? tr('Bună ziua,') : tr('Bună seara,'));
 
 /// Lista pacienților medicului: cei care necesită atenție primii, fiecare cu motivul.
 class PatientsScreen extends ConsumerStatefulWidget {
@@ -30,6 +31,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
   /// Pe tabletă (lățime ≥ 840): lista în stânga, detaliul pacientului ales în dreapta.
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return LayoutBuilder(
       builder: (context, c) {
         if (c.maxWidth < 840) return _list(context, wide: false);
@@ -40,10 +42,13 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
             VerticalDivider(width: 1, color: AppColors.divider),
             Expanded(
               child: _selected == null
-                  ? const Center(
+                  ? Center(
                       child: Padding(
                         padding: EdgeInsets.all(32),
-                        child: EmptyState(icon: Symbols.person_search_rounded, text: 'Alege un pacient din listă ca să-i vezi graficele.'),
+                        child: EmptyState(
+                          icon: Symbols.person_search_rounded,
+                          text: tr('Alege un pacient din listă ca să-i vezi graficele.'),
+                        ),
                       ),
                     )
                   : PatientDetailScreen(key: ValueKey(_selected!.id), patient: _selected!, embedded: true),
@@ -65,7 +70,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     final added = await showDialog<bool>(context: context, builder: (_) => const _AddPatientDialog());
     if (added == true) {
       ref.invalidate(patientSummariesProvider);
-      showMessage('Pacientul a fost adăugat.');
+      showMessage(tr('Pacientul a fost adăugat.'));
     }
   }
 
@@ -98,11 +103,11 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
         const SizedBox(height: 14),
         MetricGrid(
           children: [
-            _CountTile(icon: Symbols.group_rounded, value: '${all.length}', label: all.length == 1 ? 'pacient' : 'pacienți'),
+            _CountTile(icon: Symbols.group_rounded, value: '${all.length}', label: all.length == 1 ? tr('pacient') : tr('pacienți')),
             _CountTile(
               icon: Symbols.priority_high_rounded,
               value: '${all.where((s) => s.needsAttention).length}',
-              label: 'de urmărit',
+              label: tr('de urmărit'),
               warn: all.any((s) => s.needsAttention),
             ),
           ],
@@ -112,14 +117,14 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           OutlinedButton.icon(
             onPressed: () => _addPatient(context),
             icon: const Icon(Symbols.person_add_rounded),
-            label: const Text('Adaugă pacient cu codul lui'),
+            label: Text(tr('Adaugă pacient cu codul lui')),
           ),
         ],
         const SizedBox(height: 12),
         TextField(
           onChanged: (v) => setState(() => _query = v),
           style: const TextStyle(fontSize: 17),
-          decoration: const InputDecoration(hintText: 'Caută pacient…', prefixIcon: Icon(Symbols.search_rounded)),
+          decoration: InputDecoration(hintText: tr('Caută pacient…'), prefixIcon: Icon(Symbols.search_rounded)),
         ),
         if (async.isLoading && all.isEmpty)
           const Padding(
@@ -130,8 +135,8 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           AppCard(
             child: EmptyState(
               icon: Symbols.cloud_off_rounded,
-              text: 'Nu am putut încărca pacienții. Verifică internetul și încearcă din nou.',
-              actionLabel: 'Încearcă din nou',
+              text: tr('Nu am putut încărca pacienții. Verifică internetul și încearcă din nou.'),
+              actionLabel: tr('Încearcă din nou'),
               onAction: () => ref.invalidate(patientSummariesProvider),
             ),
           ),
@@ -139,24 +144,27 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           AppCard(
             child: EmptyState(
               icon: Symbols.group_rounded,
-              text: 'Nu ai pacienți în listă. Cere pacientului codul din Setări › Profil.',
-              actionLabel: ref.watch(clinicProvider).canLink ? 'Adaugă pacient' : null,
+              text: tr('Nu ai pacienți în listă. Cere pacientului codul din Setări › Profil.'),
+              actionLabel: ref.watch(clinicProvider).canLink ? tr('Adaugă pacient') : null,
               onAction: () => _addPatient(context),
             ),
           ),
         if (attention.isNotEmpty) ...[
-          const Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel('Necesită atenție')),
+          Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(tr('Necesită atenție'))),
           for (final s in attention) ...[_card(s, wide), const SizedBox(height: 10)],
         ],
         if (others.isNotEmpty) ...[
-          Padding(padding: const EdgeInsets.fromLTRB(4, 14, 4, 8), child: SectionLabel(attention.isEmpty ? 'Pacienți' : 'Ceilalți')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
+            child: SectionLabel(attention.isEmpty ? tr('Pacienți') : tr('Ceilalți')),
+          ),
           for (final s in others) ...[_card(s, wide), const SizedBox(height: 10)],
         ],
         if (!async.isLoading && shown.isEmpty && q.isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
-              'Niciun pacient nu se potrivește cu „$_query”.',
+              tr('Niciun pacient nu se potrivește cu „{0}”.', [_query]),
               textAlign: TextAlign.center,
               style: TextStyle(color: AppColors.textMuted, fontSize: 16),
             ),
@@ -229,13 +237,16 @@ class PatientCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final s = summary;
     final p = s.patient;
     final values = [for (final v in s.daily) ?v];
     final sev = s.mean7 == null ? null : Severity.fromIndex(s.mean7!.round());
     final subtitle = s.reasons.isNotEmpty
         ? s.reasons.join(' · ')
-        : (p.local ? 'date de pe acest telefon' : (s.adherence7 == null ? 'stabil' : 'stabil · aderență ${s.adherence7} %'));
+        : (p.local
+              ? tr('date de pe acest telefon')
+              : (s.adherence7 == null ? tr('stabil') : tr('stabil · aderență {0} %', [s.adherence7])));
     return AppCard(
       padding: EdgeInsets.zero,
       color: selected ? AppColors.accentSoft : null,
@@ -270,9 +281,9 @@ class PatientCard extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               if (values.length >= 2)
-                TrendChart(values: values, threshold: p.threshold, height: 44, semanticsLabel: 'Tendința pe 14 zile')
+                TrendChart(values: values, threshold: p.threshold, height: 44, semanticsLabel: tr('Tendința pe 14 zile'))
               else
-                Text('Fără date recente', style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+                Text(tr('Fără date recente'), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
               if (s.mean7 != null) ...[
                 const SizedBox(height: 8),
                 Wrap(
@@ -281,7 +292,7 @@ class PatientCard extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      'Indice mediu: ${s.mean7!.round()}',
+                      tr('Indice mediu: {0}', [s.mean7!.round()]),
                       style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, fontFeatures: tabular),
                     ),
                     SeverityChip(sev!),
@@ -317,7 +328,7 @@ class PatientCard extends StatelessWidget {
                   ),
                 ),
               if (s.lastData != null && !s.needsAttention)
-                Text('ultimele date: ${Fmt.dayAndTime(s.lastData!)}', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Text(tr('ultimele date: {0}', [Fmt.dayAndTime(s.lastData!)]), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
             ],
           ),
         ),
@@ -362,13 +373,17 @@ class _AddPatientDialogState extends ConsumerState<_AddPatientDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return AlertDialog(
-      title: const Text('Adaugă pacient'),
+      title: Text(tr('Adaugă pacient')),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Pacientul găsește codul în aplicația lui, la Setări › Profil.', style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+          Text(
+            tr('Pacientul găsește codul în aplicația lui, la Setări › Profil.'),
+            style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _code,
@@ -376,17 +391,17 @@ class _AddPatientDialogState extends ConsumerState<_AddPatientDialog> {
             textCapitalization: TextCapitalization.characters,
             autocorrect: false,
             style: const TextStyle(fontSize: 22, letterSpacing: 2, fontWeight: FontWeight.w800),
-            decoration: InputDecoration(labelText: 'Codul pacientului', hintText: 'K7P-3QX', errorText: _error, errorMaxLines: 3),
+            decoration: InputDecoration(labelText: tr('Codul pacientului'), hintText: 'K7P-3QX', errorText: _error, errorMaxLines: 3),
             onSubmitted: (_) => _submit(),
           ),
         ],
       ),
       actions: [
-        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: const Text('Renunță')),
+        TextButton(onPressed: _busy ? null : () => Navigator.pop(context, false), child: Text(tr('Renunță'))),
         FilledButton(
           style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
           onPressed: _busy ? null : _submit,
-          child: Text(_busy ? 'Se caută…' : 'Adaugă'),
+          child: Text(_busy ? tr('Se caută…') : tr('Adaugă')),
         ),
       ],
     );

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/glove_source.dart';
 import '../../core/tests.dart';
@@ -33,6 +34,7 @@ class TestPickerScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
     final last = ref.watch(lastResultsProvider).value ?? const {};
     final connected = ref.watch(connectionProvider).value == GloveConnection.connected && !ref.watch(liveProvider).stale;
 
@@ -42,7 +44,7 @@ class TestPickerScreen extends ConsumerWidget {
         return;
       }
       if (tests.any((t) => t.needsGlove) && !connected) {
-        showMessage('Conectează mănușa ca să faci testul. Tapping pe ecran și testul vocal merg și fără ea.');
+        showMessage(tr('Conectează mănușa ca să faci testul. Tapping pe ecran și testul vocal merg și fără ea.'));
         return;
       }
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => TestRunnerScreen(tests: tests)));
@@ -50,7 +52,7 @@ class TestPickerScreen extends ConsumerWidget {
 
     Future<void> free() async {
       if (!connected) {
-        showMessage('Conectează mănușa ca să înregistrezi.');
+        showMessage(tr('Conectează mănușa ca să înregistrezi.'));
         return;
       }
       await ref.read(sessionProvider.notifier).start();
@@ -62,27 +64,31 @@ class TestPickerScreen extends ConsumerWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
           children: [
-            const BackHeader(title: 'Ce verificăm azi?', subtitle: 'Evaluarea completă sau un singur test'),
+            BackHeader(title: tr('Ce verificăm azi?'), subtitle: tr('Evaluarea completă sau un singur test')),
             const SizedBox(height: 16),
             _AssessmentCard(last: last, onStart: () => run(TestKind.assessment)),
             const SizedBox(height: 18),
-            const Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionLabel('Sau un singur test')),
+            Padding(padding: EdgeInsets.symmetric(horizontal: 4), child: SectionLabel(tr('Sau un singur test'))),
             const SizedBox(height: 10),
             // În browser, testul vocal nu poate ajunge la serverul de pe calculator (pagina e https, serverul http).
             for (final t in TestKind.values.where((t) => !(kIsWeb && t.isVoice))) ...[
               _TestRow(
                 icon: testIcon(t),
                 title: t.title,
-                subtitle:
-                    '${t.seconds} s · ${last[t] == null ? (t.needsGlove ? 'cu mănușa' : 'merge și fără mănușă') : 'ultima dată: ${formatTestValue(t, last[t]!.value)}'}',
+                subtitle: tr('{0} s · {1}', [
+                  t.seconds,
+                  last[t] == null
+                      ? (t.needsGlove ? tr('cu mănușa') : tr('merge și fără mănușă'))
+                      : tr('ultima dată: {0}', [formatTestValue(t, last[t]!.value)]),
+                ]),
                 onTap: () => run([t]),
               ),
               const SizedBox(height: 10),
             ],
             _TestRow(
               icon: Symbols.radio_button_checked_rounded,
-              title: 'Înregistrare liberă',
-              subtitle: 'cât vrei · cu note și momente marcate',
+              title: tr('Înregistrare liberă'),
+              subtitle: tr('cât vrei · cu note și momente marcate'),
               onTap: free,
             ),
           ],
@@ -100,10 +106,14 @@ class _AssessmentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final tremor = [for (final t in TestKind.assessment.where((t) => t.isTremor)) last[t]?.value].whereType<double>().toList();
     final lastLine = tremor.isEmpty
-        ? 'Prima evaluare: durează cam 3 minute.'
-        : 'Ultima: tremor ${(tremor.reduce((a, b) => a + b) / tremor.length).round()} · ${Severity.fromIndex((tremor.reduce((a, b) => a + b) / tremor.length).round()).label}';
+        ? tr('Prima evaluare: durează cam 3 minute.')
+        : tr('Ultima: tremor {0} · {1}', [
+            (tremor.reduce((a, b) => a + b) / tremor.length).round(),
+            Severity.fromIndex((tremor.reduce((a, b) => a + b) / tremor.length).round()).label,
+          ]);
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(gradient: AppColors.gradient, borderRadius: BorderRadius.circular(26), boxShadow: AppShadows.button),
@@ -112,25 +122,25 @@ class _AssessmentCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'EVALUARE COMPLETĂ',
+                  tr('EVALUARE COMPLETĂ'),
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1, color: Colors.white),
                 ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(999)),
-                child: const Text(
-                  'recomandat zilnic',
+                child: Text(
+                  tr('recomandat zilnic'),
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 10),
-          const Text(
-            '4 teste · aproximativ 3 minute',
+          Text(
+            tr('4 teste · aproximativ 3 minute'),
             style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: Colors.white, height: 1.2),
           ),
           const SizedBox(height: 10),
@@ -169,7 +179,7 @@ class _AssessmentCard extends StatelessWidget {
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
-                          'Începe evaluarea',
+                          tr('Începe evaluarea'),
                           style: TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w800,
