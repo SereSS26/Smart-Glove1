@@ -156,6 +156,21 @@ class _ScanScreenState extends State<ScanScreen> {
                 ),
               )
             else ...[
+              GradientButton(label: tr('Fă o poză'), icon: Symbols.photo_camera_rounded, onPressed: () => _pick(ImageSource.camera)),
+              const SizedBox(height: 12),
+              OutlineBigButton(
+                icon: Symbols.photo_library_rounded,
+                title: tr('Alege din galerie'),
+                subtitle: tr('o poză făcută deja'),
+                onPressed: () => _pick(ImageSource.gallery),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const ImportTextScreen())),
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+                child: Text(tr('Introdu textul manual')),
+              ),
+              const SizedBox(height: 12),
               AppCard(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,21 +211,6 @@ class _ScanScreenState extends State<ScanScreen> {
                 ),
               ],
               const SizedBox(height: 18),
-              GradientButton(label: tr('Fă o poză'), icon: Symbols.photo_camera_rounded, onPressed: () => _pick(ImageSource.camera)),
-              const SizedBox(height: 12),
-              OutlineBigButton(
-                icon: Symbols.photo_library_rounded,
-                title: tr('Alege din galerie'),
-                subtitle: tr('o poză făcută deja'),
-                onPressed: () => _pick(ImageSource.gallery),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const ImportTextScreen())),
-                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-                child: Text(tr('Introdu textul manual')),
-              ),
-              const SizedBox(height: 12),
               if (kIsWeb)
                 Text(
                   tr('La prima citire, browserul descarcă modelul. Fotografia rămâne pe dispozitiv.'),
