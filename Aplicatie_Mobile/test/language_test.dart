@@ -59,6 +59,12 @@ void main() {
       await tester.ensureVisible(option);
       await tester.tap(option);
       await tester.pumpAndSettle();
+      // Asset bundles may decode larger catalogs on a platform isolate.
+      for (var attempt = 0; prefs.getString('ui.language') != code && attempt < 30; attempt++) {
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 40)));
+        await tester.pump(const Duration(milliseconds: 40));
+      }
+      await tester.pumpAndSettle();
       expect(prefs.getString('ui.language'), code);
       expect(find.text(tr('Monitorizarea mâinii, pas cu pas')), findsOneWidget);
       expect(find.text(tr('Intră')), findsOneWidget);

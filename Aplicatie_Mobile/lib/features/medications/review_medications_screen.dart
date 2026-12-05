@@ -62,8 +62,9 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
       ref.read(patientTabProvider.notifier).go(Tabs.reminders);
       showMessage(chosen.length == 1 ? tr('Am adăugat {0}.', [chosen.first.title]) : tr('Am adăugat {0} medicamente.', [chosen.length]));
     } catch (e) {
-      if (mounted)
+      if (mounted) {
         setState(() => _error = e is MedicationSaveException ? e.message : tr('Nu am putut salva medicamentele. Încearcă din nou.'));
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

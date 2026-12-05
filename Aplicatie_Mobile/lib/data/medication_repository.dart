@@ -192,8 +192,9 @@ String medicationIdentity(Medication m) =>
 
 void validateMedication(Medication m) {
   if (m.name.trim().isEmpty) throw const MedicationSaveException('Scrie denumirea medicamentului.');
-  if (!m.dose.isFinite || m.dose < 0 || !m.stock.isFinite || (m.stock < 0 && m.stock != -1))
+  if (!m.dose.isFinite || m.dose < 0 || !m.stock.isFinite || (m.stock < 0 && m.stock != -1)) {
     throw MedicationSaveException(tr('Verifică doza și stocul.'));
+  }
   if (m.times.isEmpty || m.times.length > 8) throw MedicationSaveException(tr('Alege între 1 și 8 ore pe zi.'));
   if (m.times.any((t) => !RegExp(r'^(?:[01]\d|2[0-3]):[0-5]\d$').hasMatch(t)) || sortTimes(m.times).length != m.times.length) {
     throw MedicationSaveException(tr('Alege ore valide și diferite pentru fiecare doză.'));
