@@ -19,7 +19,7 @@ Agentul coordonator integrează modificările, verifică platformele și public�
 - [x] Login verificat pe baza Supabase pentru ambele roluri; medicul poate citi numai pacienții asociați și evoluția lor.
 - [x] Doi senzori vizibili în aplicație și export; fără comandă de motor în firmware sau aplicație.
 - [x] Analiză statică și teste automate pentru funcțiile afectate.
-- [ ] Build web, Android și verificarea build-ului iOS, cu limitările de semnare documentate.
+- [x] Build web, Android și verificarea build-ului iOS, cu limitările de semnare documentate.
 - [ ] Verificarea vizuală și funcțională a aplicației web.
 - [ ] Automatizare GitHub pentru teste/build/publicarea pe Pages și link de încercare în README.
 - [ ] Rezultate și limite consemnate în documentație.
@@ -41,6 +41,8 @@ Agentul coordonator integrează modificările, verifică platformele și public�
 - `pio run -e glove`: firmware ESP32 compilat pentru doi senzori, fără motor. Nu s-a încărcat pe hardware și nu s-a efectuat o probă fizică.
 - Build web release: trecut; pornire verificată într-un browser Chromium izolat, fără erori JavaScript sau resurse lipsă. Loginul pacientului din interfața web a fost verificat pe baza reală.
 - Build APK release: trecut. APK-ul folosește semnarea de test existentă, potrivită pentru încercare, nu pentru publicare în Google Play.
+- Build iOS simulator: `xcodebuild` a încheiat cu `BUILD SUCCEEDED`; aplicația conține arhitecturile arm64 și x86_64, minimum iOS 15.5. Outputul generat este păstrat în cache local pentru a evita metadatele iCloud.
+- Verificare GitHub pe checkout curat: analiza și cele 139 de teste au trecut pe Linux. Linkul local către outputul temporar iOS a fost exclus din versionare pentru portabilitate.
 - Capturile din `Aplicatie_Mobile/screenshots/accessibility/` au fost generate și inspectate, inclusiv pacient/medic la 320 px și text 200%.
 
 ## Limite de validare
