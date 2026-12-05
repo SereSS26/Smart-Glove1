@@ -52,7 +52,7 @@ class _BarPainter extends CustomPainter {
       text: TextSpan(
         text: s,
         style: TextStyle(
-          fontFamily: 'Atkinson',
+          fontFamily: UiMessages.fontFamily,
           fontSize: size,
           color: color ?? AppColors.textMuted,
           fontWeight: bold ? FontWeight.w800 : FontWeight.w400,

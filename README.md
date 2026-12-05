@@ -2,7 +2,7 @@
 
 O aplicație pentru persoanele cu Parkinson și medicii lor, disponibilă în opt limbi. Pacientul urmărește tremorul mâinii, își organizează medicamentele și păstrează un istoric al sesiunilor. Medicul poate deschide fișa unui pacient și urmări schimbările de la o săptămână la alta.
 
-[**Deschide aplicația**](https://seress26.github.io/Smart-Glove1/) · [Vezi prezentarea video](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) · [Descarcă pentru Android](https://github.com/SereSS26/Smart-Glove1/releases/download/v0.4.0-test/Manusa-test.apk)
+[**Deschide aplicația**](https://seress26.github.io/Smart-Glove1/) · [Vezi prezentarea video](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) · [Descarcă pentru Android](https://github.com/SereSS26/Smart-Glove1/releases/download/v0.4.0-test/Smart-Glove-test.apk)
 
 [![Redă prezentarea Smart Glove. Ecranul pacientului cu o sesiune simulată, indicele de tremor și doi senzori flex.](docs/media/prezentare.jpg)](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4)
 
@@ -31,7 +31,7 @@ Din **Remindere**, poți adăuga un medicament în patru moduri.
 | Ce ai la îndemână | Ce faci în aplicație |
 |---|---|
 | O cutie cu un cod | Fotografiezi codul QR, DataMatrix sau codul de bare. Aplicația verifică identificatorul și îl caută într-un catalog local restrâns de opt produse. |
-| O cutie cu etichetă | Fotografiezi denumirea și concentrația. Recunoașterea textului pregătește detaliile pentru verificare. |
+| O cutie cu etichetă | Fotografiezi denumirea și concentrația. Aplicația propune denumirea și o notiță. Copiezi concentrația de pe etichetă în câmpul de verificare. |
 | Rețeta medicului | Fotografiezi rețeta sau alegi o imagine din galerie. Verifici fiecare denumire citită. Dacă scrisul e greu de descifrat, poți corecta rezultatul sau introduce manual medicamentul. |
 | Doar denumirea | O scrii direct. Poți adăuga și o notiță. |
 

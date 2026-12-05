@@ -44,7 +44,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     sqfliteFfiInit();
     final db = await tester.runAsync(() => AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi));
-    addTearDown(() => db!.close());
+
     await tester.pumpWidget(
       ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs), databaseProvider.overrideWithValue(db!)], child: const ManusaApp()),
     );
@@ -56,7 +56,8 @@ void main() {
       await tester.tap(picker);
       await tester.pumpAndSettle();
       final option = find.widgetWithText(ListTile, UiMessages.names[code]!);
-      await tester.ensureVisible(option);
+      await Scrollable.ensureVisible(tester.element(option), alignment: 0.5);
+      await tester.pumpAndSettle();
       await tester.tap(option);
       await tester.pumpAndSettle();
       // Asset bundles may decode larger catalogs on a platform isolate.
@@ -70,10 +71,15 @@ void main() {
       expect(find.text(tr('Intră')), findsOneWidget);
       expect(Directionality.of(tester.element(picker)), code == 'ar' ? TextDirection.rtl : TextDirection.ltr);
     }
-    await UiMessages.load('en');
-    await prefs.setString('ui.language', 'en');
-    await UiMessages.load('ro');
-    await UiMessages.load(prefs.getString('ui.language')!);
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(() => db!.close());
+  });
+
+  test('the saved language can be restored before the widget tree is created', () async {
+    SharedPreferences.setMockInitialValues({'ui.language': 'en'});
+    final saved = (await SharedPreferences.getInstance()).getString('ui.language')!;
+    await UiMessages.load(saved);
+    addTearDown(() => UiMessages.load('ro'));
     expect(tr('Intră'), 'Sign in');
   });
 }

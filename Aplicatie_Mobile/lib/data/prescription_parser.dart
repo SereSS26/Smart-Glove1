@@ -1,3 +1,4 @@
+import '../l10n/messages.dart';
 import 'medications.dart';
 
 /// Un medicament citit dintr-o rețetă sau dintr-un mesaj. [uncertain] spune ce trebuie verificat cu ochii.
@@ -12,6 +13,7 @@ class ParsedMed {
     this.days,
     Set<String>? uncertain,
     this.source = '',
+    this.suggestedNote = '',
   }) : uncertain = uncertain ?? {};
 
   String name;
@@ -26,11 +28,15 @@ class ParsedMed {
   /// Durata tratamentului în zile, dacă scrie.
   int? days;
 
-  /// 'name', 'dose', 'times', 'stock'.
+  /// 'name', 'strength', 'dose', 'times', 'stock'.
   final Set<String> uncertain;
 
   /// Rândul (sau rândurile) din care a fost citit.
   String source;
+
+  /// Only the product label, never the whole image, patient header or source URL.
+  /// The review screen exposes the resulting note for correction before saving.
+  String suggestedNote;
 
   Medication toMedication({int color = 0, DateTime? now}) {
     final qty = quantity;
@@ -43,7 +49,10 @@ class ParsedMed {
       stock: qty?.toDouble() ?? -1,
       packSize: qty ?? 0,
       color: color,
-      note: days == null ? '' : 'timp de $days zile',
+      note: [
+        if (suggestedNote.trim().isNotEmpty) tr('Citit din: „{0}”', [suggestedNote.trim()]),
+        if (days != null) tr('timp de {0} zile', [days]),
+      ].join(' · '),
       createdAt: now ?? DateTime.now(),
     );
   }
@@ -343,6 +352,7 @@ List<ParsedMed> parsePrescription(String text) {
     out.add(med);
   }
   for (final m in out) {
+    m.suggestedNote = [m.name, m.strength].where((part) => part.isNotEmpty).join(' ');
     if (m.uncertain.contains('_noTimes')) {
       m.uncertain
         ..remove('_noTimes')
@@ -435,10 +445,20 @@ List<ParsedMed> parseMedicinePackage(String text) {
       med.days = null;
       med.uncertain.addAll({'name', 'dose', 'times', 'stock'});
       med.source = 'Text citit de pe cutie, identificare neverificată.\n${med.source}';
+      markOcrProposal(med);
       candidates.add(med);
     }
   }
   return candidates.take(5).toList();
+}
+
+/// OCR can confuse digits even at high overall confidence. Keep the original
+/// transcription for review, but require a person to enter the printed strength.
+/// A checked GTIN does not use this path and retains its verified product label.
+void markOcrProposal(ParsedMed med) {
+  med.strength = '';
+  med.suggestedNote = med.name;
+  med.uncertain.addAll({'name', 'strength'});
 }
 
 bool _packageNoise(String line) => RegExp(

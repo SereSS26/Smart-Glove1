@@ -61,7 +61,13 @@ class LanguagePicker extends ConsumerWidget {
           ),
         );
         if (chosen != null && chosen != current && context.mounted) {
-          await ref.read(languageProvider.notifier).select(chosen);
+          try {
+            await ref.read(languageProvider.notifier).select(chosen);
+          } catch (_) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('Limba nu s-a putut încărca. Încearcă din nou.'))));
+            }
+          }
         }
       },
     );

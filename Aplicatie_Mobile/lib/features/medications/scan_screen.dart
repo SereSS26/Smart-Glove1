@@ -101,8 +101,9 @@ class _ScanScreenState extends State<ScanScreen> {
         if (!unclear) found = _package ? parseMedicinePackage(text) : parsePrescription(text);
         // OCR is a transcription, not a confirmed medicine identity.
         for (final med in found) {
-          med.uncertain.add('name');
+          markOcrProposal(med);
         }
+        origin = tr('fotografie · concentrație de completat manual');
       }
     } catch (_) {
       if (mounted) setState(() => _error = tr('Nu am putut citi poza. Încearcă una mai clară sau introdu textul manual.'));

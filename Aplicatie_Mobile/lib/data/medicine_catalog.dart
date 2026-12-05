@@ -59,6 +59,7 @@ class MedicineIdentity {
     dose: 0,
     times: const [],
     uncertain: {'name', 'dose', 'times', 'stock'},
+    suggestedNote: '$label · $maker',
     source:
         'Identificare după cod; verifică denumirea pe cutie.\n$label · $maker · ambalaj $units ${form.plural}.\nSursă: Dr.Max România, verificată la 05.12.2026.\n$sourceUrl',
   );

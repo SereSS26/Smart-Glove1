@@ -4,6 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show BuildContext, Localizations;
 import 'package:intl/intl.dart';
 
+import 'document_language.dart';
+
 /// Catalogs contain only interface copy. Arguments (names, notes, numbers)
 /// are inserted after lookup and never used as translation input.
 abstract final class UiMessages {
@@ -21,6 +23,7 @@ abstract final class UiMessages {
   static const scriptFonts = {'zh': 'NotoSansSC', 'ja': 'NotoSansJP', 'ar': 'NotoSansArabic'};
 
   static String language = 'ro';
+  static String get fontFamily => scriptFonts[language] ?? 'Atkinson';
   static Map<String, String> _catalog = const {};
   static int _request = 0;
 
@@ -34,6 +37,7 @@ abstract final class UiMessages {
     _catalog = catalog;
     language = code;
     Intl.defaultLocale = code;
+    setDocumentLanguage(code);
     return true;
   }
 }

@@ -1,4 +1,4 @@
-name: Verify and publish Mănușa
+name: Verify and publish Smart Glove
 
 on:
   pull_request:

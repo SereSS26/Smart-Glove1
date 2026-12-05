@@ -57,3 +57,5 @@ Notificările de licență sunt păstrate alături de fișierele distribuite în
 Salvează [imaginea demonstrativă](media/exemplu-scanare.png) și alege-o din galerie în fluxul de scanare a cutiei. Codul este GS1 Digital Link pentru intrarea Madopar din catalogul de mai sus. Este un exemplu de identificare, fără doză sau ore de administrare prestabilite.
 
 Testele catalogului și ale parsării, precum și verificările pe imaginile de probă, se găsesc în `Aplicatie_Mobile/test/`. Pentru comportamentul complet pe un telefon rămân necesare camera, permisiunile și o probă cu ambalajul fizic.
+
+La citirea unei fotografii prin OCR, câmpul de concentrație rămâne liber. Unele cifre de pe ambalaj pot fi confundate. Pacientul poate transcrie concentrația de pe original și corecta notița înainte de salvare. Un cod GTIN recunoscut poate completa concentrația din catalogul verificat.
