@@ -72,7 +72,7 @@ void main() {
       expect(Directionality.of(tester.element(picker)), code == 'ar' ? TextDirection.rtl : TextDirection.ltr);
     }
     await tester.pumpWidget(const SizedBox());
-    await tester.runAsync(() => db!.close());
+    await tester.runAsync(db.close);
   });
 
   test('the saved language can be restored before the widget tree is created', () async {
