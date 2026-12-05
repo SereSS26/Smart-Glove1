@@ -44,7 +44,7 @@ Pentru resetarea parolei, în Supabase → Authentication → URL Configuration 
 flutter build apk --release --dart-define-from-file=config/supabase.json
 ```
 
-APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`; workflow-ul îl păstrează ca artifact `Manusa-Android-test`. Versiunea de test folosește cheia debug existentă; publicarea în Google Play necesită un keystore de release păstrat în afara repository-ului.
+APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`; workflow-ul îl păstrează ca artifact `Manusa-Android-test`. Artifactele CI folosesc cheia de test a runnerului, care poate diferi între execuții. APK-ul publicat în [v0.3.0-test](https://github.com/SereSS26/Smart-Glove1/releases/tag/v0.3.0-test) a fost resemnat local cu cheia debug existentă, după compilarea în CI; cheia privată nu a fost trimisă în GitHub. Publicarea în Google Play necesită un keystore de release păstrat în afara repository-ului.
 
 Pentru mănușă, telefonul și ESP32 se conectează la aceeași rețea Wi-Fi. USB prin `tools/usb_bridge.py` folosește `adb reverse` și este disponibil pe Android. Bluetooth rămâne implementat pentru compatibilitate, însă fluxul principal oferă Wi-Fi/USB. Firmware-ul și protocolul sunt descrise în [HARDWARE.md](HARDWARE.md).
 
@@ -52,7 +52,7 @@ Android permite HTTP pentru serverul vocal local cu adresă IP dinamică. Autent
 
 ## iOS
 
-Proiectul include permisiuni Bluetooth, microfon, cameră, galerie și rețea locală. Ținta minimă a Podfile este iOS 15.5, cerută de integrarea ML Kit. Sunt activate în `permission_handler` permisiunile pentru microfon și Bluetooth.
+Pentru compilare sunt necesare macOS, Xcode și CocoaPods. Proiectul include permisiuni Bluetooth, microfon, cameră, galerie și rețea locală. Ținta minimă a Podfile este iOS 15.5, cerută de integrarea ML Kit. Sunt activate în `permission_handler` permisiunile pentru microfon și Bluetooth.
 
 Dacă proiectul este în Desktop/iCloud, rulează întâi `bash tool/prepare_ios_build.sh`. Scriptul păstrează artefactele existente și mută numai outputul iOS în cache local, în afara iCloud. Metadatele Finder adăugate automat în folderele sincronizate pot face să eșueze chiar și semnarea internă a unui build de simulator.
 

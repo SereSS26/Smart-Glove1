@@ -20,9 +20,9 @@ Agentul coordonator integrează modificările, verifică platformele și public�
 - [x] Doi senzori vizibili în aplicație și export; fără comandă de motor în firmware sau aplicație.
 - [x] Analiză statică și teste automate pentru funcțiile afectate.
 - [x] Build web, Android și verificarea build-ului iOS, cu limitările de semnare documentate.
-- [ ] Verificarea vizuală și funcțională a aplicației web.
-- [ ] Automatizare GitHub pentru teste/build/publicarea pe Pages și link de încercare în README.
-- [ ] Rezultate și limite consemnate în documentație.
+- [x] Verificarea vizuală și funcțională a aplicației web.
+- [x] Automatizare GitHub pentru teste/build/publicarea pe Pages și link de încercare în README.
+- [x] Rezultate și limite consemnate în documentație.
 
 ## Decizii de implementare
 
@@ -42,8 +42,18 @@ Agentul coordonator integrează modificările, verifică platformele și public�
 - Build web release: trecut; pornire verificată într-un browser Chromium izolat, fără erori JavaScript sau resurse lipsă. Loginul pacientului din interfața web a fost verificat pe baza reală.
 - Build APK release: trecut. APK-ul folosește semnarea de test existentă, potrivită pentru încercare, nu pentru publicare în Google Play.
 - Build iOS simulator: `xcodebuild` a încheiat cu `BUILD SUCCEEDED`; aplicația conține arhitecturile arm64 și x86_64, minimum iOS 15.5. Outputul generat este păstrat în cache local pentru a evita metadatele iCloud.
+- Aplicația iOS a fost instalată și lansată în simulator iPhone 17 Pro / iOS 26.5; ecranul de autentificare a fost inspectat și jurnalul nu a raportat erori Flutter la pornire. Aceasta nu este o probă pe telefon fizic.
 - Verificare GitHub pe checkout curat: analiza și cele 139 de teste au trecut pe Linux. Linkul local către outputul temporar iOS a fost exclus din versionare pentru portabilitate.
 - Capturile din `Aplicatie_Mobile/screenshots/accessibility/` au fost generate și inspectate, inclusiv pacient/medic la 320 px și text 200%.
+- Smoke web complet: **PASS în Chromium și WebKit cu profil iPhone 13**. Login real Supabase pentru ambele roluri, Live cu ambii senzori simulați, graficele medicului pe 7/30/90 zile, zero erori runtime/console/HTTP. Actualizarea preferinței `threshold=60` a primit răspuns local în test, fără trimitere la server; nicio scriere clinică nu a fost executată.
+- Publicare GitHub Pages: trecută. **https://seress26.github.io/Smart-Glove1/** este legată din README și din câmpul Website al repository-ului. Fluxul complet pacient/medic a trecut și pe adresa publică.
+- [Workflow-ul final pe `main`](https://github.com/SereSS26/Smart-Glove1/actions/runs/47501973338): **toate joburile trecute** — analiză/teste, Android release, iOS release fără semnare Apple, web și deploy Pages.
+
+## Livrare
+
+Modificările au fost integrate în `main` prin [PR #3](https://github.com/SereSS26/Smart-Glove1/pull/3). Versiunea web se poate încerca direct pe iPhone, Android sau calculator. În login, „Pacient” și „Medic” deschid conturile publice de demonstrație; pentru date personale se folosește un cont propriu.
+
+[Release v0.3.0-test](https://github.com/SereSS26/Smart-Glove1/releases/tag/v0.3.0-test) conține APK-ul Android construit de workflow-ul final, resemnat local cu cheia de test existentă, și suma SHA-256. Semnăturile APK v2/v3, versiunea 0.3.0 (code 3) și compatibilitatea de la Android 7 (API 24) au fost verificate. Cheia privată nu a fost încărcată în repository sau în CI.
 
 ## Limite de validare
 
