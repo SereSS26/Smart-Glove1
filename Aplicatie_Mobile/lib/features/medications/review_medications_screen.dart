@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/prescription_parser.dart';
+import '../../data/medication_repository.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import '../reminders/exact_alarm_prompt.dart';
@@ -13,9 +15,10 @@ import '../reminders/medication_form.dart';
 
 /// „Verifică medicamentele”: după scanare sau import, nimic nu se salvează fără acest ecran.
 class ReviewMedicationsScreen extends ConsumerStatefulWidget {
-  const ReviewMedicationsScreen({super.key, required this.found});
+  const ReviewMedicationsScreen({super.key, required this.found, this.originLabel});
 
   final List<ParsedMed> found;
+  final String? originLabel;
 
   @override
   ConsumerState<ReviewMedicationsScreen> createState() => _ReviewMedicationsScreenState();
@@ -25,6 +28,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
   late final _meds = [for (var i = 0; i < widget.found.length; i++) widget.found[i].toMedication(color: i)];
   late final _keep = List<bool>.filled(widget.found.length, true);
   bool _saving = false;
+  String? _error;
 
   int get _count => [
     for (var i = 0; i < _meds.length; i++)
@@ -39,22 +43,35 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
   }
 
   Future<void> _save() async {
-    setState(() => _saving = true);
+    if (_saving || !_valid) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
     final chosen = [
       for (var i = 0; i < _meds.length; i++)
         if (_keep[i]) _meds[i],
     ];
-    await ref.read(remindersActionsProvider).saveAll(chosen);
-    if (!mounted) return;
-    await askExactAlarms(context, ref);
-    if (!mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    ref.read(patientTabProvider.notifier).go(Tabs.reminders);
-    showMessage(chosen.length == 1 ? 'Am adăugat ${chosen.first.title}.' : 'Am adăugat ${chosen.length} medicamente.');
+    try {
+      if (!await confirmMedicationSchedule(context, chosen) || !mounted) return;
+      await ref.read(remindersActionsProvider).saveAll(chosen);
+      if (!mounted) return;
+      await askExactAlarms(context, ref);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      ref.read(patientTabProvider.notifier).go(Tabs.reminders);
+      showMessage(chosen.length == 1 ? tr('Am adăugat {0}.', [chosen.first.title]) : tr('Am adăugat {0} medicamente.', [chosen.length]));
+    } catch (e) {
+      if (mounted)
+        setState(() => _error = e is MedicationSaveException ? e.message : tr('Nu am putut salva medicamentele. Încearcă din nou.'));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final n = widget.found.length;
     final anyUncertain = widget.found.any((m) => m.uncertain.isNotEmpty);
     return Scaffold(
@@ -62,7 +79,12 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
           children: [
-            BackHeader(title: n == 1 ? 'Am găsit un medicament' : 'Am găsit $n medicamente', subtitle: 'Verifică fiecare rând cu rețeta.'),
+            BackHeader(
+              title: n == 1 ? tr('Am găsit un medicament') : tr('Am găsit {0} medicamente', [n]),
+              subtitle: widget.originLabel == null
+                  ? tr('Confirmă denumirea, nota și programul înainte de salvare.')
+                  : tr('Citit din {0}. Confirmă denumirea și programul.', [widget.originLabel]),
+            ),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(14),
@@ -78,8 +100,10 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Aplicația poate citi greșit. Verifică întotdeauna cu rețeta.'
-                      '${anyUncertain ? '\nSemnul ! arată ce am citit nesigur.' : ''}',
+                      tr(
+                        'Aplicația poate citi greșit. Confirmă denumirea cu cutia și administrarea cu rețeta. Nu completăm automat orele.{0}',
+                        [anyUncertain ? tr('\nSemnul ! arată ce am citit nesigur.') : ''],
+                      ),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg, height: 1.35),
                     ),
                   ),
@@ -98,7 +122,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                           Checkbox(value: _keep[i], onChanged: (v) => setState(() => _keep[i] = v ?? false)),
                           Expanded(
                             child: Text(
-                              _keep[i] ? 'Îl adaug' : 'Nu îl adaug',
+                              _keep[i] ? tr('Îl adaug') : tr('Nu îl adaug'),
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w800,
@@ -119,7 +143,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        'Citit din: „${widget.found[i].source.trim()}”',
+                        tr('Citit din: „{0}”', [widget.found[i].source.trim()]),
                         style: TextStyle(fontSize: 14, color: AppColors.textMuted, fontStyle: FontStyle.italic),
                       ),
                     ],
@@ -127,9 +151,29 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                 ),
               ),
             ],
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_error!, style: TextStyle(color: AppColors.badFg, fontSize: 17)),
+                ),
+              ),
             const SizedBox(height: 24),
+            if (!_valid)
+              Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  tr('Completează denumirea și fiecare oră pentru medicamentele pe care le adaugi.'),
+                  style: TextStyle(fontSize: 17),
+                ),
+              ),
             GradientButton(
-              label: _count == 1 ? 'Salvează medicamentul' : 'Salvează $_count medicamente',
+              label: _saving
+                  ? tr('Se salvează…')
+                  : _count == 1
+                  ? tr('Salvează medicamentul')
+                  : tr('Salvează {0} medicamente', [_count]),
               icon: Symbols.check_rounded,
               onPressed: _valid && !_saving ? _save : null,
             ),
@@ -147,7 +191,7 @@ Future<void> openReview(BuildContext context, String text, {VoidCallback? onNoth
     if (onNothing != null) {
       onNothing();
     } else {
-      showMessage('Nu am găsit niciun medicament în text. Verifică textul sau adaugă manual.');
+      showMessage(tr('Nu am găsit niciun medicament în text. Verifică textul sau adaugă manual.'));
     }
     return;
   }

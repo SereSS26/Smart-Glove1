@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
@@ -58,13 +59,15 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final async = ref.watch(remindersDataProvider);
+    final scheduleError = ref.watch(reminderScheduleErrorProvider);
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
         Row(
           children: [
-            Expanded(child: Text(S.tabReminders, style: Theme.of(context).textTheme.headlineMedium)),
+            Expanded(child: Text(tr(S.tabReminders), style: Theme.of(context).textTheme.headlineMedium)),
             FilledButton.tonalIcon(
               onPressed: _add,
               style: FilledButton.styleFrom(
@@ -73,16 +76,32 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
                 foregroundColor: AppColors.accentDark,
               ),
               icon: const Icon(Symbols.add_rounded),
-              label: const Text('Adaugă', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              label: Text(tr('Adaugă'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ),
           ],
         ),
         const SizedBox(height: 12),
         if (kIsWeb) ...[
-          const AppCard(
+          AppCard(
             child: Text(
-              'Versiunea din browser nu trimite notificări. Orele dozelor rămân afișate aici.',
+              tr('Versiunea din browser nu trimite notificări. Orele dozelor rămân afișate aici.'),
               style: TextStyle(fontSize: 17, height: 1.4),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
+        if (scheduleError != null) ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(scheduleError, style: const TextStyle(fontSize: 17)),
+                const SizedBox(height: 10),
+                OutlinedButton(
+                  onPressed: () => ref.read(remindersActionsProvider).reschedule(),
+                  child: Text(tr('Reîncearcă notificările')),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -95,7 +114,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
               child: Center(child: CircularProgressIndicator()),
             ),
           ],
-          error: (e, _) => [AppCard(child: Text('Nu am putut citi reminderele: $e'))],
+          error: (e, _) => [
+            AppCard(child: Text(tr('Nu am putut citi reminderele: {0}', [e]))),
+          ],
         ),
       ],
     );
@@ -113,9 +134,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
           child: EmptyState(
             icon: Symbols.medication_rounded,
             text: kIsWeb
-                ? 'Adaugă medicamentele tale ca să vezi orele dozelor și stocul disponibil.'
-                : 'Adaugă medicamentele tale: îți amintim de fiecare doză și îți spunem când se termină cutia.',
-            actionLabel: 'Adaugă un medicament',
+                ? tr('Adaugă medicamentele tale ca să vezi orele dozelor și stocul disponibil.')
+                : tr('Adaugă medicamentele tale: îți amintim de fiecare doză și îți spunem când se termină cutia.'),
+            actionLabel: tr('Adaugă un medicament'),
             onAction: _add,
           ),
         ),
@@ -128,14 +149,14 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
       for (final m in d.lowStock) ...[_LowStockBanner(med: m, onBuy: () => _buy(m)), const SizedBox(height: 10)],
       Padding(
         padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-        child: SectionLabel(counted.isEmpty ? 'Azi' : 'Azi · $done din ${counted.length} făcute'),
+        child: SectionLabel(counted.isEmpty ? tr('Azi') : tr('Azi · {0} din {1} făcute', [done, counted.length])),
       ),
       AppCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: plan.isEmpty
             ? Padding(
                 padding: const EdgeInsets.symmetric(vertical: 14),
-                child: Text('Nimic programat azi.', style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
+                child: Text(tr('Nimic programat azi.'), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
               )
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -154,13 +175,13 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
                 ],
               ),
       ),
-      const Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel('Medicamentele mele')),
+      Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(tr('Medicamentele mele'))),
       if (d.meds.isEmpty)
         AppCard(
           child: EmptyState(
             icon: Symbols.medication_rounded,
-            text: 'Niciun medicament încă.',
-            actionLabel: 'Adaugă un medicament',
+            text: tr('Niciun medicament încă.'),
+            actionLabel: tr('Adaugă un medicament'),
             onAction: _add,
           ),
         ),
@@ -172,13 +193,13 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
         ),
         const SizedBox(height: 10),
       ],
-      const Padding(padding: EdgeInsets.fromLTRB(4, 10, 4, 8), child: SectionLabel('Alte remindere')),
+      Padding(padding: EdgeInsets.fromLTRB(4, 10, 4, 8), child: SectionLabel(tr('Alte remindere'))),
       SettingsGroup(
         children: [
           for (final r in d.reminders) _ReminderRow(reminder: r),
           NavRow(
             icon: Symbols.add_alert_rounded,
-            title: d.reminders.isEmpty ? 'Pune un reminder pentru testul zilnic' : 'Adaugă un reminder',
+            title: d.reminders.isEmpty ? tr('Pune un reminder pentru testul zilnic') : tr('Adaugă un reminder'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute<void>(
                 builder: (_) => ReminderEditScreen(kind: d.reminders.isEmpty ? ReminderKind.test : ReminderKind.other),
@@ -195,26 +216,26 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
     final m = e.med!;
     await ref.read(remindersActionsProvider).markTaken(m, e.at);
     showMessage(
-      'Am notat: ${m.title}, ${Fmt.time(DateTime.now())}.',
-      actionLabel: 'Anulează',
+      tr('Am notat: {0}, {1}.', [m.title, Fmt.time(DateTime.now())]),
+      actionLabel: tr('Anulează'),
       onAction: () => ref.read(remindersActionsProvider).undo(m, e.at),
     );
   }
 
   Future<void> _snooze(PlanEntry e) async {
     await ref.read(remindersActionsProvider).snooze(e.med!, e.at);
-    showMessage('Îți amintim din nou peste 10 minute.');
+    showMessage(tr('Îți amintim din nou peste 10 minute.'));
   }
 
   Future<void> _confirmUndo(PlanEntry e) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Anulezi bifa?'),
-        content: Text('${e.med!.title} de la ${e.time} redevine nebifat, iar doza se pune înapoi în stoc.'),
+        title: Text(tr('Anulezi bifa?')),
+        content: Text(tr('{0} de la {1} redevine nebifat, iar doza se pune înapoi în stoc.', [e.med!.title, e.time])),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Nu')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Da, anulează')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nu'))),
+          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Da, anulează'))),
         ],
       ),
     );
@@ -241,16 +262,16 @@ Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Ai cumpărat ${m.title}', style: Theme.of(c).textTheme.titleLarge),
+              Text(tr('Ai cumpărat {0}', [m.title]), style: Theme.of(c).textTheme.titleLarge),
               const SizedBox(height: 4),
-              Text('Acum ai ${Fmt.stock(m.stock)} ${m.form.plural}.', style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+              Text(tr('Acum ai {0} {1}.', [Fmt.stock(m.stock), m.form.plural]), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
               const SizedBox(height: 16),
               Center(
                 child: StepperField(
                   value: Fmt.stock(qty),
                   valueWidth: 80,
-                  minusLabel: 'Mai puține',
-                  plusLabel: 'Mai multe',
+                  minusLabel: tr('Mai puține'),
+                  plusLabel: tr('Mai multe'),
                   onMinus: qty > 1 ? () => set(() => qty -= 1) : null,
                   onPlus: () => set(() => qty += 1),
                 ),
@@ -263,7 +284,7 @@ Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
                 children: [
                   for (final n in [1, 2, 3])
                     ToggleChip(
-                      label: n == 1 ? 'o cutie (${m.packSize})' : '$n cutii (${m.packSize * n})',
+                      label: n == 1 ? tr('o cutie ({0})', [m.packSize]) : tr('{0} cutii ({1})', [n, m.packSize * n]),
                       selected: qty == m.packSize * n,
                       onTap: () => set(() => qty = (m.packSize * n).toDouble()),
                     ),
@@ -271,12 +292,12 @@ Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
               ),
               const SizedBox(height: 20),
               GradientButton(
-                label: 'Adaugă ${Fmt.stock(qty)} în stoc',
+                label: tr('Adaugă {0} în stoc', [Fmt.stock(qty)]),
                 icon: Symbols.add_shopping_cart_rounded,
                 onPressed: () async {
                   Navigator.pop(c);
                   await ref.read(remindersActionsProvider).addStock(m, qty);
-                  showMessage('Stocul de ${m.name} a crescut la ${Fmt.stock(m.stock + qty)}.');
+                  showMessage(tr('Stocul de {0} a crescut la {1}.', [m.name, Fmt.stock(m.stock + qty)]));
                 },
               ),
             ],
@@ -295,6 +316,7 @@ class _LowStockBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final days = med.daysLeft!.floor();
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
@@ -309,14 +331,19 @@ class _LowStockBanner extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              days <= 0 ? 'S-a terminat ${med.title}.' : 'Mai ai ${med.title} pentru ${days == 1 ? 'o zi' : '$days zile'}.',
+              days <= 0
+                  ? tr('S-a terminat {0}.', [med.title])
+                  : tr('Mai ai {0} pentru {1}.', [
+                      med.title,
+                      days == 1 ? tr('o zi') : tr('{0} zile', [days]),
+                    ]),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg),
             ),
           ),
           TextButton(
             onPressed: onBuy,
             child: Text(
-              'Am cumpărat',
+              tr('Am cumpărat'),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.warningFg),
             ),
           ),
@@ -345,6 +372,7 @@ class _PlanRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final e = entry;
     final m = e.med;
     final (IconData icon, Color color, bool fill) = switch (e.status) {
@@ -358,14 +386,14 @@ class _PlanRow extends StatelessWidget {
     };
     final title = m != null ? '${m.title} · ${m.doseShort}' : e.reminder!.title;
     final sub = switch (e.status) {
-      PlanStatus.done when m != null => 'luat la ${Fmt.time(e.doneAt ?? e.at)}',
-      PlanStatus.done => 'făcut azi',
-      PlanStatus.skipped => 'sărit',
-      PlanStatus.due when m != null => 'e ora acum',
-      PlanStatus.due => 'e timpul pentru test',
-      PlanStatus.snoozed => 'amânat până la ${Fmt.time(e.doneAt!)}',
-      PlanStatus.missed when m != null => 'nebifat',
-      PlanStatus.missed => 'nefăcut încă',
+      PlanStatus.done when m != null => tr('luat la {0}', [Fmt.time(e.doneAt ?? e.at)]),
+      PlanStatus.done => tr('făcut azi'),
+      PlanStatus.skipped => tr('sărit'),
+      PlanStatus.due when m != null => tr('e ora acum'),
+      PlanStatus.due => tr('e timpul pentru test'),
+      PlanStatus.snoozed => tr('amânat până la {0}', [Fmt.time(e.doneAt!)]),
+      PlanStatus.missed when m != null => tr('nebifat'),
+      PlanStatus.missed => tr('nefăcut încă'),
       _ => m?.note.isNotEmpty == true ? m!.note : null,
     };
     final muted = e.finished || e.status == PlanStatus.passed;
@@ -446,7 +474,7 @@ class _PlanRow extends StatelessWidget {
       children: [
         if (m != null && e.status == PlanStatus.done)
           Semantics(
-            hint: 'apasă ca să anulezi bifa',
+            hint: tr('apasă ca să anulezi bifa'),
             child: InkWell(onTap: onUndo, child: row),
           )
         else
@@ -462,24 +490,24 @@ class _PlanRow extends StatelessWidget {
                       OutlinedButton(
                         onPressed: onTaken,
                         style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
-                        child: const Text('Am luat totuși'),
+                        child: Text(tr('Am luat totuși')),
                       ),
                       TextButton(
                         onPressed: onSkip,
                         style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                        child: const Text('Sar peste'),
+                        child: Text(tr('Sar peste')),
                       ),
                     ],
                   )
                 : Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      GradientButton(label: 'Am luat', icon: Symbols.check_rounded, height: 56, onPressed: onTaken),
+                      GradientButton(label: tr('Am luat'), icon: Symbols.check_rounded, height: 56, onPressed: onTaken),
                       if (e.status == PlanStatus.due)
                         TextButton(
                           onPressed: onSnooze,
                           style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                          child: const Text('Amână 10 min'),
+                          child: Text(tr('Amână 10 min')),
                         ),
                     ],
                   ),
@@ -487,7 +515,7 @@ class _PlanRow extends StatelessWidget {
         if (actionable && e.isTest)
           Padding(
             padding: const EdgeInsets.only(left: 62, bottom: 12),
-            child: GradientButton(label: 'Fă testul', icon: Symbols.play_arrow_rounded, height: 56, onPressed: onTest),
+            child: GradientButton(label: tr('Fă testul'), icon: Symbols.play_arrow_rounded, height: 56, onPressed: onTest),
           ),
       ],
     );
@@ -503,9 +531,14 @@ class _MedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final m = med;
     final days = m.daysLeft;
-    final left = days == null ? '' : ' · ajunge ${days.floor() == 1 ? 'o zi' : '${days.floor()} zile'}';
+    final left = days == null
+        ? ''
+        : tr(' · ajunge {0}', [
+            days.floor() == 1 ? tr('o zi') : tr('{0} zile', [days.floor()]),
+          ]);
     return AppCard(
       padding: EdgeInsets.zero,
       child: Column(
@@ -525,7 +558,15 @@ class _MedCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(m.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                        Text('${m.doseShort} · ${m.times.join(', ')}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                        Text(
+                          tr('{0} · {1} {2}/zi · {3}', [
+                            m.doseShort,
+                            m.times.length,
+                            m.times.length == 1 ? tr('administrare') : tr('administrări'),
+                            m.times.join(', '),
+                          ]),
+                          style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                        ),
                       ],
                     ),
                   ),
@@ -534,25 +575,31 @@ class _MedCard extends StatelessWidget {
               ),
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
-            child: StockBar(fraction: m.stockFraction, low: m.lowStock),
-          ),
+          if (m.note.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Text(m.note, style: const TextStyle(fontSize: 17)),
+            ),
+          if (m.hasStock && m.packSize > 0)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+              child: StockBar(fraction: m.stockFraction, low: m.lowStock),
+            ),
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 4, 6, 6),
             child: Row(
               children: [
                 Expanded(
                   child: Text(
-                    '${Fmt.stock(m.stock)} buc.$left',
+                    m.hasStock ? tr('{0} buc.{1}', [Fmt.stock(m.stock), left]) : tr('Stoc necompletat'),
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.bad : AppColors.textMuted),
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: onBuy,
+                  onPressed: m.hasStock ? onBuy : onOpen,
                   style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                   icon: const Icon(Symbols.add_shopping_cart_rounded, size: 20),
-                  label: const Text('Am cumpărat'),
+                  label: Text(m.hasStock ? tr('Am cumpărat') : tr('Adaugă stoc')),
                 ),
               ],
             ),

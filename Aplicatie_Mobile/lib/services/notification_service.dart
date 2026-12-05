@@ -10,6 +10,7 @@ import 'package:sqflite/sqflite.dart';
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import '../l10n/messages.dart';
 import '../data/medication_repository.dart';
 import '../data/medications.dart';
 
@@ -33,10 +34,10 @@ class NotificationService {
 
   bool get ready => _ready;
 
-  static const _alerts = AndroidNotificationDetails(
+  static AndroidNotificationDetails get _alerts => AndroidNotificationDetails(
     'alerte_tremor',
-    'Alerte tremor',
-    channelDescription: 'Când tremorul trece de pragul ales',
+    tr('Alerte tremor'),
+    channelDescription: tr('Când tremorul trece de pragul ales'),
     importance: Importance.high,
     priority: Priority.high,
   );
@@ -44,36 +45,36 @@ class NotificationService {
   static AndroidNotificationDetails _android(NoteChannel c, {bool actions = false}) => switch (c) {
     NoteChannel.medications => AndroidNotificationDetails(
       'medicamente',
-      'Medicamente',
-      channelDescription: 'Ora fiecărei doze',
+      tr('Medicamente'),
+      channelDescription: tr('Ora fiecărei doze'),
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
       actions: actions
-          ? const [
-              AndroidNotificationAction(NoteAction.taken, 'Am luat', cancelNotification: true),
-              AndroidNotificationAction(NoteAction.snooze, 'Amână 10 min', cancelNotification: true),
+          ? [
+              AndroidNotificationAction(NoteAction.taken, tr('Am luat'), cancelNotification: true),
+              AndroidNotificationAction(NoteAction.snooze, tr('Amână 10 min'), cancelNotification: true),
             ]
           : null,
     ),
-    NoteChannel.tests => const AndroidNotificationDetails(
+    NoteChannel.tests => AndroidNotificationDetails(
       'teste',
-      'Teste',
-      channelDescription: 'Reminderul pentru testul zilnic',
+      tr('Teste'),
+      channelDescription: tr('Reminderul pentru testul zilnic'),
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
     ),
-    NoteChannel.stock => const AndroidNotificationDetails(
+    NoteChannel.stock => AndroidNotificationDetails(
       'stoc',
-      'Stoc medicamente',
-      channelDescription: 'Când un medicament e pe terminate',
+      tr('Stoc medicamente'),
+      channelDescription: tr('Când un medicament e pe terminate'),
       importance: Importance.defaultImportance,
     ),
-    NoteChannel.other => const AndroidNotificationDetails(
+    NoteChannel.other => AndroidNotificationDetails(
       'remindere',
-      'Alte remindere',
-      channelDescription: 'Remindere puse de tine',
+      tr('Alte remindere'),
+      channelDescription: tr('Remindere puse de tine'),
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
@@ -100,8 +101,8 @@ class NotificationService {
               DarwinNotificationCategory(
                 'dose',
                 actions: [
-                  DarwinNotificationAction.plain(NoteAction.taken, 'Am luat'),
-                  DarwinNotificationAction.plain(NoteAction.snooze, 'Amână 10 min'),
+                  DarwinNotificationAction.plain(NoteAction.taken, tr('Am luat')),
+                  DarwinNotificationAction.plain(NoteAction.snooze, tr('Amână 10 min')),
                 ],
               ),
             ],
@@ -161,9 +162,9 @@ class NotificationService {
     if (!_ready) return;
     await _plugin.show(
       id: 1,
-      title: 'Tremor peste prag',
-      body: 'Indicele de tremor a ajuns la $index (pragul tău: $threshold).',
-      notificationDetails: const NotificationDetails(android: _alerts, iOS: DarwinNotificationDetails()),
+      title: tr('Tremor peste prag'),
+      body: tr('Indicele de tremor a ajuns la {0} (pragul tău: {1}).', [index, threshold]),
+      notificationDetails: NotificationDetails(android: _alerts, iOS: const DarwinNotificationDetails()),
     );
   }
 
@@ -252,6 +253,18 @@ class NotificationService {
     );
   }
 
+  /// Ștergerea unui medicament scoate și dozele amânate, nu doar programul zilnic.
+  Future<void> cancelMedication(int medId) async {
+    if (!_ready) return;
+    for (var i = 0; i < 10; i++) {
+      await _plugin.cancel(id: 1000 + medId * 10 + i);
+    }
+    for (var hour = 0; hour < 24; hour++) {
+      await _plugin.cancel(id: 40000 + medId * 24 + hour);
+    }
+    await _plugin.cancel(id: 30000 + medId);
+  }
+
   /// Scoate notificarea de doză din bară (după „Am luat” în aplicație).
   Future<void> cancelDose(int medId, int timeIndex) async {
     if (!_ready) return;
@@ -329,7 +342,9 @@ Future<void> onBackgroundNotification(NotificationResponse r) async {
     final db = await openDatabase(p.join(await getDatabasesPath(), 'manusa.db'));
     final service = NotificationService();
     await service.init();
-    await handleDoseAction(tap, MedicationRepository(db), service);
+    final rows = await db.query('medications', columns: ['user_id'], where: 'id = ?', whereArgs: [tap.medId]);
+    if (rows.isEmpty) return;
+    await handleDoseAction(tap, MedicationRepository(db, userId: rows.first['user_id'] as String), service);
     await db.close();
   } catch (_) {
     // Dacă nu merge din fundal, doza rămâne nebifată și apare în aplicație.

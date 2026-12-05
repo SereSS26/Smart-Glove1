@@ -1,3 +1,4 @@
+import '../l10n/messages.dart';
 import 'contract.dart';
 
 /// Testele ghidate din sesiune (vezi `PLAN_INTERFATA.md`, 3.3).
@@ -19,19 +20,15 @@ enum TestKind {
     20,
     HandState.action,
   ),
-  voice(
-    'voice',
-    'Tremor vocal (AI)',
-    'Spune „Aaaa” pe un ton constant timp de 5 secunde, cu telefonul aproape.',
-    5,
-    HandState.rest,
-  );
+  voice('voice', 'Tremor vocal (AI)', 'Spune „Aaaa” pe un ton constant timp de 5 secunde, cu telefonul aproape.', 5, HandState.rest);
 
-  const TestKind(this.id, this.title, this.instruction, this.seconds, this.state);
+  const TestKind(this.id, this._title, this._instruction, this.seconds, this.state);
 
   final String id;
-  final String title;
-  final String instruction;
+  final String _title;
+  String get title => tr(_title);
+  final String _instruction;
+  String get instruction => tr(_instruction);
   final int seconds;
   final HandState state;
 
@@ -42,7 +39,7 @@ enum TestKind {
   bool get needsGlove => this != tappingScreen && this != voice;
 
   /// Unitatea rezultatului: indicele 0–100 sau atingeri pe secundă.
-  String get unit => isScore ? '' : 'atingeri/s';
+  String get unit => isScore ? '' : tr('atingeri/s');
 
   /// Evaluarea completă: primele 4 teste, la rând (cam 3 minute cu instrucțiunile).
   static const assessment = [rest, postural, kinetic, tappingGlove];

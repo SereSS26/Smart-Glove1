@@ -1,10 +1,10 @@
-# Rulare și publicare
+# Smart Glove: rulare și publicare
 
 ## Versiunea web
 
 Adresa aplicației: **https://seress26.github.io/Smart-Glove1/**.
 
-GitHub Pages este configurat pentru GitHub Actions. Workflow-ul `.github/workflows/verify-and-publish.yml` verifică proiectul și publică pe Pages după un push pe `main`. Poate fi pornit și manual, din Actions → Verify and publish Mănușa → Run workflow → main.
+GitHub Pages este configurat pentru GitHub Actions. Workflow-ul `.github/workflows/verify-and-publish.yml` verifică proiectul și publică pe Pages după un push pe `main`. Poate fi pornit și manual, din Actions → workflow-ul de verificare și publicare → Run workflow → main.
 
 Pentru dezvoltare sunt necesare Flutter 3.47.5 / Dart 3.13.4 sau o versiune compatibilă cu `pubspec.yaml` și `pubspec.lock`.
 
@@ -19,6 +19,14 @@ flutter run -d chrome --dart-define-from-file=config/supabase.json
 Build-ul Pages folosește baza `/Smart-Glove1/` și include resursele grafice local. SQLite rulează în WebAssembly și păstrează datele locale în IndexedDB. Nu redenumi și nu elimina `web/sqlite3.wasm` și `web/sqflite_sw.js`.
 
 Pe iPhone se folosește Safari → Partajare → Adaugă pe ecranul principal; pe Android se poate deschide linkul în Chrome. Aplicația web trebuie încărcată prin HTTP(S), nu deschizând `index.html` ca fișier.
+
+## Limbile interfeței și scanarea
+
+Interfața Smart Glove oferă română (implicit), engleză, franceză, germană, chineză simplificată, japoneză, arabă și maghiară. Alegerea din autentificare sau Setări se aplică imediat și se păstrează local. În arabă, direcția interfeței este RTL. Numele aplicației rămâne Smart Glove în toate limbile.
+
+Selectorul schimbă textele interfeței. Nu traduce datele personale, numele medicamentelor, identificatorii sau rețeta. Citirea imaginilor are propriile limite: model latin pe nativ, română și engleză în browser. [Recunoaștere, catalog și atribuiri](SCAN_RECOGNITION.md).
+
+La prima scanare în browser, workerul, codul WebAssembly și modelele OCR se încarcă la cerere de pe același site, fără un serviciu OCR extern. Aceste fișiere trebuie publicate împreună cu build-ul; nu elimina `web/scan/`. Fotografiile sunt procesate local. Confirmarea și salvarea unui medicament în cont folosesc sincronizarea normală a datelor.
 
 ## Conturi și date
 
@@ -44,9 +52,17 @@ Pentru resetarea parolei, în Supabase → Authentication → URL Configuration 
 flutter build apk --release --dart-define-from-file=config/supabase.json
 ```
 
-APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`; workflow-ul îl păstrează ca artifact `Manusa-Android-test`. Artifactele CI folosesc cheia de test a runnerului, care poate diferi între execuții. APK-ul publicat în [v0.3.0-test](https://github.com/SereSS26/Smart-Glove1/releases/tag/v0.3.0-test) a fost resemnat local cu cheia debug existentă, după compilarea în CI; cheia privată nu a fost trimisă în GitHub. Publicarea în Google Play necesită un keystore de release păstrat în afara repository-ului.
+APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`. Workflow-ul îl păstrează ca artifact `Manusa-Android-test`. Pe GitHub distribuim un APK de test semnat cu cheia de test a proiectului, pentru actualizare peste versiunea anterioară. Cheia unui runner CI temporar poate fi diferită.
 
-Pentru mănușă, telefonul și ESP32 se conectează la aceeași rețea Wi-Fi. USB prin `tools/usb_bridge.py` folosește `adb reverse` și este disponibil pe Android. Bluetooth rămâne implementat pentru compatibilitate, însă fluxul principal oferă Wi-Fi/USB. Firmware-ul și protocolul sunt descrise în [HARDWARE.md](HARDWARE.md).
+Pentru **Google Play**, configurează cheia ta de upload în `android/key.properties`, ignorat de Git. Câmpurile citite de Gradle sunt `storeFile` (cale absolută sau relativă la `android/`), `storePassword`, `keyAlias` și `keyPassword`. Când fișierul există, Gradle folosește această semnare. În lipsa lui se construiește varianta de test cu cheia debug.
+
+```sh
+flutter build appbundle --release --dart-define-from-file=config/supabase.json
+```
+
+Păstrează keystore-ul și parolele în afara depozitului. Pentru livrare în magazin verifică certificatul bundle-ului și încarcă fișierul în consola contului de dezvoltator. [Semnarea aplicațiilor Flutter pentru Android](https://docs.flutter.dev/deployment/android)
+
+Pentru mănușă, telefonul și ESP32 se conectează la aceeași rețea Wi-Fi. Wi-Fi este prima opțiune pentru mănușa reală atât pe Android, cât și pe iPhone. Puntea USB de dezvoltare folosește `tools/usb_bridge.py` și `adb reverse` pe Android. [Firmware și conexiune](HARDWARE.md)
 
 Android permite HTTP pentru serverul vocal local cu adresă IP dinamică. Autentificarea și sincronizarea Supabase folosesc HTTPS. Serverul vocal trebuie pornit separat; nu este găzduit de GitHub Pages.
 
@@ -72,6 +88,7 @@ Build-ul fără semnare verifică compilarea; nu este un IPA instalabil direct. 
 | Mănușă Wi-Fi | Nu | Da | Da |
 | Punte USB cu `adb reverse` | Nu | Da | Nu |
 | Remindere în afara aplicației | Nu | Da, cu permisiuni | Da, cu permisiuni |
-| Scanare rețetă / test vocal | Nu | Da | Da |
+| Fotografie cutie, cod sau rețetă | Da, cu acces la cameră sau fișier imagine | Da | Da |
+| Test vocal | Nu | Da, cu server vocal | Da, cu server vocal |
 
 Disponibilitatea funcțiilor native în cod nu înlocuiește o probă cu telefonul și mănușa fizică. Indicele de tremor este o măsură tehnică orientativă, nu un scor clinic validat pentru progresia bolii.

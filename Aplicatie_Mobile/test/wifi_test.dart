@@ -52,6 +52,8 @@ void main() {
   });
 
   test('cine avea Bluetooth salvat trece pe Wi-Fi, iar adresa rămâne ținută minte', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
     SharedPreferences.setMockInitialValues({'dataSource': DataSource.ble.index});
     final store = SettingsStore(await SharedPreferences.getInstance());
     final s = store.load();
@@ -60,7 +62,10 @@ void main() {
     final again = store.load();
     expect(again.wifiHost, '192.168.1.37');
     expect(again.wifiName, 'Manusa-38E0');
-    expect(DataSource.visible, [DataSource.usb, DataSource.wifi, DataSource.demo]);
+    expect(DataSource.realGlove, DataSource.wifi);
+    expect(DataSource.visible, [DataSource.wifi, DataSource.demo, DataSource.usb]);
+    await store.save(s.copyWith(source: DataSource.usb));
+    expect(store.load().source, DataSource.usb);
   });
 
   test('pe iPhone nu există USB: rămân Wi-Fi și Demo, iar USB salvat trece pe Wi-Fi', () async {

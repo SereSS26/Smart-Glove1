@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
 import '../core/theme.dart';
 import 'live_hand.dart';
 
@@ -13,8 +14,9 @@ class FingerChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Semantics(
-      label: 'Îndoirea degetelor în ultimele 30 de secunde',
+      label: tr('Îndoirea degetelor în ultimele 30 de secunde'),
       excludeSemantics: true,
       child: SizedBox(
         height: height,

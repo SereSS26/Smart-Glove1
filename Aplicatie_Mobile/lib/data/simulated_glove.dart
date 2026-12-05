@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import '../l10n/messages.dart';
 import '../core/contract.dart';
 import '../core/glove_source.dart';
 import '../core/live_packet.dart';
@@ -79,7 +80,7 @@ class SimulatedGlove implements GloveSource {
   Stream<LivePacket> get packets => _packets.stream;
 
   @override
-  String? get deviceName => 'Mănușă simulată';
+  String? get deviceName => tr('Mănușă simulată');
 
   @override
   bool get isSimulated => true;

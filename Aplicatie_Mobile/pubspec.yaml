@@ -1,7 +1,7 @@
 name: manusa_app
 description: "Aplicația mănușii pentru monitorizarea tremorului."
 publish_to: 'none'
-version: 0.3.0+3
+version: 0.4.0+4
 
 environment:
   sdk: ^3.13.4
@@ -10,11 +10,14 @@ dependencies:
   device_info_plus: ^13.3.0
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   flutter_local_notifications: ^23.0.3
   flutter_reactive_ble: ^5.6.0
   flutter_riverpod: ^3.5.0
   flutter_timezone: ^5.1.1
   flutter_tts: ^4.2.5
+  google_mlkit_barcode_scanning: ^1.0.3
   google_mlkit_text_recognition: ^1.0.3
   http: ^1.6.0
   image_picker: ^1.2.4
@@ -50,6 +53,9 @@ dependency_overrides:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/l10n/
+    - assets/fonts/scripts/
 
   fonts:
     # Atkinson Hyperlegible Next: făcut pentru citire ușoară, cu diacritice românești.
@@ -63,3 +69,15 @@ flutter:
           weight: 700
         - asset: assets/fonts/AtkinsonHyperlegibleNext-ExtraBold.ttf
           weight: 800
+
+    - family: NotoSansSC
+      fonts:
+        - asset: assets/fonts/scripts/NotoSansSC.ttf
+
+    - family: NotoSansJP
+      fonts:
+        - asset: assets/fonts/scripts/NotoSansJP.ttf
+
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/scripts/NotoSansArabic.ttf

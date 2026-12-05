@@ -1,0 +1,73 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:manusa_app/app.dart';
+import 'package:manusa_app/data/db/app_database.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:manusa_app/l10n/language_picker.dart';
+import 'package:manusa_app/l10n/messages.dart';
+import 'package:manusa_app/state/providers.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('all translation catalogs preserve every message and argument', () async {
+    final arguments = RegExp(r'\{\d+\}');
+    List<String> slots(String s) => arguments.allMatches(s).map((m) => m[0]!).toList()..sort();
+    Map<String, String>? baseline;
+    for (final code in UiMessages.names.keys.where((v) => v != 'ro')) {
+      final text = await rootBundle.loadString('assets/l10n/$code.json');
+      final catalog = Map<String, String>.from(jsonDecode(text) as Map);
+      baseline ??= catalog;
+      expect(catalog.keys.toSet(), baseline.keys.toSet(), reason: code);
+      for (final entry in catalog.entries) {
+        expect(entry.value.trim(), isNotEmpty, reason: '$code / ${entry.key}');
+        expect(slots(entry.value), slots(entry.key), reason: '$code / ${entry.key}');
+      }
+    }
+  });
+
+  test('a name or note is inserted verbatim even if it matches an interface key', () async {
+    await UiMessages.load('en');
+    addTearDown(() => UiMessages.load('ro'));
+    expect(tr('Notă: {0}', ['Istoric {0}']), contains('Istoric {0}'));
+  });
+
+  testWidgets('all languages switch on the login screen and the preference survives reopening', (tester) async {
+    await UiMessages.load('ro');
+    addTearDown(() => UiMessages.load('ro'));
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    sqfliteFfiInit();
+    final db = await tester.runAsync(() => AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi));
+    addTearDown(() => db!.close());
+    await tester.pumpWidget(
+      ProviderScope(overrides: [prefsProvider.overrideWithValue(prefs), databaseProvider.overrideWithValue(db!)], child: const ManusaApp()),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Smart Glove'), findsOneWidget);
+    for (final code in ['en', 'fr', 'de', 'zh', 'ja', 'ar', 'hu', 'ro']) {
+      final picker = find.byType(LanguagePicker);
+      await tester.ensureVisible(picker);
+      await tester.tap(picker);
+      await tester.pumpAndSettle();
+      final option = find.widgetWithText(ListTile, UiMessages.names[code]!);
+      await tester.ensureVisible(option);
+      await tester.tap(option);
+      await tester.pumpAndSettle();
+      expect(prefs.getString('ui.language'), code);
+      expect(find.text(tr('Monitorizarea mâinii, pas cu pas')), findsOneWidget);
+      expect(find.text(tr('Intră')), findsOneWidget);
+      expect(Directionality.of(tester.element(picker)), code == 'ar' ? TextDirection.rtl : TextDirection.ltr);
+    }
+    await UiMessages.load('en');
+    await prefs.setString('ui.language', 'en');
+    await UiMessages.load('ro');
+    await UiMessages.load(prefs.getString('ui.language')!);
+    expect(tr('Intră'), 'Sign in');
+  });
+}

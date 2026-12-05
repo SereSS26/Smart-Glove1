@@ -297,11 +297,21 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.scrollUntilVisible(find.text('Scrie numele medicamentului.'), 400, scrollable: find.byType(Scrollable).first);
-    expect(find.text('Scrie numele medicamentului.'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Completează denumirea și fiecare oră înainte de salvare.'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Completează denumirea și fiecare oră înainte de salvare.'), findsOneWidget);
     await tester.scrollUntilVisible(find.byType(TextField).first, -400, scrollable: find.byType(Scrollable).first);
     await tester.enterText(find.byType(TextField).first, 'Propranolol');
     await tester.pump();
-    expect(find.text('Scrie numele medicamentului.'), findsNothing);
+    await tester.scrollUntilVisible(
+      find.text('Completează denumirea și fiecare oră înainte de salvare.'),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pump();
+    expect(find.text('Completează denumirea și fiecare oră înainte de salvare.'), findsOneWidget);
   });
 }

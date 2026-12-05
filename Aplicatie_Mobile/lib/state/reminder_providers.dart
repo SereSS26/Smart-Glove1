@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../l10n/messages.dart';
 import '../data/db/app_database.dart';
 import '../data/db/models.dart';
 import '../data/medication_repository.dart';
@@ -44,6 +45,15 @@ class ReminderPrefsNotifier extends Notifier<ReminderPrefs> {
 
 final reminderPrefsProvider = NotifierProvider<ReminderPrefsNotifier, ReminderPrefs>(ReminderPrefsNotifier.new);
 
+/// Salvarea în bază rămâne reușită dacă sistemul refuză doar notificările.
+class ReminderScheduleError extends Notifier<String?> {
+  @override
+  String? build() => null;
+  void set(String? message) => state = message;
+}
+
+final reminderScheduleErrorProvider = NotifierProvider<ReminderScheduleError, String?>(ReminderScheduleError.new);
+
 /// Datele filei Remindere pentru ziua de azi.
 class RemindersData {
   const RemindersData({required this.day, required this.meds, required this.reminders, required this.intakes, required this.testDone});
@@ -87,14 +97,23 @@ class RemindersActions {
   Future<void> reschedule() async {
     final service = _ref.read(notificationsProvider);
     if (!service.ready) return; // fără notificări (ex. în teste) nu e nimic de programat
-    final repo = _repo;
-    final notes = plannedNotes(
-      meds: await repo.medications(),
-      reminders: await repo.reminders(),
-      prefs: _ref.read(reminderPrefsProvider),
-      now: DateTime.now(),
-    );
-    await service.reschedule(notes);
+    try {
+      final repo = _repo;
+      final notes = plannedNotes(
+        meds: await repo.medications(),
+        reminders: await repo.reminders(),
+        prefs: _ref.read(reminderPrefsProvider),
+        now: DateTime.now(),
+      );
+      await service.reschedule(notes);
+      _ref.read(reminderScheduleErrorProvider.notifier).set(null);
+    } catch (_) {
+      _ref
+          .read(reminderScheduleErrorProvider.notifier)
+          .set(
+            tr('Programul este salvat, dar notificările nu au putut fi programate. Verifică permisiunile telefonului și încearcă din nou.'),
+          );
+    }
   }
 
   Future<void> _after() async {
@@ -153,6 +172,13 @@ class RemindersActions {
 
   Future<void> delete(Medication m) async {
     await _repo.delete(m.id!);
+    try {
+      await _ref.read(notificationsProvider).cancelMedication(m.id!);
+    } catch (_) {
+      _ref
+          .read(reminderScheduleErrorProvider.notifier)
+          .set(tr('Medicamentul este șters. Nu am putut anula toate notificările; verifică permisiunile telefonului.'));
+    }
     await _after();
   }
 

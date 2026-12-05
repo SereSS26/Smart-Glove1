@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../l10n/messages.dart';
 import '../data/wifi_finder.dart';
 
 /// Rezultatul analizei vocale întors de serverul FastAPI.
@@ -111,10 +112,10 @@ class VoiceApiClient {
   Future<VoiceAnalysisResult> analyzeWav(String baseUrl, String filePath) async {
     final url = _normalize(baseUrl);
     if (url.isEmpty) {
-      throw const VoiceApiException('Configurează adresa serverului vocal în Setări.');
+      throw VoiceApiException(tr('Configurează adresa serverului vocal în Setări.'));
     }
     if (!await File(filePath).exists()) {
-      throw const VoiceApiException('Fișierul audio nu a fost găsit.');
+      throw VoiceApiException(tr('Fișierul audio nu a fost găsit.'));
     }
 
     final req = http.MultipartRequest('POST', Uri.parse('$url/analyze-voice'));
@@ -124,17 +125,17 @@ class VoiceApiClient {
     try {
       streamed = await req.send().timeout(const Duration(seconds: 20));
     } catch (_) {
-      throw VoiceApiException('Nu mă pot conecta la serverul vocal ($url). Verifică dacă e pornit.');
+      throw VoiceApiException(tr('Nu mă pot conecta la serverul vocal ({0}). Verifică dacă e pornit.', [url]));
     }
 
     final body = await streamed.stream.bytesToString();
     if (streamed.statusCode != 200) {
       try {
         final err = jsonDecode(body) as Map<String, dynamic>;
-        throw VoiceApiException((err['detail'] as String?) ?? 'Eroare server (${streamed.statusCode}).');
+        throw VoiceApiException((err['detail'] as String?) ?? tr('Eroare server ({0}).', [streamed.statusCode]));
       } catch (e) {
         if (e is VoiceApiException) rethrow;
-        throw VoiceApiException('Eroare server (${streamed.statusCode}).');
+        throw VoiceApiException(tr('Eroare server ({0}).', [streamed.statusCode]));
       }
     }
 

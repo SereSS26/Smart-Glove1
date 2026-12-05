@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/contract.dart';
 import '../../core/glove_source.dart';
 import '../../core/live_packet.dart';
@@ -126,7 +127,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     _started = DateTime.now();
     _elapsed = 0;
     HapticFeedback.heavyImpact();
-    _voice.say('Acum.');
+    _voice.say(tr('Acum.'));
     _sub = _glove.packets.listen((p) => _packets.add((DateTime.now(), p)));
     setState(() => _phase = _Phase.recording);
     // Timpul se numără în pași de 0,1 s (merge la fel pe telefon și în teste).
@@ -153,7 +154,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     _setSimulatedTest(null);
     HapticFeedback.heavyImpact();
     SystemSound.play(SystemSoundType.alert);
-    _voice.say('Gata.');
+    _voice.say(tr('Gata.'));
     final end = DateTime.now();
     final kind = _kind;
     final packets = [..._packets];
@@ -242,14 +243,14 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('Renunți la test?'),
-        content: const Text('Ce ai înregistrat până acum nu se salvează.'),
+        title: Text(tr('Renunți la test?')),
+        content: Text(tr('Ce ai înregistrat până acum nu se salvează.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Continui testul')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Continui testul'))),
           FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('Renunț'),
+            child: Text(tr('Renunț')),
           ),
         ],
       ),
@@ -259,6 +260,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final multi = widget.tests.length > 1;
     final stepProgress = switch (_phase) {
       _Phase.intro || _Phase.countdown => 0.05,
@@ -282,7 +284,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                   children: [
                     Expanded(
                       child: Text(
-                        multi ? 'Evaluare · pasul ${_step + 1} din ${widget.tests.length}' : 'Test',
+                        multi ? tr('Evaluare · pasul {0} din {1}', [_step + 1, widget.tests.length]) : tr('Test'),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textMuted),
                       ),
                     ),
@@ -291,7 +293,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                       constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
                       style: IconButton.styleFrom(side: BorderSide(color: AppColors.border)),
                       onPressed: _close,
-                      icon: const Icon(Symbols.close_rounded, semanticLabel: 'Închide testul'),
+                      icon: Icon(Symbols.close_rounded, semanticLabel: tr('Închide testul')),
                     ),
                   ],
                 ),
@@ -330,7 +332,10 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                 spacing: 8,
                 runSpacing: 8,
                 alignment: WrapAlignment.center,
-                children: [_chip(Symbols.timer_rounded, '${_kind.seconds} secunde'), _chip(Symbols.volume_up_rounded, 'semnal la final')],
+                children: [
+                  _chip(Symbols.timer_rounded, tr('{0} secunde', [_kind.seconds])),
+                  _chip(Symbols.volume_up_rounded, tr('semnal la final')),
+                ],
               ),
             ],
           ),
@@ -339,7 +344,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         return Center(
           child: Semantics(
             liveRegion: true,
-            label: 'Începe în $_count',
+            label: tr('Începe în {0}', [_count]),
             excludeSemantics: true,
             child: Text(
               '$_count',
@@ -368,14 +373,17 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                 onMiss: () => setState(() => _misses++),
               ),
               const SizedBox(height: 12),
-              Text('$left s · atingeri: ${_tapTimes.length}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              Text(
+                tr('{0} s · atingeri: {1}', [left, _tapTimes.length]),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              ),
             ] else ...[
-              CountdownRing(fraction: 1 - _elapsed / _kind.seconds, label: '$left', caption: 'secunde rămase'),
+              CountdownRing(fraction: 1 - _elapsed / _kind.seconds, label: '$left', caption: tr('secunde rămase')),
               const SizedBox(height: 14),
               if (_kind.isTremor && p != null)
-                SeverityChip(Severity.fromIndex(p.tremorIndex), prefix: 'acum: indice ${p.tremorIndex}')
+                SeverityChip(Severity.fromIndex(p.tremorIndex), prefix: tr('acum: indice {0}', [p.tremorIndex]))
               else if (_kind == TestKind.tappingGlove)
-                _chip(Symbols.pinch_rounded, 'atingeri până acum: ${_liveTaps()}'),
+                _chip(Symbols.pinch_rounded, tr('atingeri până acum: {0}', [_liveTaps()])),
             ],
           ],
         );
@@ -394,7 +402,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
   List<Widget> _actions() {
     switch (_phase) {
       case _Phase.intro:
-        return [GradientButton(label: 'Încep', icon: Symbols.play_arrow_rounded, onPressed: _startCountdown)];
+        return [GradientButton(label: tr('Încep'), icon: Symbols.play_arrow_rounded, onPressed: _startCountdown)];
       case _Phase.countdown:
         return [const SizedBox(height: AppSizes.buttonHeight)];
       case _Phase.recording:
@@ -407,18 +415,18 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
             ),
             onPressed: _stopEarly,
             icon: const Icon(Symbols.stop_rounded, fill: 1),
-            label: const Text('Oprește'),
+            label: Text(tr('Oprește')),
           ),
         ];
       case _Phase.result:
         final last = _step == widget.tests.length - 1;
         return [
-          GradientButton(label: last ? 'Vezi rezultatul' : 'Continuă', icon: Symbols.arrow_forward_rounded, onPressed: _nextStep),
+          GradientButton(label: last ? tr('Vezi rezultatul') : tr('Continuă'), icon: Symbols.arrow_forward_rounded, onPressed: _nextStep),
           const SizedBox(height: 6),
           TextButton.icon(
             onPressed: () => setState(() => _phase = _Phase.intro),
             icon: const Icon(Symbols.replay_rounded),
-            label: const Text('Refă pasul'),
+            label: Text(tr('Refă pasul')),
           ),
         ];
     }
@@ -451,6 +459,7 @@ class _StepResult extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final k = outcome.kind;
     final r = outcome.result;
     if (k.isTremor) {
@@ -464,7 +473,9 @@ class _StepResult extends StatelessWidget {
           SeverityChip(Severity.fromIndex(v)),
           const SizedBox(height: 8),
           Text(
-            freq > 0 ? 'frecvență ${freq.toStringAsFixed(1).replaceAll('.', ',')} Hz · maxim ${r.metrics['max']}' : 'fără tremor măsurabil',
+            freq > 0
+                ? tr('frecvență {0} Hz · maxim {1}', [freq.toStringAsFixed(1).replaceAll('.', ','), r.metrics['max']])
+                : tr('fără tremor măsurabil'),
             style: TextStyle(fontSize: 17, color: AppColors.textMuted),
           ),
         ],
@@ -478,20 +489,20 @@ class _StepResult extends StatelessWidget {
           t.rate.toStringAsFixed(1).replaceAll('.', ','),
           style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
         ),
-        Text('atingeri pe secundă', style: TextStyle(fontSize: 18, color: AppColors.textMuted)),
+        Text(tr('atingeri pe secundă'), style: TextStyle(fontSize: 18, color: AppColors.textMuted)),
         const SizedBox(height: 12),
         Text(
-          '${t.taps} atingeri · ${t.rhythmLabel}',
+          tr('{0} atingeri · {1}', [t.taps, t.rhythmLabel]),
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         if (k == TestKind.tappingGlove)
           Text(
-            'deschidere ${t.amplitude.round()} % · oboseală ${(t.fatigue * 100).round()} %',
+            tr('deschidere {0} % · oboseală {1} %', [t.amplitude.round(), (t.fatigue * 100).round()]),
             style: TextStyle(fontSize: 16, color: AppColors.textMuted),
           )
         else
-          Text('precizie ${t.amplitude.round()} %', style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+          Text(tr('precizie {0} %', [t.amplitude.round()]), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
       ],
     );
   }

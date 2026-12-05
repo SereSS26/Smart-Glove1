@@ -51,6 +51,8 @@ jobs:
           flutter build web --release --no-wasm-dry-run --no-web-resources-cdn
           --base-href "/${{ github.event.repository.name }}/"
           --dart-define-from-file=config/supabase.json
+      - name: Include presentation video for the repository overview
+        run: install -D -m 644 docs/media/manusa-demo.mp4 Aplicatie_Mobile/build/web/media/manusa-demo.mp4
       - uses: actions/upload-pages-artifact@v4
         with:
           path: Aplicatie_Mobile/build/web

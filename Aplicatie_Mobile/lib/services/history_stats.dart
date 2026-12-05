@@ -1,3 +1,4 @@
+import '../l10n/messages.dart';
 import '../core/format.dart';
 import '../data/db/models.dart';
 
@@ -25,8 +26,8 @@ PeriodRange rangeFor(Period p, int offset, DateTime now) {
     case Period.day:
       final d = DateTime(today.year, today.month, today.day - offset);
       final label = offset == 0
-          ? 'Azi · ${d.day} ${Fmt.months[d.month - 1]}'
-          : (offset == 1 ? 'Ieri · ${d.day} ${Fmt.months[d.month - 1]}' : Fmt.weekdayDate(d));
+          ? tr('Azi · {0} {1}', [d.day, Fmt.months[d.month - 1]])
+          : (offset == 1 ? tr('Ieri · {0} {1}', [d.day, Fmt.months[d.month - 1]]) : Fmt.weekdayDate(d));
       return PeriodRange(d, DateTime(d.year, d.month, d.day + 1), label);
     case Period.week:
       final monday = DateTime(today.year, today.month, today.day - (today.weekday - 1) - 7 * offset);
@@ -108,6 +109,79 @@ double? _mean(Iterable<num> xs) {
   return n == 0 ? null : s / n;
 }
 
+int _dayKey(DateTime day) => day.year * 10000 + day.month * 100 + day.day;
+
+/// Păstrăm suma și numărul, nu câte o copie a tuturor indicilor pentru fiecare
+/// zi. Media săptămânii rămâne ponderată după numărul de eșantioane.
+class _Average {
+  int total = 0;
+  int count = 0;
+
+  void add(int index) {
+    total += index;
+    count++;
+  }
+
+  void merge(_Average? other) {
+    total += other?.total ?? 0;
+    count += other?.count ?? 0;
+  }
+
+  double? get mean => count == 0 ? null : total / count;
+}
+
+class _SampleStats extends _Average {
+  int over = 0;
+  int? peak;
+  final byDay = <int, _Average>{};
+  final byHour = <int, _Average>{};
+
+  _SampleStats(List<SampleRecord> samples, PeriodRange range, int threshold, {bool hours = false}) {
+    for (final sample in samples) {
+      if (!range.contains(sample.at)) continue;
+      final index = sample.index;
+      add(index);
+      if (index > threshold) over++;
+      if (peak == null || index > peak!) peak = index;
+      byDay.putIfAbsent(_dayKey(sample.at), _Average.new).add(index);
+      if (hours) byHour.putIfAbsent(sample.at.hour, _Average.new).add(index);
+    }
+  }
+}
+
+PeriodStats _statsFrom({
+  required PeriodRange range,
+  required _SampleStats samples,
+  required List<SampleRecord> previous,
+  required List<SessionRecord> sessions,
+  required List<StatBar> bars,
+  required List<DayCell> cells,
+  required int leadingBlanks,
+}) {
+  final mean = samples.mean;
+  final prevMean = _mean(previous.map((s) => s.index));
+  final delta = mean == null || prevMean == null || prevMean == 0 ? null : ((mean - prevMean) / prevMean * 100).round();
+  var sessionCount = 0;
+  final testDays = <int>{};
+  for (final session in sessions) {
+    if (!range.contains(session.startedAt)) continue;
+    sessionCount++;
+    if (session.kind != SessionKind.free) testDays.add(_dayKey(session.startedAt));
+  }
+  return PeriodStats(
+    range: range,
+    mean: mean,
+    deltaPercent: delta,
+    overThreshold: samples.count == 0 ? null : 100 * samples.over / samples.count,
+    peak: samples.peak,
+    sessions: sessionCount,
+    testDays: testDays.length,
+    bars: bars,
+    cells: cells,
+    leadingBlanks: leadingBlanks,
+  );
+}
+
 /// Calculează statisticile unei perioade din eșantioanele ei (unul pe secundă) și ale celei anterioare.
 PeriodStats computeStats({
   required Period period,
@@ -119,14 +193,7 @@ PeriodStats computeStats({
   required DateTime now,
   Set<int> doseHours = const {},
 }) {
-  final inRange = samples.where((s) => range.contains(s.at)).toList();
-  final mean = _mean(inRange.map((s) => s.index));
-  final prevMean = _mean(previous.map((s) => s.index));
-  final delta = mean == null || prevMean == null || prevMean == 0 ? null : ((mean - prevMean) / prevMean * 100).round();
-  final over = inRange.isEmpty ? null : 100 * inRange.where((s) => s.index > threshold).length / inRange.length;
-  final peak = inRange.isEmpty ? null : inRange.map((s) => s.index).reduce((a, b) => a > b ? a : b);
-  final periodSessions = sessions.where((s) => range.contains(s.startedAt)).toList();
-  final testDays = periodSessions.where((s) => s.kind != SessionKind.free).map((s) => _day(s.startedAt)).toSet().length;
+  final aggregate = _SampleStats(samples, range, threshold, hours: period == Period.day);
 
   final bars = <StatBar>[];
   final cells = <DayCell>[];
@@ -138,39 +205,33 @@ PeriodStats computeStats({
         bars.add(
           StatBar(
             h % 3 == 0 ? '$h' : '',
-            _mean(inRange.where((s) => s.at.hour == h).map((s) => s.index)),
+            aggregate.byHour[h]?.mean,
             highlight: range.contains(now) && now.hour == h,
             dose: doseHours.contains(h),
           ),
         );
       }
     case Period.week:
-      const letters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+      final letters = Fmt.weekdayLabels(narrow: true);
       for (var d = 0; d < 7; d++) {
         final day = DateTime(range.start.year, range.start.month, range.start.day + d);
-        bars.add(StatBar(letters[d], _mean(inRange.where((s) => _day(s.at) == day).map((s) => s.index)), highlight: day == today));
+        bars.add(StatBar(letters[d], aggregate.byDay[_dayKey(day)]?.mean, highlight: day == today));
       }
     case Period.month:
       blanks = range.start.weekday - 1;
-      final byDay = <int, List<int>>{};
-      for (final s in inRange) {
-        byDay.putIfAbsent(s.at.day, () => []).add(s.index);
-      }
       for (var d = 1; d <= range.days; d++) {
         final date = DateTime(range.start.year, range.start.month, d);
-        cells.add(DayCell(d, _mean(byDay[d] ?? const []), today: date == today, future: date.isAfter(today)));
-        bars.add(StatBar(d % 5 == 0 ? '$d' : '', _mean(byDay[d] ?? const []), highlight: date == today));
+        final mean = aggregate.byDay[_dayKey(date)]?.mean;
+        cells.add(DayCell(d, mean, today: date == today, future: date.isAfter(today)));
+        bars.add(StatBar(d % 5 == 0 ? '$d' : '', mean, highlight: date == today));
       }
   }
 
-  return PeriodStats(
+  return _statsFrom(
     range: range,
-    mean: mean,
-    deltaPercent: delta,
-    overThreshold: over,
-    peak: peak,
-    sessions: periodSessions.length,
-    testDays: testDays,
+    samples: aggregate,
+    previous: previous,
+    sessions: sessions,
     bars: bars,
     cells: cells,
     leadingBlanks: blanks,
@@ -183,8 +244,10 @@ String? morningEveningInsight(List<SampleRecord> samples) {
   final evening = _mean(samples.where((s) => s.at.hour >= 18 && s.at.hour <= 23).map((s) => s.index));
   if (morning == null || evening == null || morning == 0) return null;
   final d = ((evening - morning) / morning * 100).round();
-  if (d.abs() < 8) return 'Tremorul e cam la fel dimineața și seara.';
-  return d > 0 ? 'Seara, tremorul e cu $d % mai mare decât dimineața.' : 'Seara, tremorul e cu ${-d} % mai mic decât dimineața.';
+  if (d.abs() < 8) return tr('Tremorul e cam la fel dimineața și seara.');
+  return d > 0
+      ? tr('Seara, tremorul e cu {0} % mai mare decât dimineața.', [d])
+      : tr('Seara, tremorul e cu {0} % mai mic decât dimineața.', [-d]);
 }
 
 /// Statisticile ultimelor [days] zile (7, 30 sau 90), pentru medic: bare pe zile (pe săptămâni la 90)
@@ -199,35 +262,24 @@ PeriodStats rollingStats({
 }) {
   final today = _day(now);
   final start = DateTime(today.year, today.month, today.day - days + 1);
-  final range = PeriodRange(start, DateTime(today.year, today.month, today.day + 1), 'ultimele $days zile');
-  final base = computeStats(
-    period: Period.day,
-    range: range,
-    samples: samples,
-    previous: previous,
-    sessions: sessions,
-    threshold: threshold,
-    now: now,
-  );
-  final byDay = <DateTime, List<int>>{};
-  for (final s in samples) {
-    if (range.contains(s.at)) byDay.putIfAbsent(_day(s.at), () => []).add(s.index);
-  }
+  final range = PeriodRange(start, DateTime(today.year, today.month, today.day + 1), tr('ultimele {0} zile', [days]));
+  final aggregate = _SampleStats(samples, range, threshold);
+  final byDay = aggregate.byDay;
   final bars = <StatBar>[];
   if (days <= 31) {
-    const letters = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+    final letters = Fmt.weekdayLabels(narrow: true);
     for (var d = 0; d < days; d++) {
       final day = DateTime(start.year, start.month, start.day + d);
       final label = days <= 7 ? letters[day.weekday - 1] : (day.day % 5 == 0 ? '${day.day}' : '');
-      bars.add(StatBar(label, _mean(byDay[day] ?? const []), highlight: day == today));
+      bars.add(StatBar(label, byDay[_dayKey(day)]?.mean, highlight: day == today));
     }
   } else {
     for (var w = 0; w * 7 < days; w++) {
-      final values = <int>[];
+      final values = _Average();
       for (var d = w * 7; d < w * 7 + 7 && d < days; d++) {
-        values.addAll(byDay[DateTime(start.year, start.month, start.day + d)] ?? const []);
+        values.merge(byDay[_dayKey(DateTime(start.year, start.month, start.day + d))]);
       }
-      bars.add(StatBar(w % 2 == 0 ? 'S${w + 1}' : '', _mean(values), highlight: (w + 1) * 7 >= days));
+      bars.add(StatBar(w % 2 == 0 ? tr('S{0}', [w + 1]) : '', values.mean, highlight: (w + 1) * 7 >= days));
     }
   }
   final calDays = days < 35 ? days : 35;
@@ -236,17 +288,14 @@ PeriodStats rollingStats({
     for (var d = 0; d < calDays; d++)
       () {
         final day = DateTime(calStart.year, calStart.month, calStart.day + d);
-        return DayCell(day.day, _mean(byDay[day] ?? const []), today: day == today);
+        return DayCell(day.day, byDay[_dayKey(day)]?.mean, today: day == today);
       }(),
   ];
-  return PeriodStats(
+  return _statsFrom(
     range: range,
-    mean: base.mean,
-    deltaPercent: base.deltaPercent,
-    overThreshold: base.overThreshold,
-    peak: base.peak,
-    sessions: base.sessions,
-    testDays: base.testDays,
+    samples: aggregate,
+    previous: previous,
+    sessions: sessions,
     bars: bars,
     cells: cells,
     leadingBlanks: calStart.weekday - 1,
@@ -256,9 +305,9 @@ PeriodStats rollingStats({
 /// Media pe fiecare zi din ultimele [days] zile (null = fără date), pentru mini-graficele medicului.
 List<double?> dailyMeans(List<SampleRecord> samples, {required int days, required DateTime now}) {
   final today = _day(now);
-  final byDay = <DateTime, List<int>>{};
+  final byDay = <int, _Average>{};
   for (final s in samples) {
-    byDay.putIfAbsent(_day(s.at), () => []).add(s.index);
+    byDay.putIfAbsent(_dayKey(s.at), _Average.new).add(s.index);
   }
-  return [for (var d = days - 1; d >= 0; d--) _mean(byDay[DateTime(today.year, today.month, today.day - d)] ?? const [])];
+  return [for (var d = days - 1; d >= 0; d--) byDay[_dayKey(DateTime(today.year, today.month, today.day - d))]?.mean];
 }

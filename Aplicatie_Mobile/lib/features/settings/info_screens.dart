@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../l10n/messages.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -44,33 +45,52 @@ class AboutScreen extends StatelessWidget {
   const AboutScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => _TextPage(
-    title: S.about,
-    sections: [
-      (S.disclaimerTitle, S.disclaimerBody),
-      ('Datele tale', S.dataPolicy),
-      ('Ce măsoară', 'Frecvența tremorului (în Hz), intensitatea lui pe o scară de la 0 la 100 și cât de îndoit e fiecare deget.'),
-      (S.appTitle, S.aboutVersion),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return _TextPage(
+      title: tr(S.about),
+      sections: [
+        (tr(S.disclaimerTitle), tr(S.disclaimerBody)),
+        (tr('Datele tale'), tr(S.dataPolicy)),
+        (
+          tr('Ce măsoară'),
+          tr('Frecvența tremorului (în Hz), intensitatea lui pe o scară de la 0 la 100 și îndoirea degetului mare și a arătătorului.'),
+        ),
+        (tr('Echipa Smart Glove'), tr('Proiect realizat de Artur, Solo și Alina.')),
+      ],
+    );
+  }
 }
 
 class InstructionsScreen extends StatelessWidget {
   const InstructionsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) => const _TextPage(
-    title: S.instructions,
-    sections: [
-      ('1. Pune mănușa', 'Cei doi senzori flex urmăresc degetul mare și arătătorul. Giroscopul este la baza palmei. Pornește mănușa.'),
-      ('2. Conectează', 'Din Setări › Mănușă, caută mănușa și apasă Conectează. Data viitoare se conectează singură.'),
-      ('3. Calibrează', 'O dată pe zi sau când pui mănușa: mână deschisă, pumn strâns, apoi mâna nemișcată 2 secunde.'),
-      (
-        '4. Înregistrează',
-        'În Live apasă Pornește o sesiune. Alege ce faci (repaus, postură, acțiune), adaugă o notă dacă vrei și oprește sesiunea la final.',
-      ),
-      ('5. Arată medicului', 'În Istoric deschide o sesiune și apasă Trimite raport PDF. Alegi tu cui îl trimiți.'),
-      ('Alerte', 'Când tremorul stă peste prag 5 secunde, telefonul îți arată o notificare. Pragul îl schimbi din Setări.'),
-    ],
-  );
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return _TextPage(
+      title: tr(S.instructions),
+      sections: [
+        (
+          tr('1. Pune mănușa'),
+          tr('Cei doi senzori flex urmăresc degetul mare și arătătorul. Giroscopul este la baza palmei. Pornește mănușa.'),
+        ),
+        (
+          tr('2. Conectează'),
+          tr(
+            'În aplicația instalată, conectează telefonul la aceeași rețea Wi-Fi ca mănușa. Din Setări alege Wi-Fi și caută mănușa. În browser poți încerca sesiuni cu date simulate.',
+          ),
+        ),
+        (tr('3. Calibrează'), tr('O dată pe zi sau când pui mănușa: mână deschisă, pumn strâns, apoi mâna nemișcată 2 secunde.')),
+        (
+          tr('4. Înregistrează'),
+          tr(
+            'În Live apasă Pornește o sesiune. Alege ce faci (repaus, postură, acțiune), adaugă o notă dacă vrei și oprește sesiunea la final.',
+          ),
+        ),
+        (tr('5. Arată medicului'), tr('În Istoric deschide o sesiune și apasă Trimite raport PDF. Alegi tu cui îl trimiți.')),
+        (tr('Alerte'), tr('Când tremorul stă peste prag 5 secunde, telefonul îți arată o notificare. Pragul îl schimbi din Setări.')),
+      ],
+    );
+  }
 }

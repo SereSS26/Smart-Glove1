@@ -1,3 +1,6 @@
+import '../l10n/messages.dart';
+import '../core/format.dart';
+
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -10,10 +13,11 @@ class MonthHeatmap extends StatelessWidget {
   final List<DayCell> cells;
   final int leadingBlanks;
 
-  static const _weekdays = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+  static List<String> get _weekdays => Fmt.weekdayLabels(narrow: true);
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final withData = cells.where((c) => c.value != null).length;
     final items = <Widget>[
       for (final w in _weekdays)
@@ -30,7 +34,7 @@ class MonthHeatmap extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Semantics(
-          label: 'Calendarul lunii: $withData zile cu date',
+          label: tr('Calendarul lunii: {0} zile cu date', [withData]),
           child: GridView.count(
             crossAxisCount: 7,
             shrinkWrap: true,
@@ -61,7 +65,7 @@ class MonthHeatmap extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Text('azi', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Text(tr('azi'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ],
             ),
           ],
@@ -74,7 +78,7 @@ class MonthHeatmap extends StatelessWidget {
     final v = c.value;
     final sev = v == null ? null : Severity.fromIndex(v.round());
     return Semantics(
-      label: v == null ? 'ziua ${c.day}: fără date' : 'ziua ${c.day}: ${v.round()}, ${sev!.label}',
+      label: v == null ? tr('ziua {0}: fără date', [c.day]) : tr('ziua {0}: {1}, {2}', [c.day, v.round(), sev!.label]),
       excludeSemantics: true,
       child: Container(
         decoration: BoxDecoration(

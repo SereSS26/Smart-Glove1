@@ -1,4 +1,4 @@
-# Mănușa: configurație și protocol
+# Smart Glove: configurația mănușii și protocolul
 
 Configurația curentă folosește **doi senzori flex**, pentru degetul mare și arătător, și un **MPU6050 la baza palmei**. Nu există motor de vibrații. Alertele și confirmarea tactilă sunt gestionate de telefon.
 

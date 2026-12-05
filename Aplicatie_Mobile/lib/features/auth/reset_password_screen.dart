@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../l10n/messages.dart';
 import '../../auth/auth.dart';
 import '../../services/feedback.dart';
 import '../../state/providers.dart';
@@ -49,18 +50,22 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return AuthFormPage(
-      title: 'Parolă nouă',
+      title: tr('Parolă nouă'),
       intro: _sent
-          ? 'Ți-am trimis un e-mail pe ${_email.text.trim()}. Deschide linkul din el pe acest telefon: aplicația '
-                'se deschide singură și îți cere parola nouă. Dacă nu-l găsești, uită-te și în Spam.'
-          : 'Scrie e-mailul contului. Îți trimitem un link cu care pui o parolă nouă.',
+          ? tr(
+              'Ți-am trimis un e-mail pe {0}. Deschide linkul din el pe acest telefon: aplicația se deschide singură și îți cere parola nouă. Dacă nu-l găsești, uită-te și în Spam.',
+              [_email.text.trim()],
+            )
+          : tr('Scrie e-mailul contului. Îți trimitem un link cu care pui o parolă nouă.'),
       children: [
-        fieldLabel('E-mail'),
+        fieldLabel(tr('E-mail')),
         TextField(
           controller: _email,
           enabled: !_sent,
           keyboardType: TextInputType.emailAddress,
+          textDirection: TextDirection.ltr,
           autofillHints: const [AutofillHints.email],
           autocorrect: false,
           style: const TextStyle(fontSize: 18),
@@ -69,11 +74,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         ),
         FormError(_error),
         if (!_sent)
-          GradientButton(label: _busy ? 'Se trimite…' : 'Trimite linkul', onPressed: _busy ? null : _send, height: 60)
+          GradientButton(label: _busy ? tr('Se trimite…') : tr('Trimite linkul'), onPressed: _busy ? null : _send, height: 60)
         else ...[
-          GradientButton(label: 'Înapoi la autentificare', onPressed: () => Navigator.of(context).pop(), height: 60),
+          GradientButton(label: tr('Înapoi la autentificare'), onPressed: () => Navigator.of(context).pop(), height: 60),
           const SizedBox(height: 6),
-          TextButton(onPressed: _busy ? null : _send, child: const Text('Nu a venit? Trimite din nou')),
+          TextButton(onPressed: _busy ? null : _send, child: Text(tr('Nu a venit? Trimite din nou'))),
         ],
       ],
     );
@@ -104,7 +109,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
   Future<void> _save() async {
     if (_busy) return;
     if (_password.text != _again.text) {
-      setState(() => _error = 'Cele două parole nu sunt la fel.');
+      setState(() => _error = tr('Cele două parole nu sunt la fel.'));
       return;
     }
     setState(() {
@@ -123,18 +128,19 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return AuthFormPage(
-      title: 'Parolă nouă',
-      intro: 'Alege parola nouă a contului. După ce o salvezi, intri direct în aplicație.',
+      title: tr('Parolă nouă'),
+      intro: tr('Alege parola nouă a contului. După ce o salvezi, intri direct în aplicație.'),
       children: [
-        fieldLabel('Parola nouă (cel puțin 6 caractere)'),
+        fieldLabel(tr('Parola nouă (cel puțin 6 caractere)')),
         TextField(
           controller: _password,
           obscureText: true,
           autofillHints: const [AutofillHints.newPassword],
           style: const TextStyle(fontSize: 18),
         ),
-        fieldLabel('Încă o dată'),
+        fieldLabel(tr('Încă o dată')),
         TextField(
           controller: _again,
           obscureText: true,
@@ -143,7 +149,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
           onSubmitted: (_) => _save(),
         ),
         FormError(_error),
-        GradientButton(label: _busy ? 'Se salvează…' : 'Salvează și intră', onPressed: _busy ? null : _save, height: 60),
+        GradientButton(label: _busy ? tr('Se salvează…') : tr('Salvează și intră'), onPressed: _busy ? null : _save, height: 60),
       ],
     );
   }

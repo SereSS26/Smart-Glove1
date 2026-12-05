@@ -98,6 +98,8 @@ void main() {
     }
     expect(sessions, greaterThan(0), reason: 'Conturile demo trebuie să aibă istoric pentru evoluție.');
     expect(samples, greaterThan(0));
+    final summaries = await clinic.summaries(now: now);
+    expect(summaries.map((summary) => summary.patient.id).toSet(), patients.map((patient) => patient.id).toSet());
     final otherPatient = patients.firstWhere((p) => p.id != patient.id).id;
     stdout.writeln('✓ medic: ${patients.length} pacienți asociați; $sessions sesiuni și $samples eșantioane în 90 zile');
     await auth.signOut();

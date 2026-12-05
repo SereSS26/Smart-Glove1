@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
+import '../l10n/messages.dart';
 import '../state/providers.dart';
 
 /// Vibrația scurtă la apăsare (confirmă apăsarea când mâna tremură). Se oprește din Setări › Aspect.
@@ -44,10 +45,20 @@ class VoiceGuide {
             IosTextToSpeechAudioCategoryOptions.mixWithOthers,
           ]);
         }
-        await _tts!.setLanguage('ro-RO');
         await _tts!.setSpeechRate(0.45);
       }
       await _tts!.stop();
+      final tag = {
+        'zh': 'zh-CN',
+        'en': 'en-US',
+        'ar': 'ar-SA',
+        'ja': 'ja-JP',
+        'hu': 'hu-HU',
+        'fr': 'fr-FR',
+        'de': 'de-DE',
+        'ro': 'ro-RO',
+      }[UiMessages.language]!;
+      await _tts!.setLanguage(tag);
       await _tts!.speak(text);
     } catch (_) {
       // Fără voce (telefon fără română instalată sau teste): instrucțiunile rămân pe ecran.

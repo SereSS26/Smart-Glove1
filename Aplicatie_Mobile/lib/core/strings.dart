@@ -2,7 +2,7 @@ import 'backend.dart';
 
 /// Toate textele aplicației, într-un singur loc.
 abstract final class S {
-  static const appTitle = 'Mănușa';
+  static const appTitle = 'Smart Glove';
   static const tagline = 'Tremorul tău, urmărit cu grijă';
 
   static const tabLive = 'Live';
@@ -167,8 +167,7 @@ abstract final class S {
 
   // Prima pornire și Despre
   static const welcomeTitle = 'Bun venit';
-  static const welcomeBody =
-      'Mănușa măsoară tremorul mâinii și îndoirea degetului mare și a arătătorului. Aplicația îți arată datele în timp real, le păstrează în Istoric și poate pregăti un raport pentru medic.';
+  static const welcomeBody = 'Aici urmărești mișcarea mâinii, îți organizezi medicamentele și vezi măsurătorile împreună cu medicul tău.';
   static const disclaimerTitle = 'Important';
   static const disclaimerBody =
       'Aplicația nu este un dispozitiv medical și nu pune diagnostice. Valorile sunt orientative. Pentru orice decizie despre tratament, vorbește cu medicul tău.';
@@ -179,8 +178,7 @@ abstract final class S {
   /// Textul despre date, după cum aplicația are server sau nu.
   static String get dataPolicy => Backend.enabled ? dataSynced : dataStaysLocal;
   static const understood = 'Am înțeles';
-  static const haveGlove = 'Am mănușa';
+  static const haveGlove = 'Conectez mănușa prin Wi-Fi';
   static const tryDemo = 'Încerc cu date simulate';
-  static const aboutVersion = 'Versiunea 0.1 · proiect Artur și Solo';
-  static const pdfFooter = 'Generat de aplicația Mănușa. Nu este dispozitiv medical; valorile sunt orientative.';
+  static const pdfFooter = 'Generat de aplicația Smart Glove. Nu este dispozitiv medical; valorile sunt orientative.';
 }

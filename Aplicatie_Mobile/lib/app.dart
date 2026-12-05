@@ -2,11 +2,14 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart' show NotificationResponse;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import 'l10n/messages.dart';
 import 'core/strings.dart';
+import 'l10n/language_picker.dart';
 import 'core/tests.dart';
 import 'core/theme.dart';
 import 'features/auth/login_screen.dart';
@@ -27,6 +30,7 @@ import 'services/feedback.dart';
 import 'services/notification_service.dart';
 import 'services/share_inbox.dart';
 import 'state/providers.dart';
+import 'state/clinic_providers.dart';
 import 'state/reminder_providers.dart';
 import 'state/sync_providers.dart';
 
@@ -41,6 +45,9 @@ class ManusaApp extends ConsumerWidget {
     Haptics.enabled = ref.watch(hapticsProvider);
     return MaterialApp(
       title: S.appTitle,
+      locale: Locale(ref.watch(languageProvider)),
+      supportedLocales: UiMessages.names.keys.map((code) => Locale(code)),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
@@ -107,6 +114,7 @@ class PatientShell extends ConsumerStatefulWidget {
 }
 
 class _PatientShellState extends ConsumerState<PatientShell> {
+  final _visitedTabs = <int>{Tabs.live};
   StreamSubscription<int>? _alerts;
   StreamSubscription<NotificationResponse>? _notes;
   StreamSubscription<SharedItem>? _shared;
@@ -124,9 +132,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     _notes = service.responses.listen(_onNote);
     final inbox = ref.read(shareInboxProvider);
     _shared = inbox.items.listen(_onShared);
-    inbox.take().then((item) {
-      if (item != null && mounted) _onShared(item);
-    });
+    unawaited(_openPendingShares(inbox));
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!service.ready || !mounted) return;
       // Reminderele se reprogramează la fiecare pornire (ex. după o actualizare a aplicației).
@@ -145,11 +151,24 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     super.dispose();
   }
 
+  Future<void> _openPendingShares(ShareInbox inbox) async {
+    while (mounted) {
+      final item = await inbox.take();
+      if (item == null || !mounted) return;
+      await _onShared(item);
+    }
+  }
+
   /// O rețetă trimisă din altă aplicație: textul merge la import, poza la scanare.
-  void _onShared(SharedItem item) {
+  Future<void> _onShared(SharedItem item) async {
+    final inbox = ref.read(shareInboxProvider);
     ref.read(patientTabProvider.notifier).go(Tabs.reminders);
     final screen = item.imagePath != null ? ScanScreen(imagePath: item.imagePath) : ImportTextScreen(initial: item.text!.trim());
-    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    try {
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    } finally {
+      if (item.imagePath case final path?) await inbox.releaseImage(path);
+    }
   }
 
   /// O apăsare pe o notificare: butoanele de doză se execută, restul deschid locul potrivit.
@@ -160,7 +179,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
       case DoseTap(action: final a?) when a.isNotEmpty:
         await handleDoseAction(tap, ref.read(medicationRepositoryProvider), ref.read(notificationsProvider));
         ref.read(remindersActionsProvider).refresh();
-        if (a == NoteAction.taken) showMessage('Am notat doza.');
+        if (a == NoteAction.taken) showMessage(tr('Am notat doza.'));
       case DoseTap() || OpenReminders():
         tabs.go(Tabs.reminders);
       case TestTap():
@@ -187,7 +206,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  '${S.alertTitle}: indice $index',
+                  tr('{0}: indice {1}', [tr(S.alertTitle), index]),
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: fg),
                 ),
               ),
@@ -199,8 +218,15 @@ class _PatientShellState extends ConsumerState<PatientShell> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    ref.listen(languageProvider, (_, _) {
+      if (ref.read(notificationsProvider).ready) {
+        unawaited(ref.read(remindersActionsProvider).reschedule());
+      }
+    });
     ref.watch(alertServiceProvider);
     final tab = ref.watch(patientTabProvider);
+    _visitedTabs.add(tab);
     final textScale = MediaQuery.textScalerOf(context).scale(15) / 15;
     final largeText = textScale > 1.3;
     return Scaffold(
@@ -210,7 +236,18 @@ class _PatientShellState extends ConsumerState<PatientShell> {
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
-            child: IndexedStack(index: tab, children: const [LiveScreen(), HistoryScreen(), RemindersScreen(), SettingsScreen()]),
+            child: IndexedStack(
+              index: tab,
+              children: [
+                TickerMode(
+                  enabled: tab == Tabs.live,
+                  child: LiveScreen(active: tab == Tabs.live),
+                ),
+                _visitedTabs.contains(Tabs.history) ? const HistoryScreen() : const SizedBox.shrink(),
+                _visitedTabs.contains(Tabs.reminders) ? const RemindersScreen() : const SizedBox.shrink(),
+                _visitedTabs.contains(Tabs.settings) ? const SettingsScreen() : const SizedBox.shrink(),
+              ],
+            ),
           ),
         ),
       ),
@@ -223,26 +260,26 @@ class _PatientShellState extends ConsumerState<PatientShell> {
             selectedIndex: tab,
             onDestinationSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
             destinations: [
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Symbols.ecg_heart_rounded),
                 selectedIcon: Icon(Symbols.ecg_heart_rounded, fill: 1),
-                label: S.tabLive,
+                label: tr(S.tabLive),
               ),
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Symbols.bar_chart_rounded),
                 selectedIcon: Icon(Symbols.bar_chart_rounded, fill: 1),
-                label: S.tabHistory,
+                label: tr(S.tabHistory),
               ),
               NavigationDestination(
                 icon: Icon(Symbols.notifications_rounded),
                 selectedIcon: Icon(Symbols.notifications_rounded, fill: 1),
-                label: largeText ? 'Doze' : S.tabReminders,
-                tooltip: S.tabReminders,
+                label: largeText ? tr('Doze') : tr(S.tabReminders),
+                tooltip: tr(S.tabReminders),
               ),
-              const NavigationDestination(
+              NavigationDestination(
                 icon: Icon(Symbols.tune_rounded),
                 selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
-                label: S.tabSettings,
+                label: tr(S.tabSettings),
               ),
             ],
           ),
@@ -262,6 +299,7 @@ class DoctorShell extends ConsumerStatefulWidget {
 
 class _DoctorShellState extends ConsumerState<DoctorShell> {
   int _tab = 0;
+  final _visitedTabs = <int>{0};
 
   @override
   void initState() {
@@ -273,26 +311,44 @@ class _DoctorShellState extends ConsumerState<DoctorShell> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    ref.listen(languageProvider, (_, _) {
+      ref.invalidate(patientSummariesProvider);
+      ref.invalidate(patientDetailProvider);
+      unawaited(syncWeeklySummary(ref));
+    });
+    _visitedTabs.add(_tab);
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: IndexedStack(index: _tab, children: const [PatientsScreen(), ReportsScreen(), DoctorSettingsScreen()]),
+        child: IndexedStack(
+          index: _tab,
+          children: [
+            const PatientsScreen(),
+            _visitedTabs.contains(1) ? const ReportsScreen() : const SizedBox.shrink(),
+            _visitedTabs.contains(2) ? const DoctorSettingsScreen() : const SizedBox.shrink(),
+          ],
+        ),
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: const [
+        destinations: [
           NavigationDestination(
             icon: Icon(Symbols.group_rounded),
             selectedIcon: Icon(Symbols.group_rounded, fill: 1),
-            label: S.tabPatients,
+            label: tr(S.tabPatients),
           ),
           NavigationDestination(
             icon: Icon(Symbols.description_rounded),
             selectedIcon: Icon(Symbols.description_rounded, fill: 1),
-            label: S.tabReports,
+            label: tr(S.tabReports),
           ),
-          NavigationDestination(icon: Icon(Symbols.tune_rounded), selectedIcon: Icon(Symbols.tune_rounded, fill: 1), label: S.tabSettings),
+          NavigationDestination(
+            icon: Icon(Symbols.tune_rounded),
+            selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
+            label: tr(S.tabSettings),
+          ),
         ],
       ),
     );

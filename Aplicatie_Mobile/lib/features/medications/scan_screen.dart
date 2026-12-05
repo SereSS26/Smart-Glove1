@@ -1,25 +1,32 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/medicine_catalog.dart';
 import '../../data/prescription_parser.dart';
-import '../../services/share_inbox.dart';
+import '../../services/image_reading/image_reading.dart';
 import '../../ui/ui.dart';
 import 'import_text_screen.dart';
 import 'review_medications_screen.dart';
 
-/// „Scanează rețeta”: o poză (cameră sau galerie), textul citit pe telefon, apoi verificarea.
+enum ScanTarget { prescription, package }
+
+/// A still photo avoids requiring a steady hand over a live scanning window.
+/// Both paths use real, local models. No photo is uploaded to an OCR service.
 class ScanScreen extends StatefulWidget {
-  const ScanScreen({super.key, this.imagePath, this.reader = readTextFromImage});
-
-  /// O poză primită prin „Trimite către Mănușa”: se citește imediat.
+  const ScanScreen({super.key, this.imagePath, this.reader, this.codeReader, this.target = ScanTarget.prescription});
   final String? imagePath;
+  final ScanTarget target;
 
-  /// Cine citește textul din poză (ML Kit; în teste, altceva).
-  final Future<String> Function(String path) reader;
+  /// Text reader injection for existing tests/shared images; production uses rich OCR results.
+  final Future<String> Function(String path)? reader;
+  final Future<List<String>> Function(String path)? codeReader;
 
   @override
   State<ScanScreen> createState() => _ScanScreenState();
@@ -27,6 +34,8 @@ class ScanScreen extends StatefulWidget {
 
 class _ScanScreenState extends State<ScanScreen> {
   bool _reading = false;
+  String? _error;
+  bool get _package => widget.target == ScanTarget.package;
 
   @override
   void initState() {
@@ -35,54 +44,112 @@ class _ScanScreenState extends State<ScanScreen> {
   }
 
   Future<void> _pick(ImageSource source) async {
+    if (_reading) return;
+    setState(() {
+      _reading = true;
+      _error = null;
+    });
     try {
-      final photo = await ImagePicker().pickImage(source: source, maxWidth: 2400, imageQuality: 90);
-      if (photo != null) await _read(photo.path);
-    } catch (e) {
-      showMessage(source == ImageSource.camera ? 'Nu am putut deschide camera.' : 'Nu am putut deschide galeria.');
+      final photo = await ImagePicker().pickImage(source: source, maxWidth: 2600, imageQuality: 95);
+      if (photo != null && mounted) await _read(photo.path);
+    } catch (_) {
+      if (mounted) setState(() => _error = tr('Nu am putut deschide poza. Alege alta sau introdu textul manual.'));
+    } finally {
+      if (mounted) setState(() => _reading = false);
     }
   }
 
   Future<void> _read(String path) async {
-    setState(() => _reading = true);
-    String text;
+    if (!mounted) return;
+    setState(() {
+      _reading = true;
+      _error = null;
+    });
+    List<ParsedMed> found = [];
+    String text = '';
+    bool unclear = false;
+    bool unknownCode = false;
+    var origin = _package ? tr('fotografia cutiei') : tr('fotografia rețetei');
     try {
-      text = await widget.reader(path);
-    } catch (e) {
-      if (mounted) setState(() => _reading = false);
-      showMessage('Nu am putut citi poza. Încearcă una mai clară sau importă textul.');
+      if (_package) {
+        List<String> codes = [];
+        try {
+          codes = await (widget.codeReader ?? readImageCodes)(path);
+        } catch (_) {
+          /* OCR remains a real fallback. */
+        }
+        final identities = <String, MedicineIdentity>{};
+        for (final code in codes) {
+          final identity = MedicineCatalog.byCode(code) ?? MedicineCatalog.byCim(code);
+          if (identity != null) identities[identity.gtin] = identity;
+        }
+        if (identities.length > 1) {
+          if (mounted) setState(() => _error = tr('Am citit mai multe produse. Fotografiază o singură cutie.'));
+          return;
+        }
+        if (identities.length == 1) {
+          found = [identities.values.single.toParsedMed()];
+          origin = tr('codul cutiei · catalog local');
+        } else {
+          unknownCode = codes.isNotEmpty;
+        }
+      }
+      if (found.isEmpty) {
+        final result = widget.reader == null ? await readImageText(path) : ImageTextResult(await widget.reader!(path));
+        text = result.text.trim();
+        unclear = result.unclear;
+        if (!unclear) found = _package ? parseMedicinePackage(text) : parsePrescription(text);
+        // OCR is a transcription, not a confirmed medicine identity.
+        for (final med in found) {
+          med.uncertain.add('name');
+        }
+      }
+    } catch (_) {
+      if (mounted) setState(() => _error = tr('Nu am putut citi poza. Încearcă una mai clară sau introdu textul manual.'));
       return;
+    } finally {
+      if (kIsWeb) releaseImagePath(path);
+      if (mounted) setState(() => _reading = false);
     }
     if (!mounted) return;
-    setState(() => _reading = false);
-    final found = parsePrescription(text);
-    final nav = Navigator.of(context);
-    if (found.isEmpty) {
-      // Nu am găsit nimic: arătăm ce s-a citit, ca să poată fi corectat.
-      await nav.push(MaterialPageRoute<void>(builder: (_) => ImportTextScreen(initial: text, fromScan: true)));
+    if (found.isEmpty || unclear) {
+      if (unknownCode) {
+        showMessage(tr('Codul nu este în catalogul local. Verifică textul citit sau fotografiază denumirea de pe cutie.'));
+      } else if (unclear) {
+        showMessage(tr('Poza nu este suficient de clară. Nu am identificat sigur un medicament.'));
+      }
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ImportTextScreen(initial: text, fromScan: true)));
       return;
     }
-    await nav.push(MaterialPageRoute<void>(builder: (_) => ReviewMedicationsScreen(found: found)));
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ReviewMedicationsScreen(found: found, originLabel: origin),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Scaffold(
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
           children: [
-            const BackHeader(title: 'Scanează rețeta', subtitle: 'Textul se citește pe telefon; poza nu pleacă nicăieri.'),
+            BackHeader(
+              title: _package ? tr('Scanează cutia') : tr('Scanează rețeta'),
+              subtitle: tr('Poza se citește pe dispozitiv. Nu o trimitem unui server.'),
+            ),
             const SizedBox(height: 18),
             if (_reading)
-              const AppCard(
+              AppCard(
                 child: Padding(
                   padding: EdgeInsets.symmetric(vertical: 30),
                   child: Column(
                     children: [
                       CircularProgressIndicator(),
                       SizedBox(height: 16),
-                      Text('Citesc rețeta…', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      Text(tr('Citesc poza…'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                     ],
                   ),
                 ),
@@ -92,43 +159,72 @@ class _ScanScreenState extends State<ScanScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Pentru o poză bună', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
-                    for (final tip in [
-                      'Pune rețeta pe o masă, în lumină bună.',
-                      'Ține telefonul drept, deasupra ei.',
-                      'Să se vadă toată pagina, fără umbre.',
-                      'Scrisul de mână se citește greu; textul tipărit, bine.',
-                    ])
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(Symbols.check_rounded, size: 20, color: AppColors.ok),
-                            const SizedBox(width: 8),
-                            Expanded(child: Text(tip, style: const TextStyle(fontSize: 16, height: 1.35))),
-                          ],
-                        ),
-                      ),
+                    Text(
+                      _package ? tr('O singură cutie, în lumină bună') : tr('Pune rețeta pe o masă'),
+                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      _package
+                          ? tr(
+                              'Fotografiază codul QR, DataMatrix sau codul de bare. Dacă nu este recunoscut, fotografiază fața cutiei, cu numele și concentrația.',
+                            )
+                          : tr(
+                              'Fotografiază pagina întreagă, drept și fără umbre. Textul tipărit se citește mai bine; scrisul de mână poate necesita corectare.',
+                            ),
+                      style: const TextStyle(fontSize: 18, height: 1.4),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      _package
+                          ? tr('Cutia poate identifica produsul. Doza și orele se completează numai după rețetă.')
+                          : tr('Nu stabilim un tratament. Vei confirma numele, doza și fiecare oră înainte de salvare.'),
+                      style: TextStyle(fontSize: 17, color: AppColors.textMuted),
+                    ),
                   ],
                 ),
               ),
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.warningFg),
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
-              GradientButton(label: 'Fă o poză', icon: Symbols.photo_camera_rounded, onPressed: () => _pick(ImageSource.camera)),
+              GradientButton(label: tr('Fă o poză'), icon: Symbols.photo_camera_rounded, onPressed: () => _pick(ImageSource.camera)),
               const SizedBox(height: 12),
               OutlineBigButton(
                 icon: Symbols.photo_library_rounded,
-                title: 'Alege din galerie',
-                subtitle: 'o poză făcută deja',
+                title: tr('Alege din galerie'),
+                subtitle: tr('o poză făcută deja'),
                 onPressed: () => _pick(ImageSource.gallery),
               ),
               const SizedBox(height: 12),
               TextButton(
                 onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const ImportTextScreen())),
-                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
-                child: const Text('Am rețeta ca text'),
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+                child: Text(tr('Introdu textul manual')),
               ),
+              const SizedBox(height: 12),
+              if (kIsWeb)
+                Text(
+                  tr('La prima citire, browserul descarcă modelul. Fotografia rămâne pe dispozitiv.'),
+                  style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+                ),
+              if (_package) ...[
+                const SizedBox(height: 10),
+                Text(
+                  tr(
+                    'Catalogul local acoperă {0} produse. Pentru celelalte folosim textul fotografiei, pe care îl vei verifica. Codul nu confirmă autenticitatea cutiei.',
+                    [MedicineCatalog.entries.length],
+                  ),
+                  style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+                ),
+              ],
             ],
           ],
         ),

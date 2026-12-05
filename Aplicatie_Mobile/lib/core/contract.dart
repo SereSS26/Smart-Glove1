@@ -1,3 +1,5 @@
+import '../l10n/messages.dart';
+
 /// Contractul v1 pe USB, Wi-Fi și BLE dintre mănușă și aplicație.
 /// Orice schimbare aici trebuie făcută la fel și în firmware.
 abstract final class GloveContract {
@@ -45,9 +47,10 @@ enum HandState {
   posture(1, 'postură'),
   action(2, 'acțiune');
 
-  const HandState(this.code, this.label);
+  const HandState(this.code, this._label);
   final int code;
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   static HandState fromCode(int code) =>
       HandState.values.firstWhere((s) => s.code == code, orElse: () => throw FormatException('Stare necunoscută: $code'));

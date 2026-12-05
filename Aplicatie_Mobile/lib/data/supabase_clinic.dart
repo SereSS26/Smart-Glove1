@@ -1,5 +1,6 @@
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../l10n/messages.dart';
 import '../auth/supabase_auth.dart' show authMessage;
 import '../core/contract.dart';
 import '../core/tests.dart';
@@ -29,6 +30,93 @@ class SupabaseClinic extends ClinicRepository {
   }
 
   @override
+  Future<List<PatientSummary>> summaries({required DateTime now}) async {
+    final linked = await patients();
+    if (linked.isEmpty) return [];
+    final from = DateTime(now.year, now.month, now.day - 20).toUtc().toIso8601String();
+    final to = DateTime(now.year, now.month, now.day + 1).toUtc().toIso8601String();
+    final out = <PatientSummary>[];
+    // Grupuri limitate păstrează URL-urile scurte și nu pornesc zeci de cereri
+    // simultane. RLS se aplică în continuare fiecărui rând returnat.
+    for (var start = 0; start < linked.length; start += 50) {
+      final group = linked.skip(start).take(50).toList();
+      final ids = group.map((patient) => patient.id).toList();
+      final (minutes, sessions, meds, intakes) = await (
+        _all(
+          () => _client
+              .from('minute_samples')
+              .select('user_id, minute, freq, rms, idx, state, f1, f2, f3, f4, f5, simulated')
+              .inFilter('user_id', ids)
+              .gte('minute', from)
+              .lt('minute', to)
+              .order('user_id')
+              .order('minute')
+              .order('session_id'),
+        ),
+        _all(
+          () => _client
+              .from('sessions')
+              .select()
+              .inFilter('user_id', ids)
+              .not('ended_at', 'is', null)
+              .gte('started_at', from)
+              .lt('started_at', to)
+              .order('user_id')
+              .order('started_at')
+              .order('id'),
+        ),
+        _all(() => _client.from('medications').select().inFilter('user_id', ids).eq('active', true).order('user_id').order('id')),
+        _all(
+          () => _client
+              .from('intakes')
+              .select()
+              .inFilter('user_id', ids)
+              .gte('scheduled_at', from)
+              .lt('scheduled_at', to)
+              .order('user_id')
+              .order('scheduled_at')
+              .order('med_id'),
+        ),
+      ).wait;
+      final minuteGroups = _byUser(minutes);
+      final sessionGroups = _byUser(sessions);
+      final medicationGroups = _byUser(meds);
+      final intakeGroups = _byUser(intakes);
+      for (final patient in group) {
+        final allSamples = minuteGroups[patient.id] ?? const [];
+        final real = allSamples.where((row) => row['simulated'] != true).toList();
+        final simulated = real.isEmpty && allSamples.any((row) => row['simulated'] == true);
+        final selected = simulated ? allSamples : real;
+        final medIds = <String, int>{};
+        final medications = <Medication>[];
+        for (final row in medicationGroups[patient.id] ?? const []) {
+          final id = medIds.length + 1;
+          medIds[row['id'] as String] = id;
+          medications.add(medicationFromServer(row, id));
+        }
+        final selectedSessions = (sessionGroups[patient.id] ?? const []).where((row) => row['simulated'] == simulated);
+        out.add(
+          summarize(
+            PatientRecord(
+              patient: patient,
+              samples: selected.map(sampleFromServer).toList(),
+              sessions: [for (final (i, row) in selectedSessions.indexed) sessionFromServer(row, i + 1)],
+              tapping: const [],
+              meds: medications,
+              intakes: [
+                for (final row in intakeGroups[patient.id] ?? const [])
+                  if (medIds[row['med_id']] case final id?) intakeFromServer(row, id),
+              ],
+            ),
+            now: now,
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  @override
   Future<void> linkPatient(String code) async {
     if (code.replaceAll(RegExp('[^A-Za-z0-9]'), '').length != 6) {
       throw const ClinicException('Codul are 6 caractere, ca „K7P-3QX”.');
@@ -37,8 +125,8 @@ class SupabaseClinic extends ClinicRepository {
       await _client.rpc<dynamic>('link_patient', params: {'code': code});
     } on sb.PostgrestException catch (e) {
       throw ClinicException(switch (e.message) {
-        'code_not_found' => 'Nu există niciun pacient cu acest cod. Verifică-l în Setările pacientului.',
-        'not_doctor' => 'Doar conturile de medic pot adăuga pacienți.',
+        'code_not_found' => tr('Nu există niciun pacient cu acest cod. Verifică-l în Setările pacientului.'),
+        'not_doctor' => tr('Doar conturile de medic pot adăuga pacienți.'),
         _ => 'Nu a mers: ${e.message}',
       });
     } on ClinicException {
@@ -135,11 +223,19 @@ class SupabaseClinic extends ClinicRepository {
   }
 }
 
+Map<String, List<Map<String, dynamic>>> _byUser(List<Map<String, dynamic>> rows) {
+  final groups = <String, List<Map<String, dynamic>>>{};
+  for (final row in rows) {
+    groups.putIfAbsent(row['user_id'] as String, () => []).add(row);
+  }
+  return groups;
+}
+
 DateTime _local(Object? iso) => DateTime.parse(iso! as String).toLocal();
 
 ClinicPatient patientFromProfile(Map<String, dynamic> r) => ClinicPatient(
   id: r['id'] as String,
-  name: (r['full_name'] as String? ?? '').trim().isEmpty ? 'Pacient fără nume' : (r['full_name'] as String).trim(),
+  name: (r['full_name'] as String? ?? '').trim().isEmpty ? tr('Pacient fără nume') : (r['full_name'] as String).trim(),
   age: r['age'] as int? ?? 0,
   diagnosis: (r['diagnosis'] as String? ?? '').trim(),
   threshold: r['threshold'] as int? ?? 60,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
 import '../core/theme.dart';
 
 /// Diferența față de perioada anterioară: săgeată + procent + cuvânt („▼ 12 % · mai bine”).
@@ -13,13 +14,16 @@ class DeltaBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final better = percent == 0 ? null : (percent < 0) == lowerIsBetter;
     final bg = better == null ? AppColors.track : (better ? AppColors.okBg : AppColors.badBg);
     final fg = better == null ? AppColors.textMuted : (better ? AppColors.okFg : AppColors.badFg);
-    final word = better == null ? 'la fel' : (better ? 'mai bine' : 'mai rău');
+    final word = better == null ? tr('la fel') : (better ? tr('mai bine') : tr('mai rău'));
     final text = percent == 0 ? '0 %' : '${percent.abs()} %';
     return Semantics(
-      label: percent == 0 ? 'la fel ca înainte' : '${percent < 0 ? 'scade' : 'crește'} cu ${percent.abs()} la sută, $word',
+      label: percent == 0
+          ? tr('la fel ca înainte')
+          : tr('{0} cu {1} la sută, {2}', [percent < 0 ? tr('scade') : tr('crește'), percent.abs(), word]),
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

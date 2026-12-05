@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
 import 'theme.dart';
 
 /// Ecran care umple înălțimea disponibilă, dar devine derulabil când e mai mic decât [minHeight]
@@ -116,6 +117,7 @@ class BackHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Row(
       children: [
         if (showBack) ...[
@@ -131,7 +133,7 @@ class BackHeader extends StatelessWidget {
               child: InkWell(
                 borderRadius: BorderRadius.circular(16),
                 onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                child: Icon(Icons.arrow_back_rounded, size: 26, color: AppColors.text, semanticLabel: 'Înapoi'),
+                child: Icon(Icons.arrow_back_rounded, size: 26, color: AppColors.text, semanticLabel: tr('Înapoi')),
               ),
             ),
           ),

@@ -74,7 +74,8 @@ Semnătura și parafa
     final r = parsePrescription(text);
     expect(r.map((m) => m.name), ['Madopar', 'Rivotril', 'Propranolol']);
     expect(r[0].times, ['08:00', '14:00', '20:00']);
-    expect(r[0].uncertain, isNot(contains('times')));
+    expect(r[0].uncertain, contains('times'), reason: 'frecvența nu stabilește ore exacte');
+    expect(r[0].toMedication().times, isEmpty);
     expect(r[1].dose, 0.5);
     expect(r[1].times, ['20:00', '22:00']);
     expect(r[1].quantity, 30);
@@ -101,11 +102,13 @@ Semnătura și parafa
     expect(parsePrescription('Data: 12-05-2026\nTel. 0722 000 000\nCu stimă'), isEmpty);
   });
 
-  test('devine medicament cu stocul din rețetă', () {
+  test('păstrează cantitatea explicită, fără doză sau ore inventate', () {
     final med = one('- Rasagilina 1 mg dimineața, 30 cp').toMedication(now: DateTime(2026, 11, 21));
     expect(med.title, 'Rasagilina 1 mg');
     expect(med.stock, 30);
     expect(med.packSize, 30);
-    expect(med.daysLeft, 30);
+    expect(med.dose, 0);
+    expect(med.times, isEmpty);
+    expect(med.daysLeft, isNull);
   });
 }

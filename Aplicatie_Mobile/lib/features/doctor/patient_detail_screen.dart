@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
@@ -45,20 +46,20 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Exportă · ultimele $_days zile', style: Theme.of(c).textTheme.titleLarge),
+              Text(tr('Exportă · ultimele {0} zile', [_days]), style: Theme.of(c).textTheme.titleLarge),
               const SizedBox(height: 12),
               SettingsGroup(
                 children: [
                   NavRow(
                     icon: Symbols.picture_as_pdf_rounded,
-                    title: 'Raport PDF',
-                    subtitle: 'cifrele, graficul cu pragul, sesiunile, medicația',
+                    title: tr('Raport PDF'),
+                    subtitle: tr('cifrele, graficul cu pragul, sesiunile, medicația'),
                     onTap: () => Navigator.pop(c, true),
                   ),
                   NavRow(
                     icon: Symbols.table_rows_rounded,
-                    title: 'Date CSV',
-                    subtitle: 'un rând pe zi, pentru Excel',
+                    title: tr('Date CSV'),
+                    subtitle: tr('un rând pe zi, pentru Excel'),
                     onTap: () => Navigator.pop(c, false),
                   ),
                 ],
@@ -72,12 +73,13 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     try {
       await exportPatients(ref, [widget.patient], ExportOptions(days: _days, pdf: pdf));
     } catch (e) {
-      showMessage('Nu am putut face exportul: $e');
+      showMessage(tr('Nu am putut face exportul: {0}', [e]));
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final p = widget.patient;
     final async = ref.watch(patientDetailProvider((p.id, _days)));
     final list = ListView(
@@ -86,9 +88,9 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         BackHeader(
           showBack: !widget.embedded,
           title: p.name,
-          subtitle: p.local ? '${p.details} · date de pe acest telefon' : p.details,
+          subtitle: p.local ? tr('{0} · date de pe acest telefon', [p.details]) : p.details,
           trailing: IconButton.filledTonal(
-            tooltip: 'Exportă',
+            tooltip: tr('Exportă'),
             onPressed: _export,
             style: IconButton.styleFrom(
               minimumSize: const Size(56, 56),
@@ -100,13 +102,13 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         ),
         const SizedBox(height: 12),
         AppSegmented<_Tab>(
-          options: const [Choice(_Tab.overview, 'Prezentare'), Choice(_Tab.sessions, 'Sesiuni'), Choice(_Tab.meds, 'Medicație')],
+          options: [Choice(_Tab.overview, tr('Prezentare')), Choice(_Tab.sessions, tr('Sesiuni')), Choice(_Tab.meds, tr('Medicație'))],
           selected: _tab,
           onChanged: (t) => setState(() => _tab = t),
         ),
         const SizedBox(height: 10),
         AppSegmented<int>(
-          options: const [Choice(7, '7 zile'), Choice(30, '30 zile'), Choice(90, '90 zile')],
+          options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
           selected: _days,
           height: 46,
           onChanged: (d) => setState(() => _days = d),
@@ -128,8 +130,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             AppCard(
               child: EmptyState(
                 icon: Symbols.cloud_off_rounded,
-                text: 'Datele pacientului nu s-au putut încărca. Verifică internetul și încearcă din nou.',
-                actionLabel: 'Încearcă din nou',
+                text: tr('Datele pacientului nu s-au putut încărca. Verifică internetul și încearcă din nou.'),
+                actionLabel: tr('Încearcă din nou'),
                 onAction: () => ref.invalidate(patientDetailProvider((p.id, _days))),
               ),
             ),
@@ -146,8 +148,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     final threshold = d.record.patient.threshold;
     if (s.mean == null) {
       return [
-        const AppCard(
-          child: EmptyState(icon: Symbols.monitoring_rounded, text: 'Nicio înregistrare în această perioadă.'),
+        AppCard(
+          child: EmptyState(icon: Symbols.monitoring_rounded, text: tr('Nicio înregistrare în această perioadă.')),
         ),
       ];
     }
@@ -155,14 +157,14 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       MetricGrid(
         children: [
           MetricTile(
-            label: 'Media indicelui',
+            label: tr('Media indicelui'),
             value: '${s.mean!.round()}',
             badge: s.deltaPercent == null ? null : DeltaBadge(percent: s.deltaPercent!, showWord: false),
-            sub: s.deltaPercent == null ? 'fără comparație' : 'față de cele $_days zile dinainte',
+            sub: s.deltaPercent == null ? tr('fără comparație') : tr('față de cele {0} zile dinainte', [_days]),
           ),
-          MetricTile(label: 'Peste prag', value: '${s.overThreshold!.round()} %', sub: 'din timp · prag $threshold'),
-          MetricTile(label: 'Aderență', value: d.adherence == null ? '—' : '${d.adherence} %', sub: 'doze luate la timp'),
-          MetricTile(label: 'Sesiuni', value: '${s.sessions}', sub: '${s.testDays} zile cu evaluare'),
+          MetricTile(label: tr('Peste prag'), value: '${s.overThreshold!.round()} %', sub: tr('din timp · prag {0}', [threshold])),
+          MetricTile(label: tr('Aderență'), value: d.adherence == null ? '—' : '${d.adherence} %', sub: tr('doze luate la timp')),
+          MetricTile(label: tr('Sesiuni'), value: '${s.sessions}', sub: tr('{0} zile cu evaluare', [s.testDays])),
         ],
       ),
       const SizedBox(height: 12),
@@ -171,14 +173,14 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              _days == 90 ? 'Indicele pe săptămâni' : 'Indicele pe zile',
+              _days == 90 ? tr('Indicele pe săptămâni') : tr('Indicele pe zile'),
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 10),
             IndexBarChart(
               bars: [for (final b in s.bars) BarDatum(b.label, b.value, highlight: b.highlight)],
               threshold: threshold,
-              semanticsLabel: 'Indicele de tremor, ultimele $_days zile',
+              semanticsLabel: tr('Indicele de tremor, ultimele {0} zile', [_days]),
             ),
           ],
         ),
@@ -189,7 +191,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Ultimele ${s.cells.length} zile', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              Text(tr('Ultimele {0} zile', [s.cells.length]), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
               MonthHeatmap(cells: s.cells, leadingBlanks: s.leadingBlanks),
             ],
@@ -206,7 +208,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const SectionLabel('Perspective'),
+              SectionLabel(tr('Perspective')),
               const SizedBox(height: 6),
               for (final i in d.insights)
                 Padding(
@@ -220,7 +222,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                     ],
                   ),
                 ),
-              Text('Observații din date, nu diagnostic.', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+              Text(tr('Observații din date, nu diagnostic.'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
             ],
           ),
         ),
@@ -232,8 +234,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     final list = d.record.sessions.where((s) => d.stats.range.contains(s.startedAt)).toList();
     if (list.isEmpty) {
       return [
-        const AppCard(
-          child: EmptyState(icon: Symbols.history_rounded, text: 'Nicio sesiune în această perioadă.'),
+        AppCard(
+          child: EmptyState(icon: Symbols.history_rounded, text: tr('Nicio sesiune în această perioadă.')),
         ),
       ];
     }
@@ -241,7 +243,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       for (final s in list.take(60)) ...[SessionTile(session: s, readOnly: !d.record.patient.local), const SizedBox(height: 8)],
       if (list.length > 60)
         Text(
-          '… și încă ${list.length - 60}. Exportul CSV le cuprinde pe toate.',
+          tr('… și încă {0}. Exportul CSV le cuprinde pe toate.', [list.length - 60]),
           textAlign: TextAlign.center,
           style: TextStyle(color: AppColors.textMuted),
         ),
@@ -252,8 +254,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     final meds = d.record.meds;
     if (meds.isEmpty) {
       return [
-        const AppCard(
-          child: EmptyState(icon: Symbols.medication_rounded, text: 'Pacientul nu are medicamente înregistrate.'),
+        AppCard(
+          child: EmptyState(icon: Symbols.medication_rounded, text: tr('Pacientul nu are medicamente înregistrate.')),
         ),
       ];
     }
@@ -270,7 +272,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           children: [
             Row(
               children: [
-                const Expanded(child: SectionLabel('Aderența, ultimele 14 zile')),
+                Expanded(child: SectionLabel(tr('Aderența, ultimele 14 zile'))),
                 if (d.adherence != null) Text('${d.adherence} %', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               ],
             ),
@@ -296,7 +298,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                             ? AppColors.divider
                             : (ok == due ? AppColors.ok : (ok == 0 ? AppColors.bad : AppColors.modFg));
                         return Semantics(
-                          label: '${Fmt.weekdayDate(day)}: $ok din $due doze',
+                          label: tr('{0}: {1} din {2} doze', [Fmt.weekdayDate(day), ok, due]),
                           excludeSemantics: true,
                           child: Container(
                             height: 28,
@@ -316,8 +318,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('acum 2 săpt.', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
-                Text('azi', style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Text(tr('acum 2 săpt.'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Text(tr('azi'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ],
             ),
           ],
@@ -345,10 +347,15 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              StockBar(fraction: m.stockFraction, low: m.lowStock),
+              if (m.hasStock && m.packSize > 0) StockBar(fraction: m.stockFraction, low: m.lowStock),
               const SizedBox(height: 4),
               Text(
-                'stoc ${Fmt.stock(m.stock)} buc.${m.daysLeft == null ? '' : ' · ajunge ${m.daysLeft!.floor()} zile'}',
+                m.hasStock
+                    ? tr('stoc {0} buc.{1}', [
+                        Fmt.stock(m.stock),
+                        m.daysLeft == null ? '' : tr(' · ajunge {0} zile', [m.daysLeft!.floor()]),
+                      ])
+                    : tr('Stoc necompletat'),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.bad : AppColors.textMuted),
               ),
             ],

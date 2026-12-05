@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../l10n/messages.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -56,6 +57,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     Widget section(String title, List<Widget> children) => Padding(
       padding: const EdgeInsets.only(top: 18),
       child: Column(
@@ -69,7 +71,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
           children: [
-            const BackHeader(title: S.gallery, subtitle: 'toate piesele, pe tema curentă'),
+            BackHeader(title: tr(S.gallery), subtitle: 'toate piesele, pe tema curentă'),
             section('Siglă', [
               Row(
                 children: [
@@ -80,7 +82,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Text(S.appTitle, style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-                        Text(S.tagline, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+                        Text(tr(S.tagline), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
                       ],
                     ),
                   ),
@@ -88,13 +90,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
               ),
             ]),
             section('Butoane', [
-              GradientButton(label: S.startSession, icon: Symbols.play_arrow_rounded, onPressed: () {}),
+              GradientButton(label: tr(S.startSession), icon: Symbols.play_arrow_rounded, onPressed: () {}),
               const SizedBox(height: 10),
-              GradientButton(label: S.stopSession, icon: Symbols.stop_rounded, danger: true, onPressed: () {}),
+              GradientButton(label: tr(S.stopSession), icon: Symbols.stop_rounded, danger: true, onPressed: () {}),
               const SizedBox(height: 10),
               const GradientButton(label: 'Buton inactiv', onPressed: null),
               const SizedBox(height: 10),
-              OutlineBigButton(icon: Symbols.edit_note_rounded, title: S.addNote, subtitle: S.addNoteHint, onPressed: () {}),
+              OutlineBigButton(icon: Symbols.edit_note_rounded, title: tr(S.addNote), subtitle: tr(S.addNoteHint), onPressed: () {}),
             ]),
             section('Alegeri', [
               ChoiceTiles<String>(
@@ -121,13 +123,13 @@ class _GalleryScreenState extends State<GalleryScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
                       child: Row(
                         children: [
-                          const Expanded(
-                            child: Text(S.alertThreshold, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          Expanded(
+                            child: Text(tr(S.alertThreshold), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                           ),
                           StepperField(
                             value: '$_threshold',
-                            minusLabel: S.decrease,
-                            plusLabel: S.increase,
+                            minusLabel: tr(S.decrease),
+                            plusLabel: tr(S.increase),
                             onMinus: () => setState(() => _threshold = (_threshold - 5).clamp(20, 95)),
                             onPlus: () => setState(() => _threshold = (_threshold + 5).clamp(20, 95)),
                           ),
@@ -162,7 +164,7 @@ class _GalleryScreenState extends State<GalleryScreen> {
                 ],
               ),
               const SizedBox(height: 10),
-              const SimulatedBanner(S.simulatedBanner),
+              SimulatedBanner(tr(S.simulatedBanner)),
             ]),
             section('Cifre', [
               GridView(
@@ -214,8 +216,8 @@ class _GalleryScreenState extends State<GalleryScreen> {
               ),
             ]),
             section('Stare goală', [
-              const AppCard(
-                child: EmptyState(icon: Symbols.insights_rounded, text: S.noSessions),
+              AppCard(
+                child: EmptyState(icon: Symbols.insights_rounded, text: tr(S.noSessions)),
               ),
             ]),
           ],

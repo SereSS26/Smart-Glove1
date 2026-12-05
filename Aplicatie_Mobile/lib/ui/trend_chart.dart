@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
@@ -126,5 +127,10 @@ class _TrendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_TrendPainter old) =>
-      old.values != values || old.threshold != threshold || old.line != line || old.danger != danger || old.base != base;
+      !listEquals(old.values, values) ||
+      old.threshold != threshold ||
+      old.line != line ||
+      old.danger != danger ||
+      old.base != base ||
+      old.lastDot != lastDot;
 }

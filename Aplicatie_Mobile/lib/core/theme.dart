@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
+
 /// Un set complet de culori: unul pentru tema deschisă, unul pentru cea întunecată.
 /// Paleta „roz medical” din machete (vezi `PLAN_INTERFATA.md`).
 class AppPalette {
@@ -217,9 +219,10 @@ enum Severity {
   moderate('moderat'),
   strong('puternic');
 
-  const Severity(this.label);
+  const Severity(this._label);
 
-  final String label;
+  final String _label;
+  String get label => tr(_label);
 
   Color get background => switch (this) {
     mild => AppColors.okBg,
@@ -287,6 +290,7 @@ ThemeData buildTheme(Brightness brightness) {
     brightness: brightness,
     colorScheme: scheme,
     fontFamily: font,
+    fontFamilyFallback: [if (UiMessages.language == 'ja') 'NotoSansJP', 'NotoSansSC', 'NotoSansJP', 'NotoSansArabic'],
     scaffoldBackgroundColor: p.background,
     splashFactory: InkRipple.splashFactory,
     textTheme: const TextTheme(

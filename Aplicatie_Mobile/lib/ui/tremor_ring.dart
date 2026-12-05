@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../l10n/messages.dart';
 import '../core/theme.dart';
 
 /// Inelul tremorului: indicele 0–100 ca arc, în culoarea severității, cu un semn la prag.
@@ -16,17 +17,20 @@ class TremorRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final v = index;
     final color = v == null ? AppColors.mutedDot : Severity.fromIndex(v).dot;
     return Semantics(
-      label: v == null ? 'Indice de tremor: fără date' : 'Indice de tremor $v din 100; pragul tău este $threshold',
+      label: v == null ? tr('Indice de tremor: fără date') : tr('Indice de tremor {0} din 100; pragul tău este {1}', [v, threshold]),
       excludeSemantics: true,
       // Inelul se umple lin și cifra se rostogolește spre valoarea nouă; fără animație dacă telefonul cere „Reducere animații”.
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(end: (v ?? 0).toDouble()),
-        duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 280),
-        curve: Curves.easeOutCubic,
-        builder: (context, shown, _) => _ring(v == null ? null : shown, color),
+      child: RepaintBoundary(
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: (v ?? 0).toDouble()),
+          duration: MediaQuery.of(context).disableAnimations ? Duration.zero : const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+          builder: (context, shown, _) => _ring(v == null ? null : shown, color),
+        ),
       ),
     );
   }

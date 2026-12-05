@@ -1,5 +1,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../l10n/messages.dart';
+
 /// Rolul contului. Vine din cont (mai târziu din baza de date), nu dintr-un comutator pe ecran.
 enum UserRole { patient, doctor }
 
@@ -48,16 +50,16 @@ abstract class AuthRepository {
 
   /// Cont nou de pacient. Rolul de medic îl dă doar administratorul.
   Future<AppUser> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) =>
-      throw const AuthException('Conturile noi se fac doar cu serverul pornit.');
+      throw AuthException(tr('Conturile noi se fac doar cu serverul pornit.'));
 
   /// Trimite pe e-mail linkul pentru o parolă nouă. Linkul deschide aplicația pe ecranul „Parolă nouă”.
-  Future<void> sendResetLink(String email) => throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
+  Future<void> sendResetLink(String email) => throw AuthException(tr('Resetarea parolei merge doar cu serverul pornit.'));
 
   /// Aplicația a fost deschisă din linkul de resetare: urmează parola nouă.
   Stream<void> get passwordRecovery => const Stream.empty();
 
   /// Pune parola nouă (după linkul din e-mail) și intră în cont.
-  Future<AppUser> setNewPassword(String newPassword) => throw const AuthException('Resetarea parolei merge doar cu serverul pornit.');
+  Future<AppUser> setNewPassword(String newPassword) => throw AuthException(tr('Resetarea parolei merge doar cu serverul pornit.'));
 }
 
 /// Conturi demonstrative, scrise în cod: folosite când aplicația pornește fără server (de ex. în teste).
@@ -98,9 +100,9 @@ class HardcodedAuth extends AuthRepository {
   @override
   Future<AppUser> signIn(String email, String password, {bool remember = true}) async {
     final e = email.trim().toLowerCase();
-    if (e.isEmpty || password.isEmpty) throw const AuthException('Scrie e-mailul și parola.');
+    if (e.isEmpty || password.isEmpty) throw AuthException(tr('Scrie e-mailul și parola.'));
     final user = accounts.where((a) => a.email == e).firstOrNull;
-    if (user == null || _passwords[e] != password) throw const AuthException('E-mailul sau parola nu se potrivesc.');
+    if (user == null || _passwords[e] != password) throw AuthException(tr('E-mailul sau parola nu se potrivesc.'));
     if (remember) {
       await _prefs.setString(_key, user.id);
     } else {

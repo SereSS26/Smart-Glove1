@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../l10n/messages.dart';
 import '../core/theme.dart';
 import '../services/feedback.dart';
 
@@ -37,9 +38,10 @@ class StockBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     final color = low ? AppColors.bad : AppColors.ok;
     return Semantics(
-      label: 'Stoc ${(fraction * 100).round()} % din cutie',
+      label: tr('Stoc {0} % din cutie', [(fraction * 100).round()]),
       excludeSemantics: true,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(height),

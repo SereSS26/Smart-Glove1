@@ -2,46 +2,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/medications.dart';
+import '../../data/medication_repository.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import 'exact_alarm_prompt.dart';
 
-/// Cât intră de obicei într-o cutie; `−`/`+` sar între ele.
-const _packSizes = [10, 14, 20, 28, 30, 50, 56, 60, 90, 100];
-
-/// Alege o oră (format 24 h).
+/// Ora se scrie numeric; nu cere rotirea precisă a unui cadran.
 Future<String?> pickTime(BuildContext context, String initial) async {
   final (h, m) = parseHm(initial);
   final t = await showTimePicker(
     context: context,
     initialTime: TimeOfDay(hour: h, minute: m),
-    helpText: 'Alege ora',
-    cancelText: 'Renunță',
-    confirmText: 'Gata',
+    initialEntryMode: TimePickerEntryMode.input,
+    helpText: tr('Ora din programul tău'),
+    cancelText: tr('Renunță'),
+    confirmText: tr('Gata'),
     builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
   );
   return t == null ? null : hm(t.hour, t.minute);
 }
 
-/// Câmpurile unui medicament, fără tastatură acolo unde se poate. Folosit la „Adaugă manual”
-/// și pe ecranul de verificare după scanarea rețetei. [uncertain] marchează ce s-a citit nesigur.
+/// Nicio oră nu este completată automat. Sloturile goale trebuie alese explicit.
 class MedicationFields extends StatefulWidget {
   const MedicationFields({super.key, required this.initial, required this.onChanged, this.uncertain = const {}, this.compact = false});
-
   final Medication initial;
   final ValueChanged<Medication> onChanged;
-
-  /// Câmpurile citite nesigur: 'name', 'dose', 'times', 'stock'.
   final Set<String> uncertain;
-
-  /// Fără culoare, notă și avertisment de stoc (pe ecranul de verificare).
   final bool compact;
-
   @override
   State<MedicationFields> createState() => _MedicationFieldsState();
 }
@@ -51,6 +44,8 @@ class _MedicationFieldsState extends State<MedicationFields> {
   late final _name = TextEditingController(text: _m.name);
   late final _strength = TextEditingController(text: _m.strength);
   late final _note = TextEditingController(text: _m.note);
+  late final List<String?> _slots = _m.times.isEmpty ? [null] : [..._m.times];
+  String? _timeError;
 
   @override
   void dispose() {
@@ -65,278 +60,327 @@ class _MedicationFieldsState extends State<MedicationFields> {
     widget.onChanged(m);
   }
 
-  Widget _flag(String field) => widget.uncertain.contains(field)
-      ? Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: Tooltip(
-            message: 'Citit nesigur: verifică cu rețeta',
-            child: Icon(Symbols.error_rounded, color: AppColors.warningFg, size: 22, fill: 1),
-          ),
-        )
-      : const SizedBox.shrink();
+  void _scheduleChanged() => _set(_m.copyWith(times: _slots.any((t) => t == null) ? [] : sortTimes(_slots.cast<String>())));
+  void _frequency(int n) {
+    setState(() {
+      if (n < _slots.length) {
+        _slots.removeRange(n, _slots.length);
+      }
+      while (_slots.length < n) {
+        _slots.add(null);
+      }
+      _timeError = null;
+    });
+    _scheduleChanged();
+  }
 
-  Widget _label(String text, String field, {String? hint}) => Row(
-    crossAxisAlignment: CrossAxisAlignment.end,
-    children: [
-      Expanded(child: FieldLabel(text, hint: hint)),
-      Padding(padding: const EdgeInsets.only(bottom: 8), child: _flag(field)),
-    ],
-  );
-
-  Future<void> _addTime() async {
-    final t = await pickTime(context, '12:00');
-    if (t != null) _set(_m.copyWith(times: sortTimes([..._m.times, t])));
+  Future<void> _time(int i) async {
+    final chosen = await pickTime(context, _slots[i] ?? '08:00');
+    if (!mounted || chosen == null) return;
+    if (_slots.asMap().entries.any((e) => e.key != i && e.value == chosen)) {
+      setState(() => _timeError = tr('Ora {0} este deja aleasă. Pune o oră diferită.', [chosen]));
+      return;
+    }
+    setState(() {
+      _slots[i] = chosen;
+      _timeError = null;
+    });
+    _scheduleChanged();
   }
 
   @override
   Widget build(BuildContext context) {
-    final presetTimes = {for (final p in timePresets) p.$2};
-    final custom = _m.times.where((t) => !presetTimes.contains(t));
-    final step = _m.form.step;
-    final packIdx = _packSizes.indexWhere((s) => s >= _m.packSize);
+    final tr = translationsOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _label('Numele', 'name'),
+        if (widget.uncertain.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Row(
+              children: [
+                Tooltip(
+                  message: tr('Citit nesigur: verifică cu rețeta'),
+                  child: Icon(Symbols.info_rounded, color: AppColors.warningFg),
+                ),
+                const SizedBox(width: 8),
+                Expanded(child: Text(tr('Verifică datele citite și completează ce lipsește.'), style: TextStyle(fontSize: 17))),
+              ],
+            ),
+          ),
+        FieldLabel(tr('Denumirea medicamentului'), hint: tr('verifică denumirea de pe cutie sau rețetă')),
         TextField(
+          key: const ValueKey('medication-name'),
           controller: _name,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
-          style: const TextStyle(fontSize: 18),
-          decoration: const InputDecoration(hintText: 'ex. Madopar'),
+          decoration: InputDecoration(labelText: tr('Denumire'), hintText: tr('ex. Madopar')),
           onChanged: (v) => _set(_m.copyWith(name: v.trim())),
         ),
-        const FieldLabel('Concentrația', hint: 'cum scrie pe cutie'),
+        FieldLabel(tr('Concentrația'), hint: tr('opțional, exact cum scrie pe cutie')),
         TextField(
           controller: _strength,
-          textInputAction: TextInputAction.done,
-          style: const TextStyle(fontSize: 18),
-          decoration: const InputDecoration(hintText: 'ex. 250 mg'),
+          textInputAction: TextInputAction.next,
+          decoration: InputDecoration(labelText: tr('Concentrație'), hintText: tr('ex. 250 mg')),
           onChanged: (v) => _set(_m.copyWith(strength: v.trim())),
         ),
-        const FieldLabel('Forma'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final f in MedForm.values)
-              ToggleChip(
-                label: f.label,
-                selected: _m.form == f,
-                onTap: () => _set(_m.copyWith(form: f, dose: f.step == 1 ? _m.dose.ceilToDouble().clamp(1, 99) : _m.dose)),
-              ),
-          ],
+        FieldLabel(tr('Notă'), hint: tr('opțional, ex. „după masă”')),
+        TextField(
+          key: const ValueKey('medication-note'),
+          controller: _note,
+          minLines: 1,
+          maxLines: 3,
+          textInputAction: TextInputAction.done,
+          decoration: InputDecoration(labelText: tr('Notă personală'), hintText: tr('Ce vrei să apară lângă medicament')),
+          onChanged: (v) => _set(_m.copyWith(note: v.trim())),
         ),
-        _label('Doza', 'dose', hint: 'cât iei o dată'),
-        Row(
-          children: [
-            StepperField(
-              value: Fmt.qty(_m.dose),
-              valueWidth: 64,
-              minusLabel: 'Doză mai mică',
-              plusLabel: 'Doză mai mare',
-              onMinus: _m.dose > step ? () => _set(_m.copyWith(dose: _m.dose - step)) : null,
-              onPlus: _m.dose < 20 ? () => _set(_m.copyWith(dose: _m.dose + step)) : null,
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(_m.dose > 1 ? _m.form.plural : _m.form.label, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            ),
-          ],
-        ),
-        _label('Orele', 'times', hint: _m.times.isEmpty ? 'alege cel puțin o oră' : 'de ${_m.times.length} ori pe zi'),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final (name, t) in timePresets)
-              ToggleChip(
-                label: '$name $t',
-                selected: _m.times.contains(t),
-                onTap: () => _set(_m.copyWith(times: _m.times.contains(t) ? (_m.times.toList()..remove(t)) : sortTimes([..._m.times, t]))),
-              ),
-            for (final t in custom)
-              ToggleChip(
-                label: t,
-                selected: true,
-                semanticsLabel: 'Ora $t, apasă ca s-o scoți',
-                onTap: () => _set(_m.copyWith(times: _m.times.toList()..remove(t))),
-              ),
-            ToggleChip(label: 'Altă oră', icon: Symbols.add_rounded, selected: false, onTap: _addTime),
-          ],
-        ),
-        _label('Câte ai acum', 'stock', hint: _m.daysLeft == null ? null : 'ajung pentru ${_days(_m.daysLeft!)}'),
+        FieldLabel(tr('De câte ori pe zi?'), hint: tr('alege frecvența din programul prescris')),
         Wrap(
           spacing: 12,
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             StepperField(
-              value: Fmt.stock(_m.stock),
-              valueWidth: 72,
-              minusLabel: 'Mai puține',
-              plusLabel: 'Mai multe',
-              onMinus: _m.stock >= 1 ? () => _set(_m.copyWith(stock: _m.stock - 1)) : null,
-              onPlus: () => _set(_m.copyWith(stock: _m.stock + 1)),
+              value: '${_slots.length}',
+              minusLabel: tr('Mai puține administrări pe zi'),
+              plusLabel: tr('Mai multe administrări pe zi'),
+              onMinus: _slots.length > 1 ? () => _frequency(_slots.length - 1) : null,
+              onPlus: _slots.length < 8 ? () => _frequency(_slots.length + 1) : null,
             ),
-            ToggleChip(
-              label: '+ o cutie (${_m.packSize})',
-              selected: false,
-              onTap: () => _set(_m.copyWith(stock: _m.stock + _m.packSize)),
-            ),
+            Text(_slots.length == 1 ? tr('o dată pe zi') : tr('de {0} ori pe zi', [_slots.length]), style: const TextStyle(fontSize: 18)),
           ],
         ),
-        const FieldLabel('Câte sunt într-o cutie'),
-        StepperField(
-          value: '${_m.packSize}',
-          valueWidth: 64,
-          minusLabel: 'Cutie mai mică',
-          plusLabel: 'Cutie mai mare',
-          onMinus: _m.packSize > _packSizes.first
-              ? () => _set(_m.copyWith(packSize: _packSizes.lastWhere((s) => s < _m.packSize, orElse: () => _packSizes.first)))
-              : null,
-          onPlus: packIdx >= 0 && _m.packSize < _packSizes.last
-              ? () => _set(_m.copyWith(packSize: _packSizes.firstWhere((s) => s > _m.packSize)))
-              : null,
-        ),
-        if (!widget.compact) ...[
-          const FieldLabel('Anunță-mă când mai ajunge pentru'),
-          Row(
-            children: [
-              StepperField(
-                value: '${_m.warnDays}',
-                minusLabel: 'Mai puține zile',
-                plusLabel: 'Mai multe zile',
-                onMinus: _m.warnDays > 1 ? () => _set(_m.copyWith(warnDays: _m.warnDays - 1)) : null,
-                onPlus: _m.warnDays < 14 ? () => _set(_m.copyWith(warnDays: _m.warnDays + 1)) : null,
-              ),
-              const SizedBox(width: 12),
-              const Text('zile', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            ],
+        FieldLabel(tr('La ce ore?'), hint: tr('completează fiecare oră; aplicația nu alege ore în locul tău')),
+        for (var i = 0; i < _slots.length; i++) ...[
+          OutlinedButton.icon(
+            onPressed: () => _time(i),
+            icon: const Icon(Symbols.schedule_rounded),
+            label: Text(tr('Administrarea {0}: {1}', [i + 1, _slots[i] ?? tr('Alege ora')]), textAlign: TextAlign.center),
           ),
-          const FieldLabel('Culoarea', hint: 'ca să-l recunoști ușor'),
-          Wrap(
-            spacing: 10,
-            runSpacing: 10,
-            children: [
-              for (var i = 0; i < medColors.length; i++)
-                Semantics(
-                  label: 'Culoarea ${i + 1}',
-                  selected: _m.color == i,
-                  button: true,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => _set(_m.copyWith(color: i)),
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        color: medColors[i],
-                        shape: BoxShape.circle,
-                        border: Border.all(color: _m.color == i ? AppColors.text : Colors.transparent, width: 3),
-                      ),
-                      child: _m.color == i ? const Icon(Symbols.check_rounded, color: Colors.white) : null,
+          const SizedBox(height: 10),
+        ],
+        if (_timeError != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(_timeError!, style: TextStyle(color: AppColors.badFg, fontSize: 17)),
+          ),
+        const SizedBox(height: 8),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(tr('Doza și forma (opțional)'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          subtitle: Text(_m.doseShort),
+          initiallyExpanded: _m.hasDose,
+          children: [
+            Text(tr('Dacă nu completezi doza, reminderul va spune „conform rețetei”.'), style: TextStyle(fontSize: 17)),
+            SwitchRow(
+              title: tr('Completez cantitatea unei administrări'),
+              value: _m.hasDose,
+              onChanged: (on) => _set(_m.copyWith(dose: on ? 1 : 0)),
+            ),
+            if (_m.hasDose) ...[
+              FieldLabel(tr('Cantitatea unei administrări')),
+              StepperField(
+                value: Fmt.qty(_m.dose),
+                minusLabel: tr('Cantitate mai mică'),
+                plusLabel: tr('Cantitate mai mare'),
+                onMinus: _m.dose > _m.form.step ? () => _set(_m.copyWith(dose: _m.dose - _m.form.step)) : null,
+                onPlus: _m.dose < 99 ? () => _set(_m.copyWith(dose: _m.dose + _m.form.step)) : null,
+              ),
+              FieldLabel(tr('Forma')),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (final form in MedForm.values)
+                    ToggleChip(
+                      label: form.label,
+                      selected: _m.form == form,
+                      onTap: () => _set(_m.copyWith(form: form)),
                     ),
+                ],
+              ),
+            ],
+          ],
+        ),
+        ExpansionTile(
+          tilePadding: EdgeInsets.zero,
+          title: Text(tr('Stoc (opțional)'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          subtitle: Text(_m.hasStock ? tr('{0} bucăți', [Fmt.stock(_m.stock)]) : tr('Necompletat')),
+          initiallyExpanded: _m.hasStock && !widget.compact,
+          children: [
+            SwitchRow(
+              title: tr('Vreau să urmăresc stocul'),
+              value: _m.hasStock,
+              onChanged: (on) => _set(_m.copyWith(stock: on ? 0 : -1)),
+            ),
+            if (_m.hasStock) ...[
+              FieldLabel(tr('Câte unități ai acum?')),
+              StepperField(
+                value: Fmt.stock(_m.stock),
+                minusLabel: tr('Mai puține în stoc'),
+                plusLabel: tr('Mai multe în stoc'),
+                onMinus: _m.stock > 0 ? () => _set(_m.copyWith(stock: (_m.stock - 1).clamp(0, double.infinity))) : null,
+                onPlus: () => _set(_m.copyWith(stock: _m.stock + 1)),
+              ),
+              if (!_m.hasDose)
+                Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Text(
+                    tr('Stocul nu se scade automat cât timp cantitatea unei administrări nu este completată.'),
+                    style: TextStyle(fontSize: 17),
                   ),
                 ),
             ],
-          ),
-          const FieldLabel('Notă', hint: 'opțional, ex. „după masă”'),
-          TextField(
-            controller: _note,
-            style: const TextStyle(fontSize: 18),
-            decoration: const InputDecoration(hintText: 'Notă'),
-            onChanged: (v) => _set(_m.copyWith(note: v.trim())),
-          ),
-        ],
+          ],
+        ),
       ],
     );
   }
 }
 
-String _days(double d) {
-  final n = d.floor();
-  return n == 1 ? 'o zi' : '$n zile';
-}
+/// Ultima verificare este comună pentru manual, rețetă, cutie și cod.
+Future<bool> confirmMedicationSchedule(BuildContext context, List<Medication> meds) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        scrollable: true,
+        title: Text(tr('Verifică înainte de salvare')),
+        content: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('Confirmă denumirea și programul pe care le-ai ales. Urmează indicațiile din rețetă.')),
+            for (final m in meds)
+              Padding(
+                padding: const EdgeInsets.only(top: 18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(m.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                    Text(
+                      tr('{0} pe zi · {1}', [
+                        m.times.length == 1 ? tr('O dată') : tr('De {0} ori', [m.times.length]),
+                        m.times.join(', '),
+                      ]),
+                    ),
+                    Text(tr('Cantitate: {0}', [m.doseShort])),
+                    if (m.note.isNotEmpty) Text(tr('Notă: {0}', [m.note])),
+                    Text(m.hasStock ? tr('Stoc: {0}', [Fmt.stock(m.stock)]) : tr('Stoc necompletat')),
+                  ],
+                ),
+              ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Înapoi la editare'))),
+          FilledButton(
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(tr('Confirmă și salvează'), textAlign: TextAlign.center),
+          ),
+        ],
+      ),
+    ) ??
+    false;
 
-/// Adaugă sau editează un medicament.
 class MedicationEditScreen extends ConsumerStatefulWidget {
   const MedicationEditScreen({super.key, this.medication});
-
   final Medication? medication;
-
   @override
   ConsumerState<MedicationEditScreen> createState() => _MedicationEditScreenState();
 }
 
 class _MedicationEditScreenState extends ConsumerState<MedicationEditScreen> {
-  late Medication _m = widget.medication ?? Medication(name: '', createdAt: DateTime.now());
+  late Medication _m =
+      widget.medication ?? Medication(name: '', dose: 0, stock: -1, packSize: 0, times: const [], createdAt: DateTime.now());
   bool _saving = false;
-
-  bool get _valid => _m.name.isNotEmpty && _m.times.isNotEmpty;
-
+  String? _error;
+  bool get _valid => _m.name.trim().isNotEmpty && _m.times.isNotEmpty;
   Future<void> _save() async {
-    setState(() => _saving = true);
-    await ref.read(remindersActionsProvider).save(_m);
-    if (!mounted) return;
-    await askExactAlarms(context, ref);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    showMessage(widget.medication == null ? '${_m.title} a fost adăugat.' : 'Am salvat ${_m.title}.');
+    if (_saving || !_valid) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      if (!await confirmMedicationSchedule(context, [_m]) || !mounted) return;
+      await ref.read(remindersActionsProvider).save(_m);
+      if (!mounted) return;
+      await askExactAlarms(context, ref);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showMessage(widget.medication == null ? tr('{0} a fost adăugat.', [_m.title]) : tr('Am salvat {0}.', [_m.title]));
+    } catch (e) {
+      if (mounted) setState(() => _error = e is MedicationSaveException ? e.message : tr('Nu am putut salva. Încearcă din nou.'));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
   }
 
   Future<void> _delete() async {
+    if (_saving) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: Text('Ștergi ${_m.title}?'),
-        content: const Text('Dispar și reminderele lui. Dozele deja bifate se șterg și ele.'),
+        title: Text(tr('Ștergi {0}?', [_m.title])),
+        content: Text(tr('Dispar programul și dozele bifate ale acestui medicament.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Renunță')),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: const Text('Șterge')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Renunță'))),
+          FilledButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Șterge'))),
         ],
       ),
     );
     if (ok != true || !mounted) return;
-    await ref.read(remindersActionsProvider).delete(_m);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    showMessage('${_m.title} a fost șters.');
+    setState(() => _saving = true);
+    try {
+      await ref.read(remindersActionsProvider).delete(_m);
+      if (mounted) Navigator.of(context).pop();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          _error = tr('Nu am putut șterge medicamentul.');
+        });
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final editing = widget.medication != null;
+    final tr = translationsOf(context);
     return Scaffold(
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
-            BackHeader(title: editing ? 'Editează medicamentul' : 'Medicament nou'),
-            const SizedBox(height: 4),
+            BackHeader(title: widget.medication == null ? tr('Medicament nou') : tr('Editează medicamentul')),
             MedicationFields(initial: _m, onChanged: (m) => setState(() => _m = m)),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_error!, style: TextStyle(color: AppColors.badFg, fontSize: 17)),
+                ),
+              ),
             const SizedBox(height: 24),
-            GradientButton(label: 'Salvează', icon: Symbols.check_rounded, onPressed: _valid && !_saving ? _save : null),
+            GradientButton(
+              label: _saving ? tr('Se salvează…') : tr('Salvează'),
+              icon: Symbols.check_rounded,
+              onPressed: _valid && !_saving ? _save : null,
+            ),
             if (!_valid)
               Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _m.name.isEmpty ? 'Scrie numele medicamentului.' : 'Alege cel puțin o oră.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                padding: EdgeInsets.only(top: 10),
+                child: Text(tr('Completează denumirea și fiecare oră înainte de salvare.'), style: TextStyle(fontSize: 17)),
+              ),
+            if (widget.medication != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextButton.icon(
+                  onPressed: _saving ? null : _delete,
+                  icon: const Icon(Symbols.delete_rounded),
+                  label: Text(tr('Șterge medicamentul')),
                 ),
               ),
-            if (editing) ...[
-              const SizedBox(height: 12),
-              TextButton.icon(
-                onPressed: _delete,
-                icon: Icon(Symbols.delete_rounded, color: AppColors.bad),
-                label: Text(
-                  'Șterge medicamentul',
-                  style: TextStyle(color: AppColors.bad, fontSize: 17, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ],
           ],
         ),
       ),
