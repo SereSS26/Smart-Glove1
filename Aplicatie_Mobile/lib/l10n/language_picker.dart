@@ -49,7 +49,7 @@ class LanguagePicker extends ConsumerWidget {
                       selected: current == entry.key,
                       title: Text(
                         entry.value,
-                        locale: Locale(entry.key),
+                        locale: UiMessages.localeFor(entry.key),
                         style: TextStyle(fontFamily: UiMessages.scriptFonts[entry.key]),
                       ),
                       trailing: current == entry.key ? const Icon(Icons.check) : null,

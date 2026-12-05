@@ -45,8 +45,8 @@ class ManusaApp extends ConsumerWidget {
     Haptics.enabled = ref.watch(hapticsProvider);
     return MaterialApp(
       title: S.appTitle,
-      locale: Locale(ref.watch(languageProvider)),
-      supportedLocales: UiMessages.names.keys.map((code) => Locale(code)),
+      locale: UiMessages.localeFor(ref.watch(languageProvider)),
+      supportedLocales: UiMessages.names.keys.map(UiMessages.localeFor),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),

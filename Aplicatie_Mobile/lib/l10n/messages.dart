@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart' show BuildContext, Localizations;
+import 'package:flutter/widgets.dart' show BuildContext, Locale, Localizations;
 import 'package:intl/intl.dart';
 
 import 'document_language.dart';
@@ -21,6 +21,8 @@ abstract final class UiMessages {
   };
 
   static const scriptFonts = {'zh': 'NotoSansSC', 'ja': 'NotoSansJP', 'ar': 'NotoSansArabic'};
+
+  static Locale localeFor(String code) => code == 'zh' ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans') : Locale(code);
 
   static String language = 'ro';
   static String get fontFamily => scriptFonts[language] ?? 'Atkinson';

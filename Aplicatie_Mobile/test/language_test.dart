@@ -67,6 +67,7 @@ void main() {
       }
       await tester.pumpAndSettle();
       expect(prefs.getString('ui.language'), code);
+      expect(Localizations.localeOf(tester.element(picker)).toLanguageTag(), code == 'zh' ? 'zh-Hans' : code);
       expect(find.text(tr('Monitorizarea mâinii, pas cu pas')), findsOneWidget);
       expect(find.text(tr('Intră')), findsOneWidget);
       expect(Directionality.of(tester.element(picker)), code == 'ar' ? TextDirection.rtl : TextDirection.ltr);
