@@ -2,13 +2,13 @@
 #include <Wire.h>
 #include <math.h>
 
-// Test combinat: IMU MPU-6050 (SDA=21, SCL=22) + 2 senzori flex: DEGET MARE si ARATATOR.
+// Test combinat: IMU MPU-6050 (SDA=23, SCL=22) + 2 senzori flex: DEGET MARE si ARATATOR.
 // (Varianta cu doar F1 si F2 conectate; pentru toate 5 degetele vezi combo5.cpp.)
 // Fiecare flex are propriul divizor: 3V3 -> flex -> NOD -> 4 x 10k -> GND, cu pinul ESP32 in NOD.
 //   F1 = GPIO32 (DegetMare)    F2 = GPIO33 (Aratator)
 // Taste de trimis din monitorul serial:
 //   o = mana deschisa (flex 0%)    c = pumn strans (flex 100%)    z = recalibreaza giroscopul
-#define SDA_PIN 21
+#define SDA_PIN 23
 #define SCL_PIN 22
 
 const int N_FLEX = 2;
@@ -182,8 +182,8 @@ void setup() {
     rFilt[i] = rOpen[i] = rClosed[i] = NAN;
   }
 
-  if (!findMPU(SDA_PIN, SCL_PIN) && !findMPU(22, 23)) {
-    Serial.println("# MPU6050 negasit! Verifica firele (SDA=21, SCL=22, VCC=3.3V, GND).");
+  if (!findMPU(SDA_PIN, SCL_PIN) && !findMPU(21, 22)) {  // 21/22: montajul vechi
+    Serial.println("# MPU6050 negasit! Verifica firele (SDA=23, SCL=22, VCC=3.3V, GND).");
     while (true) delay(1000);
   }
 

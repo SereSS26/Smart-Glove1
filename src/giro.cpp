@@ -3,7 +3,7 @@
 #include <math.h>
 
 // Test giroscop + accelerometru MPU-6050.
-// Cauta singur senzorul pe SDA=21/SCL=22 (ca in combo2/combo5), apoi pe SDA=22/SCL=23.
+// Cauta singur senzorul pe SDA=23/SCL=22 (montajul actual, ca in glove/combo2), apoi pe SDA=21/SCL=22 (montajul vechi).
 // Afiseaza de 5 ori pe secunda:
 //   Gx, Gy, Gz  = viteza de rotatie pe fiecare axa [grade/s]; in repaus trebuie sa fie ~0
 //   Ax, Ay, Az  = acceleratia [g]; in repaus, pe axa care e in sus trebuie sa fie ~1
@@ -98,8 +98,8 @@ void calibrate() {
 void setup() {
   Serial.begin(115200);
   delay(1000);
-  if (!findMPU(21, 22) && !findMPU(22, 23)) {
-    Serial.println("# MPU6050 negasit nici pe SDA=21/SCL=22, nici pe SDA=22/SCL=23!");
+  if (!findMPU(23, 22) && !findMPU(21, 22)) {
+    Serial.println("# MPU6050 negasit nici pe SDA=23/SCL=22, nici pe SDA=21/SCL=22!");
     Serial.println("# Verifica: VCC la 3.3V, GND, SDA, SCL. Ruleaza testul 'scan'.");
     while (true) delay(1000);
   }

@@ -24,10 +24,11 @@
 // Rețeaua Wi-Fi se setează pe USB sau din aplicație: „W <rețea>;<parolă>” (rămâne salvată în mănușă).
 // Pentru monitorul serial merg și tastele o / c / z (mână deschisă / pumn / giroscop).
 //
-// Montaj (ca în combo2.cpp): IMU SDA=21, SCL=22; F1 deget mare = GPIO32, F2 arătător = GPIO33.
+// Montaj (ca în combo2.cpp): IMU SDA=GPIO23, SCL=GPIO22; F1 deget mare = GPIO32, F2 arătător = GPIO33.
+// Flexurile rămân pe ADC1 (32/33): GPIO18/19 nu au ADC, iar ADC2 nu merge cu Wi-Fi pornit.
 // Doar acești doi senzori sunt montați. Sloturile F3–F5 rămân 255 în protocolul v1.
 // MPU6050 este fixat la baza palmei. Mănușa nu are motor de vibrații.
-#define SDA_PIN 21
+#define SDA_PIN 23
 #define SCL_PIN 22
 
 // ---- Contractul (identic cu Aplicatie_Mobile/lib/core/contract.dart) ----
@@ -461,8 +462,8 @@ void setup() {
   printCal("Calibrare incarcata, deschis", rOpen);
   printCal("Calibrare incarcata, strans", rClosed);
 
-  if (!findMPU(SDA_PIN, SCL_PIN) && !findMPU(22, 23)) {
-    Serial.println("# MPU6050 negasit! Verifica firele (SDA=21, SCL=22, VCC=3.3V, GND).");
+  if (!findMPU(SDA_PIN, SCL_PIN) && !findMPU(21, 22)) {  // 21/22: montajul de dinainte de 7 dec 2026
+    Serial.println("# MPU6050 negasit! Verifica firele (SDA=23, SCL=22, VCC=3.3V, GND).");
     while (true) delay(1000);
   }
   writeReg(0x6B, 0x01);  // trezire, ceas de la giroscopul X

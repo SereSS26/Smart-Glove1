@@ -6,7 +6,8 @@ Configurația curentă folosește **doi senzori flex**, pentru degetul mare și 
 
 - ESP32 Dev Module, alimentare conform montajului fizic existent.
 - Flex deget mare: GPIO32; flex arătător: GPIO33. Firmware-ul final nu citește GPIO34–36.
-- MPU6050: SDA GPIO21, SCL GPIO22; adresă I²C 0x68 sau 0x69. Pentru compatibilitate cu montajele mai vechi este încercată și perechea SDA22/SCL23.
+- MPU6050: SDA GPIO23, SCL GPIO22; adresă I²C 0x68 sau 0x69. Pentru compatibilitate cu montajul vechi este încercată și perechea SDA21/SCL22.
+- Flexurile rămân pe GPIO32/33 (ADC1). GPIO18/19 nu au intrare analogică, iar pinii ADC2 (2, 4, 15 etc.) nu pot fi citiți cât timp Wi-Fi-ul este pornit.
 - Divizorul rezistiv este configurat cu `R_FIXED=40000 Ω`; valoarea trebuie să corespundă rezistorului montat.
 
 Firmware-ul aplicației este `src/glove.cpp`, mediul PlatformIO `glove`:
