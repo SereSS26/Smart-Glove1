@@ -43,6 +43,7 @@ Future<int> exportPatients(WidgetRef ref, List<ClinicPatient> patients, ExportOp
           tappingRate: d.record.tapping.isEmpty ? null : d.record.tapping.last,
           adherence: d.adherence,
           medications: o.meds ? [for (final m in d.record.meds) '${m.title} · ${m.doseShort} · ${m.times.join(', ')}'] : const [],
+          threshold: p.threshold,
           includeCharts: o.charts,
           includeSessions: o.sessions,
         ),

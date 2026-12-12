@@ -102,12 +102,10 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
     final tremor = widget.outcomes.where((o) => o.kind.isTremor).toList();
     final tremorAvg = tremor.isEmpty ? null : tremor.map((o) => o.result.value).reduce((a, b) => a + b) / tremor.length;
     final prevTremor = [for (final o in tremor) _previous[o.kind]].whereType<double>().toList();
-    final tremorDelta = tremorAvg == null || prevTremor.length != tremor.length || prevTremor.isEmpty
+    final prevTremorAvg = prevTremor.isEmpty ? 0.0 : prevTremor.reduce((a, b) => a + b) / prevTremor.length;
+    final tremorDelta = tremorAvg == null || prevTremor.length != tremor.length || prevTremorAvg <= 0
         ? null
-        : ((tremorAvg - prevTremor.reduce((a, b) => a + b) / prevTremor.length) /
-                  (prevTremor.reduce((a, b) => a + b) / prevTremor.length) *
-                  100)
-              .round();
+        : ((tremorAvg - prevTremorAvg) / prevTremorAvg * 100).round();
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
     final simulated = ref.watch(settingsProvider.select((s) => s.demoMode));
     final motorSummary = MotorStateStore.summarize(

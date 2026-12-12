@@ -242,15 +242,36 @@ class AppDatabase {
   Future<void> setNote(int sessionId, String note) => _db.update('sessions', {'note': note}, where: 'id = ?', whereArgs: [sessionId]);
 
   /// Închide sesiunea și calculează rezumatul din eșantioane și evenimente.
+  /// Pentru testele fără mănușă (ex. Spirală, Voce AI), unde `samples` este gol,
+  /// folosește scorurile din `test_results` ca să nu salveze `avg_index = 0`.
   Future<SessionRecord> finishSession(int sessionId, {required DateTime at}) async {
     final stats = (await _db.rawQuery(
       '''
-      SELECT AVG(CASE WHEN freq > 0 THEN freq END) AS avg_freq,
+      SELECT COUNT(*) AS cnt,
+             AVG(CASE WHEN freq > 0 THEN freq END) AS avg_freq,
              COALESCE(ROUND(AVG(idx)), 0) AS avg_index,
              COALESCE(MAX(idx), 0) AS max_index
       FROM samples WHERE session_id = ?''',
       [sessionId],
     )).first;
+    var avgIndex = (stats['avg_index']! as num).toInt();
+    var maxIndex = (stats['max_index']! as num).toInt();
+    var avgFreq = stats['avg_freq'];
+    if ((stats['cnt']! as num).toInt() == 0) {
+      final testStats = (await _db.rawQuery(
+        '''
+        SELECT COUNT(*) AS cnt,
+               COALESCE(ROUND(AVG(value)), 0) AS avg_val,
+               COALESCE(ROUND(MAX(value)), 0) AS max_val
+        FROM test_results
+        WHERE session_id = ? AND test IN ('rest', 'postural', 'kinetic', 'spiral', 'voice')''',
+        [sessionId],
+      )).first;
+      if ((testStats['cnt']! as num).toInt() > 0) {
+        avgIndex = (testStats['avg_val']! as num).toInt().clamp(0, 100);
+        maxIndex = (testStats['max_val']! as num).toInt().clamp(0, 100);
+      }
+    }
     final activity = (await _db.rawQuery('SELECT state FROM samples WHERE session_id = ? GROUP BY state ORDER BY COUNT(*) DESC LIMIT 1', [
       sessionId,
     ]));
@@ -259,9 +280,9 @@ class AppDatabase {
       'sessions',
       {
         'ended_at': at.millisecondsSinceEpoch,
-        'avg_freq': stats['avg_freq'],
-        'avg_index': (stats['avg_index']! as num).toInt(),
-        'max_index': (stats['max_index']! as num).toInt(),
+        'avg_freq': avgFreq,
+        'avg_index': avgIndex,
+        'max_index': maxIndex,
         'alert_count': alerts,
         if (activity.isNotEmpty) 'activity': activity.first['state'],
       },

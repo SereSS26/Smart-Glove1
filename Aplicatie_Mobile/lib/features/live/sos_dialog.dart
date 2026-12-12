@@ -8,6 +8,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/emergency_contact.dart';
 import '../../l10n/messages.dart';
+import '../../services/share_origin.dart';
 
 /// Afișează dialogul „Ești bine?” cu numărătoare inversă (15 s) atunci când accelerometrul
 /// mănușii detectează un șoc brusc urmat de imobilitate (sau la testul din Setări).
@@ -79,7 +80,9 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
       [who, Fmt.time(DateTime.now()), contactText],
     );
     try {
-      await SharePlus.instance.share(ShareParams(text: msg, subject: tr('Alertă SOS · Mănușa Inteligentă')));
+      await SharePlus.instance.share(
+        ShareParams(text: msg, subject: tr('Alertă SOS · Mănușa Inteligentă'), sharePositionOrigin: shareOrigin()),
+      );
     } catch (_) {
       // Pe simulatoare fără aplicații de partajare, dialogul se închide curat.
     }

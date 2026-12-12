@@ -59,7 +59,7 @@ class TremorRing extends StatelessWidget {
                 ),
                 if (caption != null)
                   Text(
-                    caption!,
+                    tr(caption!),
                     style: TextStyle(fontSize: size * 0.13, color: AppColors.textMuted),
                   ),
               ],

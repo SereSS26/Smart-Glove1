@@ -174,7 +174,7 @@ String authMessage(Object e) {
       'otp_expired' => tr('Codul e greșit sau a expirat. Cere altul.'),
       'over_email_send_rate_limit' || 'over_request_rate_limit' => tr('Prea multe încercări. Mai încearcă peste câteva minute.'),
       'email_address_not_authorized' => tr(
-        'Serverul de e-mail al versiunii de test trimite doar către adresele echipei. Cere-i lui Artur să-ți schimbe parola.',
+        'Această adresă nu poate primi e-mailuri de resetare momentan. Contactează administratorul aplicației.',
       ),
       'session_expired' ||
       'flow_state_expired' ||

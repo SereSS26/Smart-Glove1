@@ -8,15 +8,18 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
+import '../../core/glove_source.dart';
 import '../../core/strings.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/medications.dart';
 import '../../data/motor_state.dart';
+import '../../state/providers.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import '../medications/scan_screen.dart';
+import '../tests/test_picker_screen.dart';
 import '../tests/test_runner_screen.dart';
 import 'add_sheet.dart';
 import 'medication_form.dart';
@@ -56,17 +59,51 @@ class _MotorStateQuickCard extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 8),
-          ChoiceTiles<MotorStateKind?>(
-            height: 48,
-            options: [
-              Choice(MotorStateKind.on, MotorStateKind.on.label, icon: Symbols.check_circle_rounded),
-              Choice(MotorStateKind.off, MotorStateKind.off.label, icon: Symbols.pause_circle_rounded),
-              Choice(MotorStateKind.dyskinesia, MotorStateKind.dyskinesia.label, icon: Symbols.waves_rounded),
+          Row(
+            children: [
+              for (final (i, opt) in [
+                (MotorStateKind.on, Symbols.check_circle_rounded),
+                (MotorStateKind.off, Symbols.pause_circle_rounded),
+                (MotorStateKind.dyskinesia, Symbols.waves_rounded),
+              ].indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                Expanded(
+                  child: Material(
+                    color: todayLatest?.kind == opt.$1 ? AppColors.accentSoft : AppColors.surfaceRaised,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      side: BorderSide(color: todayLatest?.kind == opt.$1 ? AppColors.accent : AppColors.border),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () => log(opt.$1),
+                      child: SizedBox(
+                        height: 48,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(opt.$2, size: 18, color: todayLatest?.kind == opt.$1 ? AppColors.accentDark : AppColors.textMuted),
+                            const SizedBox(width: 5),
+                            Flexible(
+                              child: Text(
+                                opt.$1.label,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: todayLatest?.kind == opt.$1 ? AppColors.accentDark : AppColors.text,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ],
-            selected: todayLatest?.kind,
-            onChanged: (v) {
-              if (v != null) log(v);
-            },
           ),
         ],
       ),
@@ -345,15 +382,22 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
     if (ok == true) await ref.read(remindersActionsProvider).undo(e.med!, e.at);
   }
 
-  void _startTest() =>
-      Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TestRunnerScreen(tests: TestKind.assessment)));
+  void _startTest() {
+    final connected = ref.read(connectionProvider).value == GloveConnection.connected && !ref.read(liveProvider).stale;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => connected ? const TestRunnerScreen(tests: TestKind.assessment) : const TestPickerScreen(),
+      ),
+    );
+  }
 
   Future<void> _buy(Medication m) => showBuySheet(context, ref, m);
 }
 
 /// „Am cumpărat”: câte unități intră în stoc (implicit o cutie).
 Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
-  var qty = m.packSize.toDouble();
+  final pack = m.packSize > 0 ? m.packSize : 30;
+  var qty = pack.toDouble();
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
@@ -387,9 +431,9 @@ Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
                 children: [
                   for (final n in [1, 2, 3])
                     ToggleChip(
-                      label: n == 1 ? tr('o cutie ({0})', [m.packSize]) : tr('{0} cutii ({1})', [n, m.packSize * n]),
-                      selected: qty == m.packSize * n,
-                      onTap: () => set(() => qty = (m.packSize * n).toDouble()),
+                      label: n == 1 ? tr('o cutie ({0})', [pack]) : tr('{0} cutii ({1})', [n, pack * n]),
+                      selected: qty == pack * n,
+                      onTap: () => set(() => qty = (pack * n).toDouble()),
                     ),
                 ],
               ),

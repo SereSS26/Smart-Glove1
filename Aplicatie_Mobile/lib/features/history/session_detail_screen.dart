@@ -18,12 +18,13 @@ import '../../ui/ui.dart';
 import 'charts.dart';
 
 class _Detail {
-  const _Detail(this.session, this.samples, this.events, this.results, this.previousSessions);
+  const _Detail(this.session, this.samples, this.events, this.results, this.previousSessions, this.previousTestAverages);
   final SessionRecord session;
   final List<SampleRecord> samples;
   final List<EventRecord> events;
   final List<TestResultRecord> results;
   final List<SessionRecord> previousSessions;
+  final Map<TestKind, double> previousTestAverages;
 }
 
 final _detailProvider = FutureProvider.autoDispose.family<_Detail?, int>((ref, id) async {
@@ -32,7 +33,20 @@ final _detailProvider = FutureProvider.autoDispose.family<_Detail?, int>((ref, i
   if (s == null) return null;
   final all = await db.sessions(simulated: s.simulated, limit: 20);
   final previous = all.where((x) => x.id != s.id && x.startedAt.isBefore(s.startedAt)).take(7).toList();
-  return _Detail(s, await db.samples(id), await db.events(id), await db.testResults(id), previous);
+  final results = await db.testResults(id);
+  final prevAverages = <TestKind, double>{};
+  for (final r in results) {
+    final k = TestKind.byId(r.test);
+    if (k == null || prevAverages.containsKey(k)) continue;
+    final hist = (await db.resultsOf(k.id, simulated: s.simulated, limit: 12))
+        .where((x) => x.startedAt.isBefore(s.startedAt))
+        .take(5)
+        .toList();
+    if (hist.isNotEmpty) {
+      prevAverages[k] = hist.map((e) => e.value).reduce((a, b) => a + b) / hist.length;
+    }
+  }
+  return _Detail(s, await db.samples(id), await db.events(id), results, previous, prevAverages);
 });
 
 /// Rezumatul unei sesiuni, graficul ei și trimiterea raportului.
@@ -114,6 +128,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                 session: s,
                 results: d.results,
                 previousSessions: d.previousSessions,
+                previousTestAverages: d.previousTestAverages,
                 simulated: s.simulated,
                 motorSummary: motorSummary,
               ),
@@ -137,51 +152,53 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                     MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
                   ],
                 ),
-                const SizedBox(height: 12),
-                AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(tr(S.indexOverTime), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                          Row(
-                            children: [
-                              Container(
-                                width: 11,
-                                height: 11,
-                                decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
-                              ),
-                              const SizedBox(width: 7),
-                              Text(
-                                alerts.length == 1 ? tr('1 alertă') : '${alerts.length} ${tr(S.alerts)}',
-                                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recordingText),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      SessionChart(
-                        values: [for (final x in d.samples) x.index.toDouble()],
-                        alertPositions: [for (final a in alerts) a.at.difference(s.startedAt).inSeconds / duration],
-                        threshold: threshold,
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          for (final f in [0.0, 0.5, 1.0])
-                            Text(
-                              f == 0 ? '0' : Fmt.duration(Duration(seconds: (duration * f).round())),
-                              style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                if (d.samples.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  AppCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(tr(S.indexOverTime), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 11,
+                                  height: 11,
+                                  decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
+                                ),
+                                const SizedBox(width: 7),
+                                Text(
+                                  alerts.length == 1 ? tr('1 alertă') : '${alerts.length} ${tr(S.alerts)}',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recordingText),
+                                ),
+                              ],
                             ),
-                        ],
-                      ),
-                    ],
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SessionChart(
+                          values: [for (final x in d.samples) x.index.toDouble()],
+                          alertPositions: [for (final a in alerts) a.at.difference(s.startedAt).inSeconds / duration],
+                          threshold: threshold,
+                        ),
+                        const SizedBox(height: 6),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            for (final f in [0.0, 0.5, 1.0])
+                              Text(
+                                f == 0 ? '0' : Fmt.duration(Duration(seconds: (duration * f).round())),
+                                style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                ],
                 if (d.results.isNotEmpty) ...[const SizedBox(height: 12), _TestResults(results: d.results)],
                 if (s.note.isNotEmpty) ...[
                   const SizedBox(height: 12),
@@ -197,18 +214,21 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                   ),
                 ],
                 const SizedBox(height: 18),
-                GradientButton(
-                  label: tr(S.sendPdf),
-                  icon: Symbols.send_rounded,
-                  onPressed: _busy || d.samples.isEmpty ? null : () => _run(() => ExportService.sharePdf(s, d.samples, d.events, aiReport: aiReport)),
-                ),
-                const SizedBox(height: 10),
-                OutlineBigButton(
-                  icon: Symbols.download_rounded,
-                  title: tr(S.exportCsv),
-                  centered: true,
-                  onPressed: _busy || d.samples.isEmpty ? null : () => _run(() => ExportService.shareCsv(s, d.samples)),
-                ),
+                if (d.samples.isNotEmpty || d.results.isNotEmpty)
+                  GradientButton(
+                    label: tr(S.sendPdf),
+                    icon: Symbols.send_rounded,
+                    onPressed: _busy ? null : () => _run(() => ExportService.sharePdf(s, d.samples, d.events, aiReport: aiReport)),
+                  ),
+                if (d.samples.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  OutlineBigButton(
+                    icon: Symbols.download_rounded,
+                    title: tr(S.exportCsv),
+                    centered: true,
+                    onPressed: _busy ? null : () => _run(() => ExportService.shareCsv(s, d.samples)),
+                  ),
+                ],
                 const SizedBox(height: 10),
                 TextButton.icon(
                   style: TextButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: AppColors.recording),

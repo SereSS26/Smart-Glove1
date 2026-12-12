@@ -139,7 +139,10 @@ double? _amountValue(String raw) {
       return 3;
   }
   final frac = RegExp(r'^(\d)/(\d)$').firstMatch(s);
-  if (frac != null) return int.parse(frac.group(1)!) / int.parse(frac.group(2)!);
+  if (frac != null) {
+    final denom = int.parse(frac.group(2)!);
+    return denom == 0 ? null : int.parse(frac.group(1)!) / denom;
+  }
   return double.tryParse(s.replaceAll(',', '.'));
 }
 

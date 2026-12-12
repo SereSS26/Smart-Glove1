@@ -69,11 +69,40 @@ class ManusaApp extends ConsumerWidget {
 }
 
 /// Alege ce se vede: autentificarea, prima pornire a pacientului sau aplicația rolului.
-class AuthGate extends ConsumerWidget {
+/// Re-blochează accesul biometric când aplicația trece în fundal.
+class AuthGate extends ConsumerStatefulWidget {
   const AuthGate({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends ConsumerState<AuthGate> {
+  AppLifecycleListener? _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(
+      onPause: _lockIfEnabled,
+      onHide: _lockIfEnabled,
+    );
+  }
+
+  void _lockIfEnabled() {
+    if (ref.read(authProvider) != null && ref.read(biometricEnabledProvider)) {
+      ref.read(biometricUnlockedProvider.notifier).lock();
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
     final onboardingDone = ref.watch(settingsProvider.select((s) => s.onboardingDone));
     // Deschisă din linkul „Parolă nouă” din e-mail: întâi parola, apoi aplicația.
@@ -161,13 +190,20 @@ class _PatientShellState extends ConsumerState<PatientShell> {
 
   /// O rețetă trimisă din altă aplicație: textul merge la import, poza la scanare.
   Future<void> _onShared(SharedItem item) async {
+    if (!mounted) return;
     final inbox = ref.read(shareInboxProvider);
     ref.read(patientTabProvider.notifier).go(Tabs.reminders);
     final screen = item.imagePath != null ? ScanScreen(imagePath: item.imagePath) : ImportTextScreen(initial: item.text!.trim());
     try {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
     } finally {
-      if (item.imagePath case final path?) await inbox.releaseImage(path);
+      if (item.imagePath case final path?) {
+        try {
+          await inbox.releaseImage(path);
+        } catch (_) {
+          // Canalul nativ de partajare nu există pe toate platformele.
+        }
+      }
     }
   }
 

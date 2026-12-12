@@ -46,7 +46,7 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
   }
 
   Future<void> _usePassword() async {
-    await ref.read(biometricEnabledProvider.notifier).set(false);
+    // Ieșim întâi din cont, ca să nu apară niciodată scurt ecranul pacientului/medicului.
     await ref.read(authProvider.notifier).signOut();
   }
 

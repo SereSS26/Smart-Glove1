@@ -290,7 +290,7 @@ class MedicationEditScreen extends ConsumerStatefulWidget {
 
 class _MedicationEditScreenState extends ConsumerState<MedicationEditScreen> {
   late Medication _m =
-      widget.medication ?? Medication(name: '', dose: 0, stock: -1, packSize: 0, times: const [], createdAt: DateTime.now());
+      widget.medication ?? Medication(name: '', dose: 0, stock: -1, packSize: 30, times: const [], createdAt: DateTime.now());
   bool _saving = false;
   String? _error;
   bool get _valid => _m.name.trim().isNotEmpty && _m.times.isNotEmpty;
@@ -301,8 +301,9 @@ class _MedicationEditScreenState extends ConsumerState<MedicationEditScreen> {
       _error = null;
     });
     try {
-      if (!await confirmMedicationSchedule(context, [_m]) || !mounted) return;
-      await ref.read(remindersActionsProvider).save(_m);
+      final toSave = (_m.hasStock && _m.packSize <= 0) ? _m.copyWith(packSize: 30) : _m;
+      if (!await confirmMedicationSchedule(context, [toSave]) || !mounted) return;
+      await ref.read(remindersActionsProvider).save(toSave);
       if (!mounted) return;
       await askExactAlarms(context, ref);
       if (!mounted) return;

@@ -42,16 +42,23 @@ final biometricServiceProvider = Provider<BiometricAuthService>((ref) => Biometr
 /// Adevărat dacă dispozitivul suportă deblocare biometrică (Face ID / amprentă).
 final biometricSupportedProvider = FutureProvider<bool>((ref) => ref.watch(biometricServiceProvider).isSupported());
 
-/// Preferința utilizatorului: cere Face ID / amprentă la redeschiderea aplicației.
+/// Preferința utilizatorului: cere Face ID / amprentă la redeschiderea aplicației (separat pe cont).
 class BiometricEnabledNotifier extends Notifier<bool> {
-  static const _key = 'auth.biometricLock';
+  static const _legacyKey = 'auth.biometricLock';
+
+  String _keyFor(String userId) => userId.isEmpty ? _legacyKey : 'auth.biometricLock:$userId';
 
   @override
-  bool build() => ref.watch(prefsProvider).getBool(_key) ?? false;
+  bool build() {
+    final prefs = ref.watch(prefsProvider);
+    final userId = ref.watch(authProvider.select((u) => u?.id ?? ''));
+    return prefs.getBool(_keyFor(userId)) ?? false;
+  }
 
   Future<void> set(bool enabled) async {
+    final userId = ref.read(authProvider)?.id ?? '';
     state = enabled;
-    await ref.read(prefsProvider).setBool(_key, enabled);
+    await ref.read(prefsProvider).setBool(_keyFor(userId), enabled);
   }
 }
 

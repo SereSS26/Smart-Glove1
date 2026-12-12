@@ -47,9 +47,10 @@ class SyncService {
         await count('SELECT COUNT(*) FROM sync_deletes WHERE user_id = ?');
   }
 
-  /// Urcă tot ce așteaptă. La prima eroare se oprește; ce n-a urcat rămâne pentru data viitoare.
+  /// Urcă tot ce așteaptă. Ștergerile merg primele, ca o doză anulată și apoi reluată să nu fie ștearsă după upsert.
   Future<SyncReport> push({int? threshold}) async {
     if (threshold != null) await _remote.updateProfile(userId, {'threshold': threshold});
+    final deletes = await _pushDeletes();
     final meds = await _pushMedications();
     final intakes = await _pushIntakes();
     var sessions = 0;
@@ -64,7 +65,6 @@ class SyncService {
       after = last;
     }
     final tests = await _pushTests();
-    final deletes = await _pushDeletes();
     return SyncReport(medications: meds, intakes: intakes, sessions: sessions, minutes: minutes, tests: tests, deletes: deletes);
   }
 

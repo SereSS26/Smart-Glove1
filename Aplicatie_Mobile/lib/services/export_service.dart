@@ -91,7 +91,7 @@ class ExportService {
             cellAlignment: pw.Alignment.centerLeft,
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: muted, fontSize: 11),
             cellStyle: const pw.TextStyle(fontSize: 13),
-            headers: [S.durationLabel, S.avgFrequency, S.avgIndex, S.maxIndex, tr('Alerte')],
+            headers: [tr(S.durationLabel), tr(S.avgFrequency), tr(S.avgIndex), tr(S.maxIndex), tr('Alerte')],
             data: [
               [
                 Fmt.duration(s.duration),
@@ -130,10 +130,12 @@ class ExportService {
             ),
             pw.SizedBox(height: 16),
           ],
-          pw.Text('${S.indexOverTime} (0–100)', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
-          pw.SizedBox(height: 8),
-          _chart(samples, s, accent, alertColor, muted),
-          pw.SizedBox(height: 18),
+          if (samples.length >= 2) ...[
+            pw.Text('${tr(S.indexOverTime)} (0–100)', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+            pw.SizedBox(height: 8),
+            _chart(samples, s, accent, alertColor, muted),
+            pw.SizedBox(height: 18),
+          ],
           if (s.note.isNotEmpty) ...[
             pw.Text(tr(S.note), style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),

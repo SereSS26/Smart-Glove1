@@ -11,8 +11,6 @@ import '../../core/widgets.dart';
 import '../../app.dart' show showMessage;
 import '../../state/clinic_providers.dart';
 import '../../state/providers.dart';
-import '../../state/sync_providers.dart';
-import '../../ui/settings_rows.dart';
 
 /// Cercul cu inițialele utilizatorului.
 class Avatar extends StatelessWidget {
@@ -71,7 +69,10 @@ class ProfileCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(user.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                    Text('${user.details} · ${user.email}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                    Text(
+                      [if (user.details.trim().isNotEmpty) user.details.trim(), if (user.email.trim().isNotEmpty) user.email.trim()].join(' · '),
+                      style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                    ),
                   ],
                 ),
               ),
@@ -156,27 +157,6 @@ class LogoutButton extends ConsumerWidget {
       onPressed: () => confirmLogout(context, ref),
       icon: const Icon(Symbols.logout_rounded),
       label: Text(tr(S.logout)),
-    );
-  }
-}
-
-/// Starea sincronizării cu serverul; o apăsare sincronizează acum.
-class SyncRow extends ConsumerWidget {
-  const SyncRow({super.key});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tr = translationsOf(context);
-    final status = ref.watch(syncProvider);
-    return SettingsGroup(
-      children: [
-        NavRow(
-          icon: status.error != null ? Symbols.cloud_off_rounded : Symbols.cloud_done_rounded,
-          title: tr('Sincronizare cu contul'),
-          subtitle: status.label,
-          onTap: () => ref.read(syncProvider.notifier).syncNow(),
-        ),
-      ],
     );
   }
 }

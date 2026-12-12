@@ -48,8 +48,10 @@ class WifiFinder {
         if (event != RawSocketEvent.read) return;
         final d = socket!.receive();
         if (d == null) return;
-        final g = parse(utf8.decode(d.data, allowMalformed: true), fallbackHost: d.address.address);
-        if (g != null) found[g.host] = g;
+        final sender = d.address.address;
+        if (!isPrivate(sender)) return;
+        final parsed = parse(utf8.decode(d.data, allowMalformed: true), fallbackHost: sender);
+        if (parsed != null) found[sender] = WifiGlove(parsed.name, sender);
       });
       final query = utf8.encode('MANUSA?');
       for (var i = 0; i < 3; i++) {
@@ -148,7 +150,7 @@ class WifiFinder {
     final parts = reply.trim().split(RegExp(r'\s+'));
     if (parts.length < 2 || parts.first != 'MANUSA') return null;
     final host = parts.length >= 3 ? parts[2] : fallbackHost;
-    if (host == null || InternetAddress.tryParse(host) == null) return null;
+    if (host == null || InternetAddress.tryParse(host) == null || !isPrivate(host)) return null;
     return WifiGlove(parts[1], host);
   }
 

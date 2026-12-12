@@ -251,13 +251,14 @@ class _WifiSetupCardState extends ConsumerState<WifiSetupCard> {
   }
 
   Future<void> _send() async {
-    final ssid = _ssid.text.trim();
+    final ssid = _ssid.text.replaceAll(RegExp(r'[\r\n]'), '').trim();
+    final password = _password.text.replaceAll(RegExp(r'[\r\n]'), '');
     if (ssid.isEmpty || ssid.contains(';')) {
       showMessage(tr('Scrie numele rețelei (fără „;”).'));
       return;
     }
     final source = ref.read(gloveSourceProvider);
-    final ok = source is UsbGlove && await source.sendLine('W $ssid;${_password.text}');
+    final ok = source is UsbGlove && await source.sendLine('W $ssid;$password');
     if (!mounted) return;
     if (ok) {
       _password.clear();

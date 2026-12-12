@@ -5,9 +5,11 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/format.dart';
+import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/clinic_repository.dart';
+import '../../data/db/models.dart';
 import '../../data/medications.dart';
 import '../../state/clinic_providers.dart';
 import '../../ui/ui.dart';
@@ -82,8 +84,11 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     final tr = translationsOf(context);
     final p = widget.patient;
     final async = ref.watch(patientDetailProvider((p.id, _days)));
-    final list = ListView(
-      padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
+    final list = RefreshIndicator(
+      onRefresh: () => ref.refresh(patientDetailProvider((p.id, _days)).future),
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
       children: [
         BackHeader(
           showBack: !widget.embedded,
@@ -138,6 +143,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           ],
         ),
       ],
+    ),
     );
     if (widget.embedded) return list;
     return Scaffold(body: SafeArea(child: list));
@@ -253,6 +259,62 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     ];
   }
 
+  Future<void> _openRemoteSession(SessionRecord s) async {
+    final kind = switch (s.kind) {
+      SessionKind.assessment => tr('Evaluare completă'),
+      SessionKind.test => tr('Test'),
+      SessionKind.free => tr('Înregistrare liberă'),
+    };
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(kind, style: Theme.of(c).textTheme.titleLarge),
+              const SizedBox(height: 2),
+              Text('${Fmt.longDate(s.startedAt)} · ${s.activity.label}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+              const SizedBox(height: 14),
+              MetricGrid(
+                children: [
+                  MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),
+                  MetricTile(label: tr(S.avgFrequency), value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)])),
+                  MetricTile(label: tr(S.avgIndex), value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
+                  MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
+                ],
+              ),
+              if (s.alertCount > 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  s.alertCount == 1 ? tr('1 alertă peste prag') : tr('{0} alerte peste prag', [s.alertCount]),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.recordingText),
+                ),
+              ],
+              if (s.note.trim().isNotEmpty) ...[
+                const SizedBox(height: 12),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr(S.note), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                      const SizedBox(height: 2),
+                      Text(s.note, style: const TextStyle(fontSize: 16)),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _sessions(PatientDetail d) {
     final list = d.record.sessions.where((s) => d.stats.range.contains(s.startedAt)).toList();
     if (list.isEmpty) {
@@ -263,7 +325,14 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       ];
     }
     return [
-      for (final s in list.take(60)) ...[SessionTile(session: s, readOnly: !d.record.patient.local), const SizedBox(height: 8)],
+      for (final s in list.take(60)) ...[
+        SessionTile(
+          session: s,
+          readOnly: !d.record.patient.local,
+          onTap: d.record.patient.local ? null : () => _openRemoteSession(s),
+        ),
+        const SizedBox(height: 8),
+      ],
       if (list.length > 60)
         Text(
           tr('… și încă {0}. Exportul CSV le cuprinde pe toate.', [list.length - 60]),
@@ -284,6 +353,14 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     }
     final now = DateTime.now();
     final today = dayOf(now);
+    final twoWeeksAgo = DateTime(today.year, today.month, today.day - 13);
+    final adh14 = adherence(
+      meds: meds,
+      intakes: d.record.intakes,
+      from: twoWeeksAgo,
+      to: DateTime(today.year, today.month, today.day + 1),
+      now: now,
+    );
     final taken = {
       for (final i in d.record.intakes)
         if (i.status == IntakeStatus.taken) '${i.medId}@${i.scheduledAt.millisecondsSinceEpoch}',
@@ -296,7 +373,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             Row(
               children: [
                 Expanded(child: SectionLabel(tr('Aderența, ultimele 14 zile'))),
-                if (d.adherence != null) Text('${d.adherence} %', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                if (adh14 != null) Text('$adh14 %', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               ],
             ),
             const SizedBox(height: 10),
@@ -310,9 +387,10 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                         final day = DateTime(today.year, today.month, today.day - k);
                         var due = 0, ok = 0;
                         for (final m in meds) {
+                          if (day.isBefore(dayOf(m.createdAt))) continue;
                           for (final t in m.times) {
                             final at = atTime(day, t);
-                            if (at.isAfter(now)) continue;
+                            if (at.isBefore(m.createdAt) || at.isAfter(now)) continue;
                             due++;
                             if (taken.contains('${m.id}@${at.millisecondsSinceEpoch}')) ok++;
                           }
@@ -376,7 +454,9 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                 m.hasStock
                     ? tr('stoc {0} buc.{1}', [
                         Fmt.stock(m.stock),
-                        m.daysLeft == null ? '' : tr(' · ajunge {0} zile', [m.daysLeft!.floor()]),
+                        m.daysLeft == null
+                            ? ''
+                            : (m.daysLeft!.floor() == 1 ? tr(' · ajunge o zi') : tr(' · ajunge {0} zile', [m.daysLeft!.floor()])),
                       ])
                     : tr('Stoc necompletat'),
                 style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.bad : AppColors.textMuted),

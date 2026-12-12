@@ -407,7 +407,7 @@ void handleLine(char *line) {
   if (line[0] == 'W' && line[1] == ' ') saveWifi(line + 2);
 }
 
-char tcpBuf[96];
+char tcpBuf[128];
 int tcpLen = 0;
 
 void loopWifi() {

@@ -382,7 +382,7 @@ int? adherence({
       if (d.isBefore(since)) continue;
       for (final t in m.times) {
         final at = atTime(d, t);
-        if (at.isBefore(from) || at.isAfter(end)) continue;
+        if (at.isBefore(from) || at.isBefore(m.createdAt) || at.isAfter(end)) continue;
         scheduled++;
         if (taken.contains('${m.id}@${at.millisecondsSinceEpoch}')) ok++;
       }

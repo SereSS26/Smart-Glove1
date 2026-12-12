@@ -14,8 +14,6 @@ import '../settings/account_widgets.dart';
 import 'doctor_export.dart';
 import 'doctor_prefs.dart';
 
-final _clinicPatientsProvider = FutureProvider.autoDispose<List<ClinicPatient>>((ref) => ref.watch(clinicProvider).patients());
-
 /// Rapoarte: alegi pacienții, perioada, formatul și ce conține, apoi le trimiți (un fișier pe pacient).
 class ReportsScreen extends ConsumerStatefulWidget {
   const ReportsScreen({super.key});
@@ -34,9 +32,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   bool _busy = false;
 
   Future<void> _go(List<ClinicPatient> all) async {
+    final picked = all.where((p) => _chosen.contains(p.id)).toList();
+    if (picked.isEmpty) return;
     setState(() => _busy = true);
     try {
-      final picked = all.where((p) => _chosen.contains(p.id)).toList();
       final n = await exportPatients(ref, picked, ExportOptions(days: _days, pdf: _pdf, charts: _charts, sessions: _sessions, meds: _meds));
       showMessage(n == 1 ? tr('Raportul e gata de trimis.') : tr('{0} rapoarte gata de trimis.', [n]));
     } catch (e) {
@@ -49,8 +48,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    final patients = ref.watch(_clinicPatientsProvider).value ?? const <ClinicPatient>[];
-    final allChosen = patients.isNotEmpty && _chosen.length == patients.length;
+    ref.listen(doctorPrefsProvider, (prev, next) {
+      if (prev != null && (prev.days != next.days || prev.pdf != next.pdf)) {
+        setState(() {
+          _days = next.days;
+          _pdf = next.pdf;
+        });
+      }
+    });
+    final patients = ref.watch(clinicPatientsProvider).value ?? const <ClinicPatient>[];
+    final validIds = patients.map((p) => p.id).toSet();
+    final validCount = _chosen.intersection(validIds).length;
+    final allChosen = patients.isNotEmpty && validCount == patients.length;
     Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: SectionLabel(t));
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
@@ -110,9 +119,9 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
         const SizedBox(height: 22),
         GradientButton(
-          label: _chosen.isEmpty ? tr('Alege cel puțin un pacient') : tr('Generează și trimite ({0})', [_chosen.length]),
+          label: validCount == 0 ? tr('Alege cel puțin un pacient') : tr('Generează și trimite ({0})', [validCount]),
           icon: Symbols.send_rounded,
-          onPressed: _chosen.isEmpty || _busy ? null : () => _go(patients),
+          onPressed: validCount == 0 || _busy ? null : () => _go(patients),
         ),
         if (_busy)
           const Padding(

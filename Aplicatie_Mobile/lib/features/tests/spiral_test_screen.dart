@@ -264,6 +264,11 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
                 ],
               ),
             ),
+            IconButton(
+              tooltip: tr('Închide'),
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Symbols.close_rounded, size: 26),
+            ),
           ],
         ),
         const SizedBox(height: 14),
@@ -369,11 +374,15 @@ class _SpiralPainter extends CustomPainter {
 
     if (samples.length < 2) return;
     final src = sourceSize ?? size;
-    final sx = size.width / (src.width == 0 ? 1 : src.width);
-    final sy = size.height / (src.height == 0 ? 1 : src.height);
-    final drawn = Path()..moveTo(samples.first.position.dx * sx, samples.first.position.dy * sy);
+    final srcCenter = src.center(Offset.zero);
+    final srcMaxR = sourceSize == null ? maxR : ((src.shortestSide / 2) - 22).clamp(1.0, double.infinity);
+    final scale = sourceSize == null ? 1.0 : (maxR / srcMaxR);
+    Offset mapPoint(Offset p) => center + (p - srcCenter) * scale;
+    final first = mapPoint(samples.first.position);
+    final drawn = Path()..moveTo(first.dx, first.dy);
     for (final s in samples.skip(1)) {
-      drawn.lineTo(s.position.dx * sx, s.position.dy * sy);
+      final pt = mapPoint(s.position);
+      drawn.lineTo(pt.dx, pt.dy);
     }
     canvas.drawPath(
       drawn,

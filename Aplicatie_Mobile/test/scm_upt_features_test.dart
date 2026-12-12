@@ -4,11 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/core/live_packet.dart';
+import 'package:manusa_app/core/tests.dart';
+import 'package:manusa_app/data/db/app_database.dart';
+import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/data/emergency_contact.dart';
+import 'package:manusa_app/data/medications.dart';
+import 'package:manusa_app/data/prescription_parser.dart';
+import 'package:manusa_app/data/wifi_finder.dart';
 import 'package:manusa_app/features/live/live_screen.dart';
+import 'package:manusa_app/services/history_stats.dart';
 import 'package:manusa_app/services/spiral_analysis.dart';
 import 'package:manusa_app/ui/radar_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
   group('SpiralAnalyzer', () {
@@ -136,6 +144,69 @@ void main() {
 
       await store.save(null);
       expect(store.load(), isNull);
+    });
+  });
+
+  group('Regresii bug-uri & securitate', () {
+    setUpAll(() => sqfliteFfiInit());
+
+    test('PeriodRange.days numără 31 de zile în martie (imun la DST)', () {
+      final march = rangeFor(Period.month, 0, DateTime(2026, 3, 15));
+      expect(march.days, 31);
+      final week = rangeFor(Period.week, 0, DateTime(2026, 3, 29));
+      expect(week.days, 7);
+    });
+
+    test('adherence nu marchează ratate dozele de dinaintea creării medicamentului', () {
+      final createdAt = DateTime(2026, 11, 20, 16, 0);
+      final m = Medication(
+        id: 1,
+        name: 'Madopar',
+        dose: 1,
+        stock: 30,
+        packSize: 30,
+        times: const ['08:00', '14:00', '20:00'],
+        createdAt: createdAt,
+      );
+      // La 18:00 în ziua creării, dozele de 08:00 și 14:00 erau înainte de adăugare, iar 20:00 nu a venit încă.
+      final res = adherence(
+        meds: [m],
+        intakes: const [],
+        from: DateTime(2026, 11, 20),
+        to: DateTime(2026, 11, 21),
+        now: DateTime(2026, 11, 20, 18, 0),
+      );
+      expect(res, isNull);
+    });
+
+    test('WifiFinder.parse acceptă doar IP-uri private din rețeaua locală', () {
+      expect(WifiFinder.parse('MANUSA Manusa-38E0 192.168.1.37')?.host, '192.168.1.37');
+      expect(WifiFinder.parse('MANUSA Manusa-38E0 8.8.8.8'), isNull);
+    });
+
+    test('parsePrescription ignoră fracțiile cu numitor 0 (fără Infinity/NaN)', () {
+      final items = parsePrescription('Madopar 250 mg 1/0 cp dimineața');
+      for (final item in items) {
+        expect(item.dose.isFinite, isTrue);
+      }
+    });
+
+    test('finishSession folosește scorul din test_results pentru teste fără mănușă (Spirală/Voce)', () async {
+      final db = await AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi);
+      try {
+        final start = DateTime(2026, 12, 12, 10, 0);
+        final end = DateTime(2026, 12, 12, 10, 0, 12);
+        final id = await db.startSession(at: start, activity: HandState.action, simulated: false, kind: SessionKind.test);
+        await db.addTestResult(
+          id,
+          TestResultRecord(test: TestKind.spiral.id, startedAt: start, endedAt: end, value: 64),
+        );
+        final session = await db.finishSession(id, at: end);
+        expect(session.avgIndex, 64);
+        expect(session.maxIndex, 64);
+      } finally {
+        await db.close();
+      }
     });
   });
 }

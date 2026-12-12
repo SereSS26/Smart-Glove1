@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../auth/auth.dart';
+import '../../core/backend.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../l10n/language_picker.dart';
@@ -141,8 +142,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     const Align(alignment: Alignment.center, child: LanguagePicker()),
                     const SizedBox(height: 22),
                     _card(context),
-                    const SizedBox(height: 16),
-                    _demoSection(context),
+                    if (Backend.showDemoAccounts) ...[const SizedBox(height: 16), _demoSection(context)],
                     const SizedBox(height: 18),
                     Text(
                       tr('Valorile sunt orientative și nu înlocuiesc consultația medicală.'),

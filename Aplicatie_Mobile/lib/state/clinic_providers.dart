@@ -28,9 +28,16 @@ final myDoctorsProvider = FutureProvider.autoDispose<List<CareDoctor>>((ref) asy
   return team == null ? const <CareDoctor>[] : team.doctors();
 });
 
+/// Lista pacienților medicului (partajată între Pacienți și Rapoarte).
+final clinicPatientsProvider = FutureProvider.autoDispose<List<ClinicPatient>>((ref) {
+  ref.watch(authProvider);
+  return ref.watch(clinicProvider).patients();
+});
+
 /// Cardurile din lista medicului, cei de urmărit primii.
 final patientSummariesProvider = FutureProvider.autoDispose<List<PatientSummary>>((ref) async {
   // O sesiune nouă sau o doză bifată pe telefon apare imediat la Ion Popescu.
+  ref.watch(authProvider);
   ref.watch(historyProvider);
   ref.watch(medsVersionProvider);
   final clinic = ref.watch(clinicProvider);

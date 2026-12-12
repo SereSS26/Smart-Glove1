@@ -40,6 +40,7 @@ class NotificationService {
     channelDescription: tr('Când tremorul trece de pragul ales'),
     importance: Importance.high,
     priority: Priority.high,
+    visibility: NotificationVisibility.private,
   );
 
   static AndroidNotificationDetails _android(NoteChannel c, {bool actions = false}) => switch (c) {
@@ -50,6 +51,7 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
+      visibility: NotificationVisibility.private,
       actions: actions
           ? [
               AndroidNotificationAction(NoteAction.taken, tr('Am luat'), cancelNotification: true),
@@ -64,12 +66,14 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
+      visibility: NotificationVisibility.private,
     ),
     NoteChannel.stock => AndroidNotificationDetails(
       'stoc',
       tr('Stoc medicamente'),
       channelDescription: tr('Când un medicament e pe terminate'),
       importance: Importance.defaultImportance,
+      visibility: NotificationVisibility.private,
     ),
     NoteChannel.other => AndroidNotificationDetails(
       'remindere',
@@ -78,6 +82,7 @@ class NotificationService {
       importance: Importance.high,
       priority: Priority.high,
       category: AndroidNotificationCategory.reminder,
+      visibility: NotificationVisibility.private,
     ),
   };
 
@@ -232,6 +237,12 @@ class NotificationService {
     await _plugin.cancel(id: id);
   }
 
+  /// Șterge toate notificările programate și active (ex. la ieșirea din cont).
+  Future<void> cancelAll() async {
+    if (!_ready) return;
+    await _plugin.cancelAll();
+  }
+
   /// Amână o doză: aceeași notificare, peste 10 minute, o singură dată.
   Future<void> snoozeDose(Map<String, dynamic> payload) async {
     if (!_ready) return;
@@ -265,10 +276,13 @@ class NotificationService {
     await _plugin.cancel(id: 30000 + medId);
   }
 
-  /// Scoate notificarea de doză din bară (după „Am luat” în aplicație).
-  Future<void> cancelDose(int medId, int timeIndex) async {
+  /// Scoate notificarea de doză și eventualul snooze din bară (după „Am luat” în aplicație).
+  Future<void> cancelDose(int medId, int timeIndex, {int? hour}) async {
     if (!_ready) return;
     await _plugin.cancel(id: 1000 + medId * 10 + timeIndex);
+    if (hour != null) {
+      await _plugin.cancel(id: 40000 + medId * 24 + hour);
+    }
   }
 }
 

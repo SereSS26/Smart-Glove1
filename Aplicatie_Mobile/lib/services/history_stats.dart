@@ -13,7 +13,7 @@ class PeriodRange {
   final String label;
 
   bool contains(DateTime t) => !t.isBefore(start) && t.isBefore(end);
-  int get days => end.difference(start).inHours ~/ 24;
+  int get days => DateTime.utc(end.year, end.month, end.day).difference(DateTime.utc(start.year, start.month, start.day)).inDays;
 }
 
 DateTime _day(DateTime t) => DateTime(t.year, t.month, t.day);

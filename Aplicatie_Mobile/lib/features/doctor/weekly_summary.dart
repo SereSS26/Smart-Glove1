@@ -22,22 +22,26 @@ String weeklySummaryText(List<PatientSummary> all) {
 
 /// Programează (sau oprește) rezumatul de luni, 09:00, din datele de acum. Se reface la fiecare deschidere.
 Future<void> syncWeeklySummary(WidgetRef ref) async {
-  final notes = ref.read(notificationsProvider);
-  if (!notes.ready) return;
-  if (!ref.read(doctorPrefsProvider).weeklySummary) {
-    await notes.cancelId(weeklySummaryId);
-    return;
+  try {
+    final notes = ref.read(notificationsProvider);
+    if (!notes.ready) return;
+    if (!ref.read(doctorPrefsProvider).weeklySummary) {
+      await notes.cancelId(weeklySummaryId);
+      return;
+    }
+    final all = await ref.read(patientSummariesProvider.future);
+    await notes.scheduleOne(
+      PlannedNote(
+        id: weeklySummaryId,
+        channel: NoteChannel.other,
+        title: tr('Rezumatul săptămânii'),
+        body: weeklySummaryText(all),
+        payload: jsonEncode({'t': 'weekly'}),
+        time: '09:00',
+        weekday: DateTime.monday,
+      ),
+    );
+  } catch (_) {
+    // Offline sau eroare temporară de rețea: rezumatul se actualizează la următoarea deschidere.
   }
-  final all = await ref.read(patientSummariesProvider.future);
-  await notes.scheduleOne(
-    PlannedNote(
-      id: weeklySummaryId,
-      channel: NoteChannel.other,
-      title: tr('Rezumatul săptămânii'),
-      body: weeklySummaryText(all),
-      payload: jsonEncode({'t': 'weekly'}),
-      time: '09:00',
-      weekday: DateTime.monday,
-    ),
-  );
 }

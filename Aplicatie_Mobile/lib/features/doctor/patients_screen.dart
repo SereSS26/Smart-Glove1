@@ -68,6 +68,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     final added = await showDialog<bool>(context: context, builder: (_) => const _AddPatientDialog());
     if (added == true) {
       ref.invalidate(patientSummariesProvider);
+      ref.invalidate(clinicPatientsProvider);
       showMessage(tr('Pacientul a fost adăugat.'));
     }
   }
@@ -81,8 +82,15 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     final attention = shown.where((s) => s.needsAttention).toList();
     final others = shown.where((s) => !s.needsAttention).toList();
     final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
+    return RefreshIndicator(
+      onRefresh: () async {
+        ref.invalidate(clinicPatientsProvider);
+        ref.invalidate(patientSummariesProvider);
+        await ref.read(patientSummariesProvider.future);
+      },
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
         Row(
           children: [
@@ -167,7 +175,8 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
               style: TextStyle(color: AppColors.textMuted, fontSize: 16),
             ),
           ),
-      ],
+        ],
+      ),
     );
   }
 }

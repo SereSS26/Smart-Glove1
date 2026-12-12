@@ -77,10 +77,22 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     } catch (_) {}
   }
 
+  void _cleanupTempWav([String? extraPath]) {
+    final paths = {?_wavPath, ?extraPath};
+    _wavPath = null;
+    for (final path in paths) {
+      try {
+        final f = File(path);
+        if (f.existsSync()) f.deleteSync();
+      } catch (_) {}
+    }
+  }
+
   @override
   void dispose() {
     _timer?.cancel();
     _recorder.dispose();
+    _cleanupTempWav();
     _wakelock(false);
     _voice.stop();
     super.dispose();
@@ -94,10 +106,9 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
 
   Future<void> _begin() async {
     final status = await Permission.microphone.request();
+    if (!mounted) return;
     if (!status.isGranted) {
-      if (mounted) {
-        showMessage(tr('Este nevoie de permisiunea pentru microfon ca să facem testul vocal.'));
-      }
+      showMessage(tr('Este nevoie de permisiunea pentru microfon ca să facem testul vocal.'));
       return;
     }
 
@@ -134,6 +145,13 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
         ),
         path: path,
       );
+      if (!mounted) {
+        try {
+          await _recorder.stop();
+        } catch (_) {}
+        _cleanupTempWav(path);
+        return;
+      }
       _wavPath = path;
       _startedAt = DateTime.now();
       _elapsed = 0;
@@ -176,9 +194,11 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
 
   Future<void> _stopEarly() async {
     _timer?.cancel();
+    String? path;
     try {
-      await _recorder.stop();
+      path = await _recorder.stop();
     } catch (_) {}
+    _cleanupTempWav(path);
     if (mounted) setState(() => _phase = _VoicePhase.intro);
   }
 
@@ -198,6 +218,8 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
 
     final path = recordedPath ?? _wavPath;
     if (path == null || !await File(path).exists()) {
+      _cleanupTempWav(path);
+      if (!mounted) return;
       setState(() {
         _phase = _VoicePhase.intro;
         _error = tr('Înregistrarea audio a eșuat. Încearcă din nou.');
@@ -205,14 +227,14 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
       return;
     }
 
-    var baseUrl = ref.read(settingsProvider).voiceServerUrl;
-    final found = await _api.findServer(baseUrl);
-    if (found != null && found != baseUrl) {
-      baseUrl = found;
-      ref.read(settingsProvider.notifier).update((s) => s.copyWith(voiceServerUrl: found));
-    }
-    if (!mounted) return;
     try {
+      var baseUrl = ref.read(settingsProvider).voiceServerUrl;
+      final found = await _api.findServer(baseUrl);
+      if (found != null && found != baseUrl) {
+        baseUrl = found;
+        ref.read(settingsProvider.notifier).update((s) => s.copyWith(voiceServerUrl: found));
+      }
+      if (!mounted) return;
       final res = await _api.analyzeWav(baseUrl, path);
       if (!mounted) return;
       setState(() {
@@ -225,6 +247,8 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
         _phase = _VoicePhase.intro;
         _error = e.toString();
       });
+    } finally {
+      _cleanupTempWav(path);
     }
   }
 
@@ -466,6 +490,11 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                   Text(qualityText, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                 ],
               ),
+            ),
+            IconButton(
+              tooltip: tr('Închide'),
+              onPressed: () => Navigator.of(context).pop(),
+              icon: const Icon(Symbols.close_rounded, size: 26),
             ),
           ],
         ),

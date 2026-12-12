@@ -123,11 +123,13 @@ class PatientSummary {
 /// De ce e un pacient „de urmărit”: peste prag azi, tremor în creștere, aderență mică, fără date.
 PatientSummary summarize(PatientRecord r, {required DateTime now}) {
   final today = DateTime(now.year, now.month, now.day);
-  final weekAgo = today.subtract(const Duration(days: 6));
+  final weekAgo = DateTime(today.year, today.month, today.day - 6);
+  final prevWeek = DateTime(weekAgo.year, weekAgo.month, weekAgo.day - 7);
+  final tomorrow = DateTime(today.year, today.month, today.day + 1);
   final stats = rollingStats(
     days: 7,
-    samples: r.between(weekAgo, now.add(const Duration(days: 1))),
-    previous: r.between(weekAgo.subtract(const Duration(days: 7)), weekAgo),
+    samples: r.between(weekAgo, tomorrow),
+    previous: r.between(prevWeek, weekAgo),
     sessions: r.sessions,
     threshold: r.patient.threshold,
     now: now,
@@ -139,14 +141,17 @@ PatientSummary summarize(PatientRecord r, {required DateTime now}) {
   for (final s in r.samples) {
     if (last == null || s.at.isAfter(last)) last = s.at;
   }
+  final silentDays = last == null
+      ? 0
+      : DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(last.year, last.month, last.day)).inDays;
   final reasons = <String>[
     if (alertsToday >= 2) tr('peste prag de {0} ori azi', [alertsToday]),
     if ((stats.deltaPercent ?? 0) >= 10) tr('tremor în creștere: +{0} % în 7 zile', [stats.deltaPercent]),
     if (adh != null && adh < 85) tr('aderență {0} %', [adh]),
     if (last == null)
       tr('fără date încă')
-    else if (today.difference(DateTime(last.year, last.month, last.day)).inDays >= 3)
-      tr('fără date de {0} zile', [today.difference(DateTime(last.year, last.month, last.day)).inDays]),
+    else if (silentDays >= 3)
+      tr('fără date de {0} zile', [silentDays]),
   ];
   return PatientSummary(
     patient: r.patient,

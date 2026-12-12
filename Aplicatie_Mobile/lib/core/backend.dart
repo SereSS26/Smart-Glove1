@@ -11,6 +11,7 @@ abstract final class Backend {
   static const url = String.fromEnvironment('SUPABASE_URL', defaultValue: 'https://lalswqwzhxarjlcxkgpo.supabase.co');
   static const publishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: 'sb_publishable_8zwHb9GLedyv3tfGXLry1g_ZDRGk-i_');
   static const _off = bool.fromEnvironment('SUPABASE_OFF');
+  static const demoMode = bool.fromEnvironment('DEMO_MODE');
 
   /// Adresa HTTPS a serverului AI vocal în cloud (ex. Render/Railway), setată la build:
   /// `--dart-define=VOICE_SERVER_URL=https://smart-glove-voice-ai.onrender.com`
@@ -18,6 +19,9 @@ abstract final class Backend {
   static bool get hasCloudVoiceServer => voiceServerUrl.startsWith('https://');
 
   static final bool enabled = !_off && url.isNotEmpty && publishableKey.isNotEmpty && !_inTests;
+
+  /// Butoanele demo de pe autentificare apar doar fără server real sau când sunt cerute explicit cu `DEMO_MODE=true`.
+  static bool get showDemoAccounts => !enabled || demoMode;
 
   static bool get _inTests {
     try {

@@ -26,6 +26,7 @@
     <application
         android:label="Smart Glove"
         android:name="${applicationName}"
+        android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:icon="@mipmap/ic_launcher">
         <activity

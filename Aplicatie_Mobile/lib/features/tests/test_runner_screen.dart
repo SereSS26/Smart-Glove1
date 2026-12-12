@@ -50,6 +50,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
   int _count = 3;
   DateTime? _started;
   double _elapsed = 0;
+  bool _paused = false;
   Timer? _timer;
   StreamSubscription<LivePacket>? _sub;
   final _packets = <(DateTime, LivePacket)>[];
@@ -109,6 +110,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     });
     HapticFeedback.selectionClick();
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_paused) return;
       if (_count <= 1) {
         t.cancel();
         _startRecording();
@@ -133,7 +135,8 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     setState(() => _phase = _Phase.recording);
     // Timpul se numără în pași de 0,1 s (merge la fel pe telefon și în teste).
     _timer = Timer.periodic(const Duration(milliseconds: 100), (t) {
-      final e = t.tick / 10;
+      if (_paused) return;
+      final e = _elapsed + 0.1;
       if (e >= _kind.seconds) {
         t.cancel();
         _finishStep();
@@ -241,6 +244,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       Navigator.of(context).pop();
       return;
     }
+    _paused = true;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -256,6 +260,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         ],
       ),
     );
+    _paused = false;
     if (ok == true && mounted) Navigator.of(context).pop();
   }
 
@@ -366,8 +371,11 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                 enabled: true,
                 onHit: (i) {
                   Haptics.selection();
+                  final started = _started;
+                  final wall = started == null ? _elapsed : DateTime.now().difference(started).inMicroseconds / 1e6;
+                  final t = (wall - _elapsed).abs() < 0.25 ? wall : _elapsed;
                   setState(() {
-                    _tapTimes.add(_elapsed);
+                    _tapTimes.add(t);
                     _next = 1 - i;
                   });
                 },
@@ -390,7 +398,8 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         );
       case _Phase.result:
         final o = _outcomes.firstWhere((o) => o.kind == _kind);
-        return Center(child: _StepResult(outcome: o));
+        final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
+        return Center(child: _StepResult(outcome: o, threshold: threshold));
     }
   }
 
@@ -455,8 +464,9 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
 }
 
 class _StepResult extends StatelessWidget {
-  const _StepResult({required this.outcome});
+  const _StepResult({required this.outcome, required this.threshold});
   final StepOutcome outcome;
+  final int threshold;
 
   @override
   Widget build(BuildContext context) {
@@ -469,7 +479,7 @@ class _StepResult extends StatelessWidget {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TremorRing(index: v, threshold: 60, size: 150),
+          TremorRing(index: v, threshold: threshold, size: 150),
           const SizedBox(height: 12),
           SeverityChip(Severity.fromIndex(v)),
           const SizedBox(height: 8),

@@ -5,7 +5,6 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
-import '../../core/backend.dart';
 import '../../core/glove_source.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
@@ -21,6 +20,7 @@ import 'voice_test_screen.dart';
 
 /// Ultimul rezultat al fiecărui test (pentru „ultima dată: 42”).
 final lastResultsProvider = FutureProvider.autoDispose<Map<TestKind, TestResultRecord>>((ref) async {
+  ref.watch(authProvider);
   final db = ref.watch(databaseProvider);
   final simulated = ref.watch(settingsProvider.select((s) => s.demoMode));
   final out = <TestKind, TestResultRecord>{};
@@ -55,7 +55,7 @@ class TestPickerScreen extends ConsumerWidget {
         return;
       }
       if (tests.any((t) => t.needsGlove) && !connected) {
-        needGlove(tr('Conectează mănușa ca să faci testul. Tapping pe ecran și testul vocal merg și fără ea.'));
+        needGlove(tr('Conectează mănușa ca să faci testul. Tapping pe ecran, spirala și testul vocal merg și fără ea.'));
         return;
       }
       Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => TestRunnerScreen(tests: tests)));
@@ -70,8 +70,8 @@ class TestPickerScreen extends ConsumerWidget {
       if (context.mounted) Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const SessionScreen()));
     }
 
-    // În browser, testul vocal merge numai dacă serverul AI este publicat pe HTTPS.
-    final tests = TestKind.values.where((t) => !(kIsWeb && t.isVoice && !Backend.hasCloudVoiceServer)).toList();
+    // În browser, înregistrarea WAV nativă nu este suportată, deci ascundem testul vocal.
+    final tests = TestKind.values.where((t) => !(kIsWeb && t.isVoice)).toList();
     return Scaffold(
       body: SafeArea(
         child: ListView(

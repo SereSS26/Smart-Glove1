@@ -27,6 +27,7 @@ class PeriodReport {
     this.medications = const [],
     this.motorSummary,
     this.aiReport,
+    this.threshold,
     this.includeCharts = true,
     this.includeSessions = true,
   });
@@ -42,6 +43,7 @@ class PeriodReport {
   final List<String> medications;
   final MotorStateSummary? motorSummary;
   final AiProgressReport? aiReport;
+  final int? threshold;
   final bool includeCharts;
   final bool includeSessions;
 }
@@ -99,7 +101,10 @@ class ReportService {
             style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: deep),
           ),
           pw.SizedBox(height: 2),
-          pw.Text('${r.details} · ${s.range.label}', style: pw.TextStyle(fontSize: 12, color: muted)),
+          pw.Text(
+            r.details.trim().isEmpty ? s.range.label : '${r.details.trim()} · ${s.range.label}',
+            style: pw.TextStyle(fontSize: 12, color: muted),
+          ),
           pw.SizedBox(height: 16),
           pw.TableHelper.fromTextArray(
             data: rows,
@@ -212,7 +217,7 @@ class ReportService {
   }) async {
     final files = <XFile>[];
     for (final r in reports) {
-      files.add(await shareFile(fileName(r), await build(r, threshold: threshold), 'application/pdf'));
+      files.add(await shareFile(fileName(r), await build(r, threshold: r.threshold ?? threshold), 'application/pdf'));
     }
     if (csv != null) {
       files.add(await shareFile(csvName ?? 'date.csv', utf8.encode('\uFEFF$csv'), 'text/csv'));

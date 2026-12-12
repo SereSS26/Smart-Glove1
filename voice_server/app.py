@@ -1,13 +1,16 @@
 """FastAPI inference server for Parkinson's voice tremor analysis (v2: phone-robust clinical ensemble)."""
 from __future__ import annotations
 
+import hmac
 import json
+import os
 from pathlib import Path
 from typing import Any
 
 import joblib
 import numpy as np
-from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 
 from features import extract_features
@@ -15,13 +18,20 @@ from features import extract_features
 ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
 MODEL_PATH = ARTIFACTS_DIR / "voice_model.joblib"
 META_PATH = ARTIFACTS_DIR / "model_meta.json"
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # 2 MB (un WAV mono 16 kHz de 5 s are ~160 KB)
+API_KEY = os.getenv("VOICE_API_KEY", "").strip()
+ALLOWED_ORIGINS = [
+    o.strip()
+    for o in os.getenv("ALLOWED_ORIGINS", "https://seress26.github.io,http://localhost:8000,http://127.0.0.1:8000").split(",")
+    if o.strip()
+]
 
-app = FastAPI(title="SmartGlove Voice Tremor API", version="2.0.0")
+app = FastAPI(title="SmartGlove Voice Tremor API", version="2.1.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Authorization", "X-API-Key", "Content-Type"],
 )
 
 _model: Any = None
@@ -70,26 +80,55 @@ def health() -> dict[str, Any]:
     return {
         "status": "ok" if _model is not None else "model_missing",
         "version": _meta.get("version", 2),
-        "model": _meta.get("best_model"),
-        "cv_metrics": _meta.get("cv_metrics"),
     }
 
 
+def _check_auth(x_api_key: str | None, authorization: str | None) -> None:
+    if not API_KEY:
+        return
+    token = (x_api_key or "").strip()
+    if not token and authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    if not token or not hmac.compare_digest(token, API_KEY):
+        raise HTTPException(status_code=401, detail="Acces neautorizat la serviciul de analiză vocală.")
+
+
+def _run_inference(raw: bytes) -> tuple[np.ndarray, dict[str, Any], float]:
+    feats, summary = extract_features(raw)
+    ai_prob = float(_model.predict_proba(feats.reshape(1, -1))[0, 1])
+    return feats, summary, ai_prob
+
+
 @app.post("/analyze-voice")
-async def analyze_voice(file: UploadFile = File(...)) -> dict[str, Any]:
+async def analyze_voice(
+    file: UploadFile = File(...),
+    x_api_key: str | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _check_auth(x_api_key, authorization)
     if _model is None:
         raise HTTPException(status_code=503, detail="Modelul vocal nu este încă pregătit.")
 
-    raw = await file.read()
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_UPLOAD_BYTES:
+            raise HTTPException(status_code=413, detail="Fișierul audio este prea mare (maxim 2 MB).")
+        chunks.append(chunk)
+    raw = b"".join(chunks)
     if not raw:
         raise HTTPException(status_code=400, detail="Înregistrarea audio este goală.")
 
     try:
-        feats, summary = extract_features(raw)
+        _, summary, ai_prob = await run_in_threadpool(_run_inference, raw)
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Nu am putut citi fișierul audio: {exc}") from exc
+        raise HTTPException(status_code=400, detail="Nu am putut citi fișierul audio. Încearcă o nouă înregistrare.") from exc
 
     if summary["voiced_fraction"] < 0.20 or summary["f0_hz"] <= 0:
         raise HTTPException(
@@ -103,7 +142,6 @@ async def analyze_voice(file: UploadFile = File(...)) -> dict[str, Any]:
             detail="Este prea mult zgomot de fond pentru o evaluare sigură. Încearcă într-o cameră mai liniștită.",
         )
 
-    ai_prob = float(_model.predict_proba(feats.reshape(1, -1))[0, 1])
     clinical_score = _clinical_instability_score(summary)
     # Blend calibrated ensemble probability with transparent clinical instability score
     # so the 0–100 index reflects both AI pattern recognition and real vocal tremor/clarity smoothly.

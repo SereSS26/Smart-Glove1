@@ -69,30 +69,35 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
 
   Future<void> _addNote() async {
     final controller = TextEditingController();
-    final text = await showDialog<String>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr(S.addNote)),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          maxLines: 3,
-          style: const TextStyle(fontSize: 19),
-          decoration: InputDecoration(hintText: tr(S.notePlaceholder)),
+    final String? text;
+    try {
+      text = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: Text(tr(S.addNote)),
+          content: TextField(
+            controller: controller,
+            autofocus: true,
+            maxLines: 3,
+            style: const TextStyle(fontSize: 19),
+            decoration: InputDecoration(hintText: tr(S.notePlaceholder)),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c),
+              child: Text(tr(S.cancel), style: TextStyle(fontSize: 18)),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
+              onPressed: () => Navigator.pop(c, controller.text),
+              child: Text(tr(S.save), style: TextStyle(fontSize: 18)),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c),
-            child: Text(tr(S.cancel), style: TextStyle(fontSize: 18)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
-            onPressed: () => Navigator.pop(c, controller.text),
-            child: Text(tr(S.save), style: TextStyle(fontSize: 18)),
-          ),
-        ],
-      ),
-    );
+      );
+    } finally {
+      controller.dispose();
+    }
     if (text == null || text.trim().isEmpty) return;
     await ref.read(sessionProvider.notifier).addNote(text);
     showMessage(tr(S.noteSaved));

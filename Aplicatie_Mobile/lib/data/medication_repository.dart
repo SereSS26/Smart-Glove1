@@ -173,11 +173,11 @@ class MedicationRepository {
       final id = await _db.insert('reminders', row);
       return ReminderItem.fromRow({...row, 'id': id});
     }
-    await _db.update('reminders', {...r.toRow(), 'user_id': userId}, where: 'id = ?', whereArgs: [r.id]);
+    await _db.update('reminders', {...r.toRow(), 'user_id': userId}, where: 'id = ? AND user_id = ?', whereArgs: [r.id, userId]);
     return r;
   }
 
-  Future<void> deleteReminder(int id) => _db.delete('reminders', where: 'id = ?', whereArgs: [id]);
+  Future<void> deleteReminder(int id) => _db.delete('reminders', where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
 }
 
 class MedicationSaveException implements Exception {
@@ -191,7 +191,7 @@ String medicationIdentity(Medication m) =>
     [m.name, m.strength, m.form.name].map((s) => s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ')).join('|');
 
 void validateMedication(Medication m) {
-  if (m.name.trim().isEmpty) throw const MedicationSaveException('Scrie denumirea medicamentului.');
+  if (m.name.trim().isEmpty) throw MedicationSaveException(tr('Scrie denumirea medicamentului.'));
   if (!m.dose.isFinite || m.dose < 0 || !m.stock.isFinite || (m.stock < 0 && m.stock != -1)) {
     throw MedicationSaveException(tr('Verifică doza și stocul.'));
   }

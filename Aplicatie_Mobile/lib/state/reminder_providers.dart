@@ -70,6 +70,7 @@ class RemindersData {
 
 final remindersDataProvider = FutureProvider.autoDispose<RemindersData>((ref) async {
   ref.watch(medsVersionProvider);
+  ref.watch(historyProvider);
   final repo = ref.watch(medicationRepositoryProvider);
   final db = ref.watch(databaseProvider);
   final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
@@ -124,7 +125,7 @@ class RemindersActions {
   Future<void> markTaken(Medication m, DateTime scheduledAt) async {
     await _repo.markTaken(m.id!, scheduledAt);
     final i = m.times.indexOf(hm(scheduledAt.hour, scheduledAt.minute));
-    if (i >= 0) await _ref.read(notificationsProvider).cancelDose(m.id!, i);
+    if (i >= 0) await _ref.read(notificationsProvider).cancelDose(m.id!, i, hour: scheduledAt.hour);
     await _after();
   }
 
@@ -136,7 +137,7 @@ class RemindersActions {
   Future<void> snooze(Medication m, DateTime scheduledAt) async {
     final until = DateTime.now().add(const Duration(minutes: 10));
     await _repo.snooze(m.id!, scheduledAt, until);
-    final title = 'E ora pentru ${m.title}';
+    final title = tr('E ora pentru {0}', [m.title]);
     final body = '${m.doseLong[0].toUpperCase()}${m.doseLong.substring(1)}';
     await _ref.read(notificationsProvider).snoozeDose({
       't': 'dose',

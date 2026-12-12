@@ -73,6 +73,13 @@ class AuthNotifier extends Notifier<AppUser?> {
   }
 
   Future<void> signOut() async {
+    if (ref.read(sessionProvider) != null) {
+      await ref.read(sessionProvider.notifier).stop();
+    }
+    final notes = ref.read(notificationsProvider);
+    if (notes.ready) {
+      await notes.cancelAll();
+    }
     await _repo.signOut();
     ref.read(biometricUnlockedProvider.notifier).lock();
     state = _attach(null);
@@ -88,7 +95,7 @@ class AuthNotifier extends Notifier<AppUser?> {
       if (prefs.getBool(_legacyKey) != true) {
         Future(() async {
           await prefs.setBool(_legacyKey, true);
-          if (await db.claimLegacy(user.id) > 0) ref.invalidate(historyProvider);
+          await db.claimLegacy(user.id);
         });
       }
     }
@@ -229,7 +236,9 @@ final liveProvider = NotifierProvider<LiveNotifier, LiveState>(LiveNotifier.new)
 // ---- Istoric ----
 
 /// Sesiunile încheiate: în modul demonstrativ doar cele simulate, altfel doar cele reale.
+/// Urmărește și contul curent, ca la schimbarea utilizatorului să nu rămână sesiunile vechi în cache.
 final historyProvider = FutureProvider<List<SessionRecord>>((ref) {
+  ref.watch(authProvider);
   final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
   return ref.watch(databaseProvider).sessions(simulated: demo, limit: 1000);
 });

@@ -498,7 +498,7 @@ class _SummaryCard extends StatelessWidget {
               divider,
               Expanded(
                 child: period == Period.day
-                    ? _MiniStat(value: '${s.testDays}', label: tr('Evaluări'))
+                    ? _MiniStat(value: '${s.sessions}', label: tr('Evaluări'))
                     : _MiniStat(value: tr('{0} din {1}', [s.testDays, s.range.days]), label: tr('Zile cu teste')),
               ),
               if (tapping != null) ...[
@@ -845,12 +845,13 @@ class _SessionCard extends StatelessWidget {
 /// O sesiune pe un rând: indicele într-un pătrat colorat după severitate, tipul și „ora · durata · severitatea”.
 /// Cu [height], rândul are înălțime fixă (textul pe câte un singur rând), ca Istoricul să știe câte încap.
 class _SessionRow extends StatelessWidget {
-  const _SessionRow({required this.session, required this.showDay, this.readOnly = false, this.height});
+  const _SessionRow({required this.session, required this.showDay, this.readOnly = false, this.height, this.onTap});
 
   final SessionRecord session;
   final bool showDay;
   final bool readOnly;
   final double? height;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
@@ -902,30 +903,30 @@ class _SessionRow extends StatelessWidget {
               ],
             ),
           ),
-          if (!readOnly) Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted, size: 26),
+          if (!readOnly || onTap != null) Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted, size: 26),
         ],
       ),
     );
     return InkWell(
-      onTap: readOnly
-          ? null
-          : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SessionDetailScreen(sessionId: s.id))),
+      onTap: onTap ??
+          (readOnly ? null : () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SessionDetailScreen(sessionId: s.id)))),
       child: single ? SizedBox(height: height, child: row) : ConstrainedBox(constraints: const BoxConstraints(minHeight: 60), child: row),
     );
   }
 }
 
-/// O sesiune ca un card separat, cu ziua inclusă (lista medicului); [readOnly] = fără detaliu (pacienții demo ai medicului).
+/// O sesiune ca un card separat, cu ziua inclusă (lista medicului); [readOnly] = fără detaliu local.
 class SessionTile extends StatelessWidget {
-  const SessionTile({super.key, required this.session, this.readOnly = false});
+  const SessionTile({super.key, required this.session, this.readOnly = false, this.onTap});
 
   final SessionRecord session;
   final bool readOnly;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     return _SessionCard(
-      child: _SessionRow(session: session, showDay: true, readOnly: readOnly),
+      child: _SessionRow(session: session, showDay: true, readOnly: readOnly, onTap: onTap),
     );
   }
 }
