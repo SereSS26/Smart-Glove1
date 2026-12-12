@@ -244,13 +244,19 @@ class _TestResults extends StatelessWidget {
               builder: (context) {
                 final k = TestKind.byId(r.test);
                 final isVoice = k == TestKind.voice;
-                final tremor = k?.isTremor ?? (!isVoice);
-                final value = (tremor || isVoice) ? r.value.round() : null;
+                final isSpiral = k == TestKind.spiral;
+                final tremor = k?.isTremor ?? (!isVoice && !isSpiral);
+                final value = (tremor || isVoice || isSpiral) ? r.value.round() : null;
                 final subtitle = isVoice
                     ? tr('Jitter {0}% · Shimmer {1}% · HNR {2} dB', [
                         (r.metrics['jitter_pct'] ?? 0).toStringAsFixed(2),
                         (r.metrics['shimmer_pct'] ?? 0).toStringAsFixed(2),
                         (r.metrics['hnr_db'] ?? 0).toStringAsFixed(1),
+                      ])
+                    : isSpiral
+                    ? tr('deviație {0} % · oscilație {1} %', [
+                        (r.metrics['radial_err_pct'] ?? 0).toStringAsFixed(1),
+                        (r.metrics['osc_pct'] ?? 0).toStringAsFixed(2),
                       ])
                     : tremor
                     ? tr('maxim {0} · {1}', [

@@ -64,21 +64,25 @@ abstract final class AiProgressReportGenerator {
     final tremorResults = <TestResultRecord>[];
     final tappingResults = <TestResultRecord>[];
     TestResultRecord? voiceResult;
+    TestResultRecord? spiralResult;
     for (final r in ctx.results) {
       final kind = TestKind.byId(r.test);
       if (kind == null) continue;
       if (kind.isTremor) tremorResults.add(r);
       if (kind.isTapping) tappingResults.add(r);
       if (kind.isVoice) voiceResult = r;
+      if (kind.isSpiral) spiralResult = r;
     }
 
-    // Indicele curent al sesiunii: media testelor de tremor, scorul vocal sau media sesiunii libere.
+    // Indicele curent al sesiunii: media testelor de tremor, scorul vocal, spirala sau media sesiunii libere.
     final double? currentScore = tremorResults.isNotEmpty
         ? tremorResults.map((r) => r.value).reduce((a, b) => a + b) / tremorResults.length
-        : (voiceResult != null ? voiceResult.value : ctx.session?.avgIndex.toDouble());
+        : (voiceResult != null
+              ? voiceResult.value
+              : (spiralResult != null ? spiralResult.value : ctx.session?.avgIndex.toDouble()));
 
     // Media istorică comparabilă (pe aceleași tipuri de teste, sau pe ultimele sesiuni anterioare).
-    final double? baselineScore = _baselineScore(ctx, tremorResults, voiceResult);
+    final double? baselineScore = _baselineScore(ctx, tremorResults, voiceResult, spiralResult);
     final int? scoreDeltaPct = _percentChange(currentScore, baselineScore);
 
     // Dacă sesiunea conține doar tapping, progresul se măsoară prin viteza de atingere (mai mare = mai bine).
@@ -150,6 +154,7 @@ abstract final class AiProgressReportGenerator {
     AiSessionContext ctx,
     List<TestResultRecord> tremorResults,
     TestResultRecord? voiceResult,
+    TestResultRecord? spiralResult,
   ) {
     if (tremorResults.isNotEmpty) {
       final prevVals = <double>[];
@@ -164,6 +169,10 @@ abstract final class AiProgressReportGenerator {
     }
     if (voiceResult != null) {
       final avg = ctx.previousTestAverages[TestKind.voice];
+      if (avg != null) return avg;
+    }
+    if (spiralResult != null) {
+      final avg = ctx.previousTestAverages[TestKind.spiral];
       if (avg != null) return avg;
     }
     final comparable = ctx.previousSessions.where((s) => s.avgIndex > 0).take(7).toList();

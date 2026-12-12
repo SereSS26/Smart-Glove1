@@ -39,7 +39,7 @@ const uint8_t CONTRACT_VERSION = 1;
 const uint8_t FINGER_NOT_CALIBRATED = 255;
 const uint8_t BATTERY_USB = 255;
 enum Command : uint8_t { CAL_OPEN = 1, CAL_FIST = 2, CAL_GYRO = 3, SESSION_START = 4, SESSION_STOP = 5, THRESHOLD = 6 };
-const uint8_t FLAG_FLEX_CAL = 1 << 0, FLAG_GYRO_CAL = 1 << 1, FLAG_SESSION = 1 << 2;
+const uint8_t FLAG_FLEX_CAL = 1 << 0, FLAG_GYRO_CAL = 1 << 1, FLAG_SESSION = 1 << 2, FLAG_IMPACT = 1 << 3;
 
 const int N_FLEX = 2;
 const int WIRE_FLEX_SLOTS = 5;  // dimensiunea protocolului v1 rămâne neschimbată
@@ -52,7 +52,9 @@ const float MIN_SPAN = 2000.0;     // sub 2 kOhm intre "deschis" si "strans" cal
 const float R_PLAUSIBLE_MIN = 5000.0;    // un flex real are zeci de kOhm; un pin nelegat dă valori aberante
 const float R_PLAUSIBLE_MAX = 250000.0;
 const uint32_t PERIOD_US = 10000;  // 100 Hz
+const float ACCEL_SENS = 8192.0;   // ±4g (registrul 0x1C = 0x08) — permite detecția șocurilor bruște fără saturare
 const float GYRO_SENS = 65.5;      // ±500 °/s
+const float IMPACT_G_THRESHOLD = 2.6;  // prag accelerație rezultantă pentru șoc brusc / posibilă cădere
 
 // Indicele de tremor 0–100: RMS-ul giroscopului raportat la 30 °/s (același ca în simulatorul aplicației).
 const float INDEX_FULL_SCALE_DPS = 30.0;
@@ -99,14 +101,19 @@ bool readRegs(uint8_t reg, uint8_t *buf, uint8_t len) {
 bool readMPU(float a[3], float g[3]) {
   uint8_t d[14];
   if (!readRegs(0x3B, d, 14)) return false;
-  a[0] = (int16_t)((d[0] << 8) | d[1]) / 16384.0;
-  a[1] = (int16_t)((d[2] << 8) | d[3]) / 16384.0;
-  a[2] = (int16_t)((d[4] << 8) | d[5]) / 16384.0;
+  a[0] = (int16_t)((d[0] << 8) | d[1]) / ACCEL_SENS;
+  a[1] = (int16_t)((d[2] << 8) | d[3]) / ACCEL_SENS;
+  a[2] = (int16_t)((d[4] << 8) | d[5]) / ACCEL_SENS;
   g[0] = (int16_t)((d[8] << 8) | d[9]) / GYRO_SENS;
   g[1] = (int16_t)((d[10] << 8) | d[11]) / GYRO_SENS;
   g[2] = (int16_t)((d[12] << 8) | d[13]) / GYRO_SENS;
   return true;
 }
+
+// ---- Detecție șoc brusc / posibilă cădere din accelerometrul MPU6050 ----
+uint32_t impactCandidateMs = 0;
+uint16_t postImpactStillTicks = 0;
+uint32_t impactAlertUntilMs = 0;
 
 // ---- Tremor (estimatorul din combo2.cpp) ----
 const uint32_t WIN_US = 2000000;
@@ -543,7 +550,9 @@ void buildPacket(uint8_t out[14], const uint8_t fingers[N_FLEX], uint8_t index) 
   out[10] = index;
   out[11] = 0;  // stare: repaus (detecția posturii/acțiunii vine mai târziu)
   out[12] = BATTERY_USB;
-  out[13] = (allFingersCalibrated() ? FLAG_FLEX_CAL : 0) | (gyroCalibrated ? FLAG_GYRO_CAL : 0) | (sessionActive ? FLAG_SESSION : 0);
+  bool impactFlag = impactAlertUntilMs != 0 && (int32_t)(impactAlertUntilMs - millis()) > 0;
+  out[13] = (allFingersCalibrated() ? FLAG_FLEX_CAL : 0) | (gyroCalibrated ? FLAG_GYRO_CAL : 0) |
+            (sessionActive ? FLAG_SESSION : 0) | (impactFlag ? FLAG_IMPACT : 0);
 }
 
 void setup() {
@@ -565,7 +574,7 @@ void setup() {
   writeReg(0x6B, 0x01);  // trezire, ceas de la giroscopul X
   writeReg(0x1A, 0x03);  // filtru digital trece-jos ~44 Hz
   writeReg(0x1B, 0x08);  // gyro ±500 dps
-  writeReg(0x1C, 0x00);  // accel ±2g
+  writeReg(0x1C, 0x08);  // accel ±4g (detecție șoc / cădere fără componente suplimentare)
   delay(100);
 
   calibrateGyro(true);
@@ -658,6 +667,31 @@ void loop() {
     if (msq[k] > msq[best]) best = k;
   rmsEst = sqrtf(msq[best]);
   freqEst = (rmsEst >= MIN_RMS_DPS) ? estimateFreq(best, now) : 0;
+
+  // Detecție impact brusc urmat de ~1,2 s de imobilitate (reduce alarmele false la mișcări normale).
+  float aMag = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
+  uint32_t nowMs = millis();
+  if (aMag >= IMPACT_G_THRESHOLD) {
+    impactCandidateMs = nowMs;
+    postImpactStillTicks = 0;
+  } else if (impactCandidateMs != 0) {
+    uint32_t elapsed = nowMs - impactCandidateMs;
+    if (elapsed > 3500) {
+      impactCandidateMs = 0;
+      postImpactStillTicks = 0;
+    } else if (elapsed >= 350) {
+      if (fabsf(aMag - 1.0f) < 0.45f && rmsEst < 10.0f) {
+        if (++postImpactStillTicks >= 120) {
+          impactAlertUntilMs = nowMs + 10000;
+          impactCandidateMs = 0;
+          postImpactStillTicks = 0;
+          Serial.println("# Impact brusc detectat (SOS)!");
+        }
+      } else {
+        postImpactStillTicks = 0;
+      }
+    }
+  }
 
   // Pachetul Live, de 10 ori pe secundă.
   if (++tick % 10 != 0) return;

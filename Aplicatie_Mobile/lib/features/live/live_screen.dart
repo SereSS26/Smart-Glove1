@@ -19,6 +19,16 @@ import '../connect/connect_screen.dart';
 import '../session/session_screen.dart';
 import '../tests/test_picker_screen.dart';
 
+/// Clasifică banda de frecvență a tremorului măsurat de giroscopul MPU6050.
+/// Banda clasică de repaus în boala Parkinson este 4–6 Hz (3,5–6,2 Hz în practică).
+String? tremorBandLabel(double hz) {
+  if (hz <= 0.5) return null;
+  if (hz >= 3.5 && hz <= 6.2) return tr('bandă Parkinson');
+  if (hz > 6.2 && hz <= 12.0) return tr('tremor rapid');
+  if (hz < 3.5) return tr('oscilație lentă');
+  return null;
+}
+
 class LiveScreen extends StatelessWidget {
   const LiveScreen({super.key, this.active = true});
 
@@ -153,7 +163,15 @@ class _GlovePill extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   if (icon == null)
-                    Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: AppColors.ok))
+                    Container(
+                      width: 9,
+                      height: 9,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.ok,
+                        boxShadow: [BoxShadow(color: AppColors.ok.withValues(alpha: 0.45), blurRadius: 6, spreadRadius: 1.5)],
+                      ),
+                    )
                   else
                     Icon(icon, size: 18, color: fg),
                   const SizedBox(width: 6),
@@ -271,9 +289,11 @@ class _TremorSummary extends StatelessWidget {
     final String detail;
     if (p == null) {
       detail = tr('Conectează mănușa ca să vezi mâna în timp real.');
+    } else if (p.hasTremor) {
+      final band = tremorBandLabel(p.frequencyHz);
+      detail = band != null ? '${Fmt.hz(p.frequencyHz)} Hz · $band' : '${Fmt.hz(p.frequencyHz)} Hz · ${tr(S.stateLabel)} ${p.state.label}';
     } else {
-      final state = '${tr(S.stateLabel)} ${p.state.label}';
-      detail = p.hasTremor ? '${Fmt.hz(p.frequencyHz)} Hz · $state' : state;
+      detail = '${tr(S.stateLabel)} ${p.state.label}';
     }
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -284,7 +304,7 @@ class _TremorSummary extends StatelessWidget {
           style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.15, color: severity?.foreground ?? AppColors.textMuted),
         ),
         const SizedBox(height: 4),
-        Text(detail, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+        Text(detail, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
         if (p != null) ...[const SizedBox(height: 8), _ThresholdLine(over: p.tremorIndex > threshold, threshold: threshold)],
       ],
     );

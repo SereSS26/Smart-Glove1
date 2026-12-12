@@ -62,4 +62,5 @@ abstract final class GloveFlags {
   static const gyroCalibrated = 1 << 1;
   static const sessionActive = 1 << 2;
   static const buttonPressed = 1 << 3;
+  static const impactDetected = 1 << 3;
 }

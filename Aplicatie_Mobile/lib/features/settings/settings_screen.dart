@@ -10,6 +10,7 @@ import '../../core/glove_source.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/emergency_contact.dart';
 import '../../data/settings_store.dart';
 import '../../l10n/language_picker.dart';
 import '../../l10n/messages.dart';
@@ -20,6 +21,7 @@ import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import '../calibrate/calibrate_screen.dart';
 import '../connect/connect_screen.dart';
+import '../live/sos_dialog.dart';
 import 'account_widgets.dart';
 import 'info_screens.dart';
 
@@ -28,6 +30,66 @@ class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   void _open(BuildContext context, Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+
+  Future<void> _editEmergencyContact(BuildContext context, WidgetRef ref) async {
+    final current = ref.read(emergencyContactProvider);
+    final nameCtrl = TextEditingController(text: current?.name ?? '');
+    final phoneCtrl = TextEditingController(text: current?.phone ?? '');
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => Padding(
+        padding: EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, MediaQuery.viewInsetsOf(c).bottom + 20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(tr('Contact de urgență (SOS)'), style: Theme.of(c).textTheme.titleLarge),
+            const SizedBox(height: 6),
+            Text(
+              tr('Apare automat în alerta „Ești bine?” dacă mănușa detectează un impact brusc.'),
+              style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: nameCtrl,
+              textCapitalization: TextCapitalization.words,
+              decoration: InputDecoration(labelText: tr('Nume persoană de contact'), hintText: tr('ex. Maria Popescu')),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: InputDecoration(labelText: tr('Număr de telefon'), hintText: '07xx xxx xxx'),
+            ),
+            const SizedBox(height: 16),
+            GradientButton(label: tr('Salvează contactul'), icon: Symbols.check_rounded, onPressed: () => Navigator.pop(c, 'save')),
+            const SizedBox(height: 10),
+            OutlineBigButton(
+              icon: Symbols.sos_rounded,
+              title: tr('Testează alerta SOS'),
+              centered: true,
+              onPressed: () => Navigator.pop(c, 'test'),
+            ),
+          ],
+        ),
+      ),
+    );
+    final name = nameCtrl.text.trim();
+    final phone = phoneCtrl.text.trim();
+    nameCtrl.dispose();
+    phoneCtrl.dispose();
+
+    if (action == 'save') {
+      final next = (name.isEmpty && phone.isEmpty) ? null : EmergencyContact(name: name, phone: phone);
+      await ref.read(emergencyContactProvider.notifier).set(next);
+      showMessage(next == null ? tr('Contactul de urgență a fost șters.') : tr('Contactul de urgență a fost salvat.'));
+    } else if (action == 'test' && context.mounted) {
+      final preview = (name.isNotEmpty || phone.isNotEmpty) ? EmergencyContact(name: name, phone: phone) : ref.read(emergencyContactProvider);
+      await showSosCheckDialog(context, contact: preview, patientName: ref.read(authProvider)?.name);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,6 +115,7 @@ class SettingsScreen extends ConsumerWidget {
     };
 
     final remPrefs = ref.watch(reminderPrefsProvider);
+    final sosContact = ref.watch(emergencyContactProvider);
     Widget label(String text) => Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(text));
 
     return ListView(
@@ -173,6 +236,14 @@ class SettingsScreen extends ConsumerWidget {
               subtitle: tr('un puls scurt al telefonului confirmă apăsarea'),
               value: ref.watch(hapticsProvider),
               onChanged: (v) => ref.read(hapticsProvider.notifier).set(v),
+            ),
+            NavRow(
+              icon: Symbols.emergency_rounded,
+              title: tr('Contact de urgență (SOS)'),
+              subtitle: sosContact == null
+                  ? tr('neconfigurat · alertă automată la șoc brusc')
+                  : [if (sosContact.name.isNotEmpty) sosContact.name, if (sosContact.phone.isNotEmpty) sosContact.phone].join(' · '),
+              onTap: () => _editEmergencyContact(context, ref),
             ),
             NavRow(icon: Symbols.menu_book_rounded, title: tr(S.instructions), onTap: () => _open(context, const InstructionsScreen())),
             NavRow(

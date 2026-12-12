@@ -12,6 +12,7 @@ import 'core/strings.dart';
 import 'l10n/language_picker.dart';
 import 'core/tests.dart';
 import 'core/theme.dart';
+import 'data/emergency_contact.dart';
 import 'features/auth/biometric_lock_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/reset_password_screen.dart';
@@ -21,6 +22,7 @@ import 'features/doctor/reports_screen.dart';
 import 'features/doctor/weekly_summary.dart';
 import 'features/history/history_screen.dart';
 import 'features/live/live_screen.dart';
+import 'features/live/sos_dialog.dart';
 import 'features/medications/import_text_screen.dart';
 import 'features/medications/scan_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
@@ -115,6 +117,8 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   StreamSubscription<NotificationResponse>? _notes;
   StreamSubscription<SharedItem>? _shared;
   AppLifecycleListener? _lifecycle;
+  bool _sosOpen = false;
+  DateTime? _lastSosAt;
 
   @override
   void initState() {
@@ -212,9 +216,29 @@ class _PatientShellState extends ConsumerState<PatientShell> {
       );
   }
 
+  Future<void> _handleImpactDetected() async {
+    if (_sosOpen || !mounted) return;
+    final now = DateTime.now();
+    if (_lastSosAt != null && now.difference(_lastSosAt!) < const Duration(seconds: 60)) return;
+    _sosOpen = true;
+    _lastSosAt = now;
+    try {
+      await showSosCheckDialog(
+        context,
+        contact: ref.read(emergencyContactProvider),
+        patientName: ref.read(authProvider)?.name,
+      );
+    } finally {
+      _sosOpen = false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
+    ref.listen<bool>(liveProvider.select((l) => !l.stale && (l.packet?.impactDetected ?? false)), (prev, next) {
+      if (next && prev != true) unawaited(_handleImpactDetected());
+    });
     ref.listen(languageProvider, (_, _) {
       if (ref.read(notificationsProvider).ready) {
         unawaited(ref.read(remindersActionsProvider).reschedule());

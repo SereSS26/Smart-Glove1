@@ -14,6 +14,7 @@ import '../../data/db/models.dart';
 import '../../state/providers.dart';
 import '../connect/connect_screen.dart';
 import '../session/session_screen.dart';
+import 'spiral_test_screen.dart';
 import 'test_runner_screen.dart';
 import 'test_widgets.dart';
 import 'voice_test_screen.dart';
@@ -47,6 +48,10 @@ class TestPickerScreen extends ConsumerWidget {
     void run(List<TestKind> tests) {
       if (tests.length == 1 && tests.first == TestKind.voice) {
         Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const VoiceTestScreen()));
+        return;
+      }
+      if (tests.length == 1 && tests.first == TestKind.spiral) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const SpiralTestScreen()));
         return;
       }
       if (tests.any((t) => t.needsGlove) && !connected) {

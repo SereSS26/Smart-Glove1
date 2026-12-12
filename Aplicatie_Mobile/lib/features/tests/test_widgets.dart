@@ -15,6 +15,7 @@ IconData testIcon(TestKind t) => switch (t) {
   TestKind.kinetic => Symbols.touch_app_rounded,
   TestKind.tappingGlove => Symbols.pinch_rounded,
   TestKind.tappingScreen => Symbols.smartphone_rounded,
+  TestKind.spiral => Symbols.draw_rounded,
   TestKind.voice => Symbols.mic_rounded,
 };
 
@@ -25,6 +26,7 @@ String testShortName(TestKind t) => switch (t) {
   TestKind.kinetic => tr('În mișcare'),
   TestKind.tappingGlove => tr('Tapping'),
   TestKind.tappingScreen => tr('Tapping pe ecran'),
+  TestKind.spiral => tr('Spirală'),
   TestKind.voice => tr('Voce'),
 };
 

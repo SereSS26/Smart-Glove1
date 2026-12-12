@@ -202,6 +202,29 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         const SizedBox(height: 12),
         TappingCard(rates: d.record.tapping.length > 12 ? d.record.tapping.sublist(d.record.tapping.length - 12) : d.record.tapping),
       ],
+      const SizedBox(height: 12),
+      AppCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SectionLabel(tr('Profil motor multimodal')),
+            const SizedBox(height: 6),
+            MultimodalRadarChart(
+              profile: MultimodalProfile.clinic(
+                tremorAvg: s.mean,
+                previousTremorAvg: (s.mean != null && s.deltaPercent != null && s.deltaPercent! > -100)
+                    ? (s.mean! / (1 + s.deltaPercent! / 100.0)).clamp(0.0, 100.0)
+                    : null,
+                tappingRate: d.record.tapping.isEmpty ? null : d.record.tapping.last,
+                previousTappingRate: d.record.tapping.length >= 2 ? d.record.tapping[d.record.tapping.length - 2] : null,
+                adherencePercent: d.adherence?.toDouble(),
+                overThresholdPercent: s.overThreshold,
+              ),
+              size: 236,
+            ),
+          ],
+        ),
+      ),
       if (d.insights.isNotEmpty) ...[
         const SizedBox(height: 12),
         AppCard(

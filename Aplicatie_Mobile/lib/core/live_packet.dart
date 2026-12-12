@@ -41,6 +41,7 @@ class LivePacket {
   bool get gyroCalibrated => flags & GloveFlags.gyroCalibrated != 0;
   bool get sessionActive => flags & GloveFlags.sessionActive != 0;
   bool get buttonPressed => flags & GloveFlags.buttonPressed != 0;
+  bool get impactDetected => flags & GloveFlags.impactDetected != 0;
 
   /// Transformă octeții primiți prin BLE în pachet. Aruncă [FormatException] dacă pachetul e greșit.
   static LivePacket decode(List<int> bytes) {

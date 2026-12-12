@@ -20,6 +20,13 @@ enum TestKind {
     20,
     HandState.action,
   ),
+  spiral(
+    'spiral',
+    'Spirala lui Arhimede',
+    'Urmărește cu degetul spirala din centru spre margine, într-un ritm liniștit. Merge și fără mănușă.',
+    15,
+    HandState.action,
+  ),
   voice('voice', 'Tremor vocal (AI)', 'Spune „Aaaa” pe un ton constant timp de 5 secunde, cu telefonul aproape.', 5, HandState.rest);
 
   const TestKind(this.id, this._title, this._instruction, this.seconds, this.state);
@@ -34,9 +41,10 @@ enum TestKind {
 
   bool get isTremor => this == rest || this == postural || this == kinetic;
   bool get isTapping => this == tappingGlove || this == tappingScreen;
+  bool get isSpiral => this == spiral;
   bool get isVoice => this == voice;
-  bool get isScore => isTremor || isVoice;
-  bool get needsGlove => this != tappingScreen && this != voice;
+  bool get isScore => isTremor || isVoice || isSpiral;
+  bool get needsGlove => this != tappingScreen && this != voice && this != spiral;
 
   /// Unitatea rezultatului: indicele 0–100 sau atingeri pe secundă.
   String get unit => isScore ? '' : tr('atingeri/s');

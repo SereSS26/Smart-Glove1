@@ -104,6 +104,63 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Period _period = Period.week;
   int _offset = 0;
 
+  Future<void> _openRadar(HistoryData d) async {
+    final db = ref.read(databaseProvider);
+    final demo = ref.read(settingsProvider).demoMode;
+    final taps = await db.resultsOf(TestKind.tappingGlove.id, simulated: demo, limit: 2);
+    final spirals = await db.resultsOf(TestKind.spiral.id, simulated: demo, limit: 2);
+    final voices = await db.resultsOf(TestKind.voice.id, simulated: demo, limit: 2);
+
+    final mean = d.stats.mean;
+    final delta = d.stats.deltaPercent;
+    double? prevMean;
+    if (mean != null && delta != null && delta > -100) {
+      prevMean = (mean / (1 + delta / 100.0)).clamp(0.0, 100.0);
+    }
+
+    final profile = MultimodalProfile.patient(
+      tremorAvg: mean,
+      previousTremorAvg: prevMean,
+      tappingRate: taps.isEmpty ? null : taps.first.value,
+      previousTappingRate: taps.length > 1 ? taps[1].value : null,
+      spiralIndex: spirals.isEmpty ? null : spirals.first.value,
+      previousSpiralIndex: spirals.length > 1 ? spirals[1].value : null,
+      voiceIndex: voices.isEmpty ? null : voices.first.value,
+      previousVoiceIndex: voices.length > 1 ? voices[1].value : null,
+    );
+
+    if (!mounted) return;
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (c) => SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(tr('Profil motor multimodal'), style: Theme.of(c).textTheme.titleLarge),
+              const SizedBox(height: 4),
+              Text(
+                tr('Combină tremorul din mănușă, dexteritatea degetelor, spirala și vocea AI.'),
+                style: TextStyle(fontSize: 14, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 14),
+              if (profile.hasAny)
+                MultimodalRadarChart(profile: profile)
+              else
+                EmptyState(
+                  icon: Symbols.radar_rounded,
+                  text: tr('Fă câteva teste (tremor, tapping, spirală sau voce) ca să îți vezi profilul multimodal.'),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _share(HistoryData d) async {
     final user = ref.read(authProvider);
     final meds = await ref.read(medicationRepositoryProvider).medications();
@@ -233,6 +290,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         threshold: threshold,
                         adherence: d.adherence,
                         tapping: d.tapping.isEmpty ? null : d.tapping.last,
+                        onRadar: () => _openRadar(d),
                         onShare: () => _share(d),
                       ),
                       // Pe Lună, calendarul are nevoie de loc; observația (din ultimele 30 de zile) rămâne la Zi și Săptămână.
@@ -291,6 +349,7 @@ class _SummaryCard extends StatelessWidget {
     required this.threshold,
     required this.adherence,
     required this.tapping,
+    required this.onRadar,
     required this.onShare,
   });
 
@@ -300,6 +359,7 @@ class _SummaryCard extends StatelessWidget {
   final int threshold;
   final int? adherence;
   final double? tapping;
+  final VoidCallback onRadar;
   final VoidCallback onShare;
 
   @override
@@ -382,16 +442,29 @@ class _SummaryCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               IconButton.outlined(
-                tooltip: tr('Trimite raportul perioadei'),
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                tooltip: tr('Profil multimodal'),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
                 style: IconButton.styleFrom(
                   side: BorderSide(color: AppColors.border),
                   foregroundColor: AppColors.accentDark,
+                  padding: EdgeInsets.zero,
+                ),
+                onPressed: onRadar,
+                icon: const Icon(Symbols.radar_rounded, size: 21),
+              ),
+              const SizedBox(width: 6),
+              IconButton.outlined(
+                tooltip: tr('Trimite raportul perioadei'),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+                style: IconButton.styleFrom(
+                  side: BorderSide(color: AppColors.border),
+                  foregroundColor: AppColors.accentDark,
+                  padding: EdgeInsets.zero,
                 ),
                 onPressed: onShare,
-                icon: const Icon(Symbols.download_rounded, size: 22),
+                icon: const Icon(Symbols.download_rounded, size: 21),
               ),
             ],
           ),
