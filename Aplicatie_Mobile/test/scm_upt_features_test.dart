@@ -1,8 +1,10 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
+import 'package:manusa_app/core/format.dart';
 import 'package:manusa_app/core/live_packet.dart';
 import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/db/app_database.dart';
@@ -11,9 +13,14 @@ import 'package:manusa_app/data/emergency_contact.dart';
 import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/data/prescription_parser.dart';
 import 'package:manusa_app/data/wifi_finder.dart';
+import 'package:manusa_app/features/auth/register_screen.dart';
+import 'package:manusa_app/features/auth/reset_password_screen.dart';
+import 'package:manusa_app/features/calibrate/calibrate_screen.dart';
 import 'package:manusa_app/features/live/live_screen.dart';
 import 'package:manusa_app/services/history_stats.dart';
+import 'package:manusa_app/services/report_service.dart';
 import 'package:manusa_app/services/spiral_analysis.dart';
+import 'package:manusa_app/state/providers.dart';
 import 'package:manusa_app/ui/radar_chart.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -56,6 +63,18 @@ void main() {
       expect(res!.tremorIndex, greaterThanOrEqualTo(45));
       expect(res.oscillationPct, greaterThan(1.5));
       expect(res.tremorFreqHz, inInclusiveRange(3.5, 6.5));
+    });
+
+    test('spirala rămâne precisă pe ecrane ProMotion 120 Hz (re-eșantionare uniformă 40 Hz)', () {
+      final res120 = SpiralAnalyzer.analyze(
+        makeSpiral(wobbleAmp: 14.0, wobbleHz: 5.0, count: 720, durationMs: 6000),
+        center: center,
+        maxRadius: maxR,
+      );
+      expect(res120, isNotNull);
+      expect(res120!.tremorIndex, greaterThanOrEqualTo(45));
+      expect(res120.oscillationPct, greaterThan(1.5));
+      expect(res120.tremorFreqHz, inInclusiveRange(3.5, 6.5));
     });
 
     test('o atingere prea scurtă nu produce un rezultat fals', () {
@@ -207,6 +226,81 @@ void main() {
       } finally {
         await db.close();
       }
+    });
+
+    test('Fmt.clock formatează corect sesiunile de peste o oră', () {
+      expect(Fmt.clock(const Duration(minutes: 4, seconds: 12)), '04:12');
+      expect(Fmt.clock(const Duration(hours: 1, minutes: 5, seconds: 12)), '1:05:12');
+    });
+
+    test('ReportService.fileName generează nume unice chiar și pentru nume non-latine', () {
+      final range = rangeFor(Period.week, 0, DateTime(2026, 12, 12));
+      final stats = computeStats(
+        period: Period.week,
+        range: range,
+        samples: const [],
+        previous: const [],
+        sessions: const [],
+        threshold: 60,
+        now: DateTime(2026, 12, 12),
+      );
+      final r1 = PeriodReport(patient: 'أحمد', details: '', stats: stats);
+      final r2 = PeriodReport(patient: 'سارة', details: '', stats: stats);
+      final f1 = ReportService.fileName(r1, index: 1);
+      final f2 = ReportService.fileName(r2, index: 2);
+      expect(f1, isNot(equals(f2)));
+      expect(f1, contains('pacient_1_'));
+      expect(f2, contains('pacient_2_'));
+    });
+
+    testWidgets('Ecranele critice (Register, NewPassword, Calibrate, Radar RTL) se desenează fără overflow la 360px / 150%', (tester) async {
+      SharedPreferences.setMockInitialValues({'dataSource': 0, 'onboardingDone': true});
+      final prefs = await SharedPreferences.getInstance();
+      final db = await tester.runAsync(() => AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi));
+      addTearDown(() async {
+        await tester.runAsync(() => db!.close());
+        tester.view.reset();
+        tester.platformDispatcher.clearAllTestValues();
+      });
+
+      tester.view.physicalSize = const Size(360 * 2, 740 * 2);
+      tester.view.devicePixelRatio = 2.0;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+
+      Widget wrap(Widget child, {TextDirection dir = TextDirection.ltr}) => ProviderScope(
+        overrides: [prefsProvider.overrideWithValue(prefs), databaseProvider.overrideWithValue(db!)],
+        child: MaterialApp(
+          home: Directionality(textDirection: dir, child: child),
+        ),
+      );
+
+      await tester.pumpWidget(wrap(const RegisterScreen()));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(wrap(const NewPasswordScreen()));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Înapoi la autentificare'), findsOneWidget);
+
+      await tester.pumpWidget(wrap(const CalibrateScreen()));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(
+        wrap(
+          Scaffold(
+            body: SingleChildScrollView(
+              child: MultimodalRadarChart(
+                profile: MultimodalProfile.patient(tremorAvg: 30, tappingRate: 3.5, spiralIndex: 25, voiceIndex: 20),
+              ),
+            ),
+          ),
+          dir: TextDirection.rtl,
+        ),
+      );
+      await tester.pump();
+      expect(tester.takeException(), isNull);
     });
   });
 }

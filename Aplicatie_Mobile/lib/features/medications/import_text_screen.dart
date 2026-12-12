@@ -38,13 +38,16 @@ class _ImportTextScreenState extends State<ImportTextScreen> {
   }
 
   Future<void> _paste() async {
-    final data = await Clipboard.getData(Clipboard.kTextPlain);
-    final t = data?.text?.trim();
-    if (t == null || t.isEmpty) return;
-    setState(() {
-      _text.text = _text.text.trim().isEmpty ? t : '${_text.text.trim()}\n$t';
-      _nothing = false;
-    });
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      if (!mounted) return;
+      final t = data?.text?.trim();
+      if (t == null || t.isEmpty) return;
+      setState(() {
+        _text.text = _text.text.trim().isEmpty ? t : '${_text.text.trim()}\n$t';
+        _nothing = false;
+      });
+    } catch (_) {}
   }
 
   Future<void> _find() async {

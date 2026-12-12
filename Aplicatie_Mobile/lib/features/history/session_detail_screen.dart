@@ -15,6 +15,7 @@ import '../../services/ai_progress_report.dart';
 import '../../services/export_service.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
+import '../tests/test_picker_screen.dart';
 import 'charts.dart';
 
 class _Detail {
@@ -51,9 +52,10 @@ final _detailProvider = FutureProvider.autoDispose.family<_Detail?, int>((ref, i
 
 /// Rezumatul unei sesiuni, graficul ei și trimiterea raportului.
 class SessionDetailScreen extends ConsumerStatefulWidget {
-  const SessionDetailScreen({super.key, required this.sessionId});
+  const SessionDetailScreen({super.key, required this.sessionId, this.readOnly = false});
 
   final int sessionId;
+  final bool readOnly;
 
   @override
   ConsumerState<SessionDetailScreen> createState() => _SessionDetailScreenState();
@@ -98,6 +100,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     if (ok != true) return;
     await ref.read(databaseProvider).deleteSession(id);
     ref.invalidate(historyProvider);
+    ref.invalidate(lastResultsProvider);
     if (mounted) Navigator.of(context).pop();
   }
 
@@ -159,22 +162,30 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(tr(S.indexOverTime), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                            Row(
-                              children: [
-                                Container(
-                                  width: 11,
-                                  height: 11,
-                                  decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
-                                ),
-                                const SizedBox(width: 7),
-                                Text(
-                                  alerts.length == 1 ? tr('1 alertă') : '${alerts.length} ${tr(S.alerts)}',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recordingText),
-                                ),
-                              ],
+                            Expanded(
+                              child: Text(tr(S.indexOverTime), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                            ),
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Container(
+                                    width: 11,
+                                    height: 11,
+                                    decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Flexible(
+                                    child: Text(
+                                      alerts.length == 1 ? tr('1 alertă') : '${alerts.length} ${tr(S.alerts)}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recordingText),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -229,13 +240,15 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                     onPressed: _busy ? null : () => _run(() => ExportService.shareCsv(s, d.samples)),
                   ),
                 ],
-                const SizedBox(height: 10),
-                TextButton.icon(
-                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: AppColors.recording),
-                  onPressed: () => _delete(s.id),
-                  icon: const Icon(Symbols.delete_rounded),
-                  label: Text(tr(S.deleteSession), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                ),
+                if (!widget.readOnly) ...[
+                  const SizedBox(height: 10),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: AppColors.recording),
+                    onPressed: () => _delete(s.id),
+                    icon: const Icon(Symbols.delete_rounded),
+                    label: Text(tr(S.deleteSession), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                ],
               ],
             );
           },

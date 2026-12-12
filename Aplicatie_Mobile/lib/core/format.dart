@@ -37,9 +37,9 @@ abstract final class Fmt {
     return '${d.inHours} h ${m % 60} min';
   }
 
-  /// 04:12
+  /// 04:12 (sau 1:05:12 peste o oră)
   static String clock(Duration d) {
-    final m = d.inMinutes.toString().padLeft(2, '0');
+    final m = (d.inHours > 0 ? d.inMinutes % 60 : d.inMinutes).toString().padLeft(2, '0');
     final s = (d.inSeconds % 60).toString().padLeft(2, '0');
     return d.inHours > 0 ? '${d.inHours}:$m:$s' : '$m:$s';
   }

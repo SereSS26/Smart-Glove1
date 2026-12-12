@@ -12,6 +12,7 @@ import 'package:record/record.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../app.dart';
+import '../../core/backend.dart';
 import '../../core/contract.dart';
 import '../../core/format.dart';
 import '../../core/tests.dart';
@@ -228,11 +229,16 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     }
 
     try {
-      var baseUrl = ref.read(settingsProvider).voiceServerUrl;
+      var baseUrl = Backend.hasCloudVoiceServer ? Backend.voiceServerUrl : ref.read(settingsProvider).voiceServerUrl;
       final found = await _api.findServer(baseUrl);
-      if (found != null && found != baseUrl) {
+      if (found != null) {
+        if (found != ref.read(settingsProvider).voiceServerUrl) {
+          ref.read(settingsProvider.notifier).update((s) => s.copyWith(voiceServerUrl: found));
+        }
         baseUrl = found;
-        ref.read(settingsProvider.notifier).update((s) => s.copyWith(voiceServerUrl: found));
+      } else if (Backend.hasCloudVoiceServer) {
+        // Pe cloud (Render), serverul poate fi în cold-start (> 4 s): încercăm tot adresa HTTPS cu timeout de 25 s.
+        baseUrl = Backend.voiceServerUrl;
       }
       if (!mounted) return;
       final res = await _api.analyzeWav(baseUrl, path);
@@ -257,34 +263,41 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     if (res == null || _saving) return;
     setState(() => _saving = true);
 
-    final db = ref.read(databaseProvider);
-    final simulated = ref.read(settingsProvider).demoMode;
-    final start = _startedAt ?? DateTime.now().subtract(Duration(seconds: TestKind.voice.seconds));
-    final end = _endedAt ?? DateTime.now();
+    try {
+      final db = ref.read(databaseProvider);
+      final simulated = ref.read(settingsProvider).demoMode;
+      final start = _startedAt ?? DateTime.now().subtract(Duration(seconds: TestKind.voice.seconds));
+      final end = _endedAt ?? DateTime.now();
 
-    final sessionId = await db.startSession(at: start, activity: HandState.rest, simulated: simulated, kind: SessionKind.test);
-    await db.addTestResult(
-      sessionId,
-      TestResultRecord(
-        test: TestKind.voice.id,
-        startedAt: start,
-        endedAt: end,
-        value: res.voiceTremorIndex.toDouble(),
-        metrics: res.toMetrics(),
-      ),
-    );
-    await db.setNote(
-      sessionId,
-      tr('Test vocal AI ({0}) · Jitter {1}% · HNR {2} dB', [res.severity, res.jitterPct.toStringAsFixed(2), res.hnrDb.toStringAsFixed(1)]),
-    );
-    await db.finishSession(sessionId, at: end);
+      final sessionId = await db.startSession(at: start, activity: HandState.rest, simulated: simulated, kind: SessionKind.test);
+      await db.addTestResult(
+        sessionId,
+        TestResultRecord(
+          test: TestKind.voice.id,
+          startedAt: start,
+          endedAt: end,
+          value: res.voiceTremorIndex.toDouble(),
+          metrics: res.toMetrics(),
+        ),
+      );
+      await db.setNote(
+        sessionId,
+        tr('Test vocal AI ({0}) · Jitter {1}% · HNR {2} dB', [res.severity, res.jitterPct.toStringAsFixed(2), res.hnrDb.toStringAsFixed(1)]),
+      );
+      await db.finishSession(sessionId, at: end);
 
-    ref.invalidate(historyProvider);
-    ref.invalidate(lastResultsProvider);
-    if (!mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    ref.read(patientTabProvider.notifier).go(Tabs.history);
-    showMessage(tr('Testul vocal a fost salvat în Istoric.'));
+      ref.invalidate(historyProvider);
+      ref.invalidate(lastResultsProvider);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      ref.read(patientTabProvider.notifier).go(Tabs.history);
+      showMessage(tr('Testul vocal a fost salvat în Istoric.'));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showMessage(tr('Nu am putut salva. Încearcă din nou.'));
+      }
+    }
   }
 
   @override

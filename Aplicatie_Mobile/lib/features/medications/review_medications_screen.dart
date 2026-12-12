@@ -50,7 +50,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
     });
     final chosen = [
       for (var i = 0; i < _meds.length; i++)
-        if (_keep[i]) _meds[i],
+        if (_keep[i]) (_meds[i].hasStock && _meds[i].packSize <= 0 ? _meds[i].copyWith(packSize: 30) : _meds[i]),
     ];
     try {
       if (!await confirmMedicationSchedule(context, chosen) || !mounted) return;
@@ -74,7 +74,6 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     final n = widget.found.length;
-    final anyUncertain = widget.found.any((m) => m.uncertain.isNotEmpty);
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -103,7 +102,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                     child: Text(
                       tr(
                         'Aplicația poate citi greșit. Confirmă denumirea cu cutia și administrarea cu rețeta. Nu completăm automat orele.{0}',
-                        [anyUncertain ? tr('\nSemnul ! arată ce am citit nesigur.') : ''],
+                        [''],
                       ),
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg, height: 1.35),
                     ),
@@ -135,19 +134,26 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                         ],
                       ),
                     ),
-                    if (_keep[i]) ...[
-                      MedicationFields(
-                        initial: _meds[i],
-                        uncertain: widget.found[i].uncertain,
-                        compact: true,
-                        onChanged: (m) => setState(() => _meds[i] = m),
+                    Visibility(
+                      visible: _keep[i],
+                      maintainState: true,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          MedicationFields(
+                            initial: _meds[i],
+                            uncertain: widget.found[i].uncertain,
+                            compact: true,
+                            onChanged: (m) => setState(() => _meds[i] = m),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            tr('Citit din: „{0}”', [widget.found[i].source.trim()]),
+                            style: TextStyle(fontSize: 14, color: AppColors.textMuted, fontStyle: FontStyle.italic),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        tr('Citit din: „{0}”', [widget.found[i].source.trim()]),
-                        style: TextStyle(fontSize: 14, color: AppColors.textMuted, fontStyle: FontStyle.italic),
-                      ),
-                    ],
+                    ),
                   ],
                 ),
               ),

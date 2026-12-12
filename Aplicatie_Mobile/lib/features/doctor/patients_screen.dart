@@ -30,6 +30,10 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
+    final summaries = ref.watch(patientSummariesProvider).value;
+    final selected = (_selected != null && summaries != null)
+        ? summaries.where((s) => s.patient.id == _selected!.id).map((s) => s.patient).firstOrNull
+        : _selected;
     return LayoutBuilder(
       builder: (context, c) {
         if (c.maxWidth < 840) return _list(context, wide: false);
@@ -39,7 +43,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
             SizedBox(width: 400, child: _list(context, wide: true)),
             VerticalDivider(width: 1, color: AppColors.divider),
             Expanded(
-              child: _selected == null
+              child: selected == null
                   ? Center(
                       child: Padding(
                         padding: EdgeInsets.all(32),
@@ -49,7 +53,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
                         ),
                       ),
                     )
-                  : PatientDetailScreen(key: ValueKey(_selected!.id), patient: _selected!, embedded: true),
+                  : PatientDetailScreen(key: ValueKey(selected.id), patient: selected, embedded: true),
             ),
           ],
         );

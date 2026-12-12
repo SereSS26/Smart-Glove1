@@ -113,35 +113,42 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
     if (res == null || _saving) return;
     setState(() => _saving = true);
 
-    final db = ref.read(databaseProvider);
-    final simulated = ref.read(settingsProvider).demoMode;
-    final start = _startedAt ?? DateTime.now().subtract(const Duration(seconds: 10));
-    final end = _endedAt ?? DateTime.now();
+    try {
+      final db = ref.read(databaseProvider);
+      final simulated = ref.read(settingsProvider).demoMode;
+      final start = _startedAt ?? DateTime.now().subtract(const Duration(seconds: 10));
+      final end = _endedAt ?? DateTime.now();
 
-    final sessionId = await db.startSession(at: start, activity: HandState.action, simulated: simulated, kind: SessionKind.test);
-    await db.addTestResult(
-      sessionId,
-      TestResultRecord(
-        test: TestKind.spiral.id,
-        startedAt: start,
-        endedAt: end,
-        value: res.tremorIndex.toDouble(),
-        metrics: res.toMetrics(),
-        trace: res.traceErrors,
-      ),
-    );
-    await db.setNote(
-      sessionId,
-      tr('Spirala lui Arhimede · indice {0} · deviație {1} %', [res.tremorIndex, res.radialErrorPct.toStringAsFixed(1)]),
-    );
-    await db.finishSession(sessionId, at: end);
+      final sessionId = await db.startSession(at: start, activity: HandState.action, simulated: simulated, kind: SessionKind.test);
+      await db.addTestResult(
+        sessionId,
+        TestResultRecord(
+          test: TestKind.spiral.id,
+          startedAt: start,
+          endedAt: end,
+          value: res.tremorIndex.toDouble(),
+          metrics: res.toMetrics(),
+          trace: res.traceErrors,
+        ),
+      );
+      await db.setNote(
+        sessionId,
+        tr('Spirala lui Arhimede · indice {0} · deviație {1} %', [res.tremorIndex, res.radialErrorPct.toStringAsFixed(1)]),
+      );
+      await db.finishSession(sessionId, at: end);
 
-    ref.invalidate(historyProvider);
-    ref.invalidate(lastResultsProvider);
-    if (!mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    ref.read(patientTabProvider.notifier).go(Tabs.history);
-    showMessage(tr('Testul spiralei a fost salvat în Istoric.'));
+      ref.invalidate(historyProvider);
+      ref.invalidate(lastResultsProvider);
+      if (!mounted) return;
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      ref.read(patientTabProvider.notifier).go(Tabs.history);
+      showMessage(tr('Testul spiralei a fost salvat în Istoric.'));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _saving = false);
+        showMessage(tr('Nu am putut salva. Încearcă din nou.'));
+      }
+    }
   }
 
   @override
@@ -177,6 +184,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
                     size: _canvasSize,
                     painter: _SpiralPainter(
                       samples: _samples,
+                      sampleCount: _samples.length,
                       guideColor: AppColors.borderStrong,
                       strokeColor: AppColors.accent,
                       startColor: AppColors.ok,
@@ -280,6 +288,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
                 child: CustomPaint(
                   painter: _SpiralPainter(
                     samples: _samples,
+                    sampleCount: _samples.length,
                     sourceSize: _canvasSize,
                     guideColor: AppColors.borderStrong,
                     strokeColor: AppColors.accent,
@@ -336,6 +345,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
 class _SpiralPainter extends CustomPainter {
   _SpiralPainter({
     required this.samples,
+    required this.sampleCount,
     required this.guideColor,
     required this.strokeColor,
     required this.startColor,
@@ -343,6 +353,7 @@ class _SpiralPainter extends CustomPainter {
   });
 
   final List<SpiralSample> samples;
+  final int sampleCount;
   final Color guideColor;
   final Color strokeColor;
   final Color startColor;
@@ -396,5 +407,5 @@ class _SpiralPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SpiralPainter old) => old.samples.length != samples.length || old.sourceSize != sourceSize;
+  bool shouldRepaint(_SpiralPainter old) => old.sampleCount != sampleCount || old.sourceSize != sourceSize;
 }

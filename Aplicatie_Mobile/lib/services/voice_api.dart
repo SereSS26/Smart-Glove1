@@ -141,13 +141,14 @@ class VoiceApiClient {
     req.files.add(await http.MultipartFile.fromPath('file', filePath));
 
     late http.StreamedResponse streamed;
+    late String body;
     try {
-      streamed = await req.send().timeout(const Duration(seconds: 20));
+      streamed = await req.send().timeout(const Duration(seconds: 25));
+      body = await streamed.stream.bytesToString().timeout(const Duration(seconds: 15));
     } catch (_) {
       throw VoiceApiException(tr('Analiza vocală nu este disponibilă momentan. Verifică conexiunea Wi-Fi și încearcă din nou.'));
     }
 
-    final body = await streamed.stream.bytesToString();
     if (streamed.statusCode != 200) {
       try {
         final err = jsonDecode(body) as Map<String, dynamic>;
@@ -158,7 +159,11 @@ class VoiceApiClient {
       }
     }
 
-    final data = jsonDecode(body) as Map<String, dynamic>;
-    return VoiceAnalysisResult.fromJson(data);
+    try {
+      final data = jsonDecode(body) as Map<String, dynamic>;
+      return VoiceAnalysisResult.fromJson(data);
+    } catch (_) {
+      throw VoiceApiException(tr('Răspuns invalid de la serverul vocal. Încearcă din nou.'));
+    }
   }
 }

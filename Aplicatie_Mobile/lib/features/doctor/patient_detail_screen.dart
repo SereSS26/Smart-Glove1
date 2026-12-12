@@ -15,6 +15,7 @@ import '../../state/clinic_providers.dart';
 import '../../ui/ui.dart';
 import '../history/charts.dart';
 import '../history/history_screen.dart';
+import '../history/session_detail_screen.dart';
 import 'doctor_export.dart';
 import 'doctor_prefs.dart';
 
@@ -36,8 +37,10 @@ class PatientDetailScreen extends ConsumerStatefulWidget {
 class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
   _Tab _tab = _Tab.overview;
   late int _days = ref.read(doctorPrefsProvider).days;
+  bool _exporting = false;
 
   Future<void> _export() async {
+    if (_exporting) return;
     final pdf = await showModalBottomSheet<bool>(
       context: context,
       showDragHandle: true,
@@ -71,11 +74,14 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         ),
       ),
     );
-    if (pdf == null) return;
+    if (pdf == null || !mounted) return;
+    setState(() => _exporting = true);
     try {
       await exportPatients(ref, [widget.patient], ExportOptions(days: _days, pdf: pdf));
     } catch (e) {
       showMessage(tr('Nu am putut face exportul: {0}', [e]));
+    } finally {
+      if (mounted) setState(() => _exporting = false);
     }
   }
 
@@ -329,7 +335,9 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         SessionTile(
           session: s,
           readOnly: !d.record.patient.local,
-          onTap: d.record.patient.local ? null : () => _openRemoteSession(s),
+          onTap: d.record.patient.local
+              ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SessionDetailScreen(sessionId: s.id, readOnly: true)))
+              : () => _openRemoteSession(s),
         ),
         const SizedBox(height: 8),
       ],

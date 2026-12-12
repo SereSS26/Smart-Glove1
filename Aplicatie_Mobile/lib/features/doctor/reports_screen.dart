@@ -56,7 +56,8 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         });
       }
     });
-    final patients = ref.watch(clinicPatientsProvider).value ?? const <ClinicPatient>[];
+    final asyncPatients = ref.watch(clinicPatientsProvider);
+    final patients = asyncPatients.value ?? const <ClinicPatient>[];
     final validIds = patients.map((p) => p.id).toSet();
     final validCount = _chosen.intersection(validIds).length;
     final allChosen = patients.isNotEmpty && validCount == patients.length;
@@ -70,23 +71,38 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           style: TextStyle(fontSize: 15, color: AppColors.textMuted),
         ),
         label(tr('Pacienții')),
-        SettingsGroup(
-          children: [
-            _CheckRow(
-              title: tr('Toți pacienții'),
-              value: allChosen,
-              onChanged: (v) => setState(() => v ? _chosen.addAll(patients.map((p) => p.id)) : _chosen.clear()),
+        if (asyncPatients.isLoading && patients.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else if (asyncPatients.hasError && patients.isEmpty)
+          AppCard(
+            child: EmptyState(
+              icon: Symbols.cloud_off_rounded,
+              text: tr('Lista pacienților nu s-a putut încărca. Verifică internetul și încearcă din nou.'),
+              actionLabel: tr('Încearcă din nou'),
+              onAction: () => ref.invalidate(clinicPatientsProvider),
             ),
-            for (final p in patients)
+          )
+        else
+          SettingsGroup(
+            children: [
               _CheckRow(
-                title: p.name,
-                subtitle: p.local ? tr('{0} · de pe acest telefon', [p.details]) : p.details,
-                leading: Avatar(initials: p.initials, size: 36),
-                value: _chosen.contains(p.id),
-                onChanged: (v) => setState(() => v ? _chosen.add(p.id) : _chosen.remove(p.id)),
+                title: tr('Toți pacienții'),
+                value: allChosen,
+                onChanged: (v) => setState(() => v ? _chosen.addAll(patients.map((p) => p.id)) : _chosen.clear()),
               ),
-          ],
-        ),
+              for (final p in patients)
+                _CheckRow(
+                  title: p.name,
+                  subtitle: p.local ? tr('{0} · de pe acest telefon', [p.details]) : p.details,
+                  leading: Avatar(initials: p.initials, size: 36),
+                  value: _chosen.contains(p.id),
+                  onChanged: (v) => setState(() => v ? _chosen.add(p.id) : _chosen.remove(p.id)),
+                ),
+            ],
+          ),
         label(tr('Perioada')),
         AppSegmented<int>(
           options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],

@@ -28,7 +28,8 @@ Future<int> exportPatients(WidgetRef ref, List<ClinicPatient> patients, ExportOp
   final clinic = ref.read(clinicProvider);
   final reports = <PeriodReport>[];
   final csvs = <(String, String)>[];
-  for (final p in patients) {
+  for (var i = 0; i < patients.length; i++) {
+    final p = patients[i];
     final d = await loadPatientDetail(clinic, p.id, o.days);
     final start = d.stats.range.start;
     final end = d.stats.range.end;
@@ -50,11 +51,14 @@ Future<int> exportPatients(WidgetRef ref, List<ClinicPatient> patients, ExportOp
       );
     } else {
       final doses = <DateTime, int>{};
-      for (final i in d.record.intakes) {
-        if (i.status == IntakeStatus.taken) doses.update(dayOf(i.scheduledAt), (v) => v + 1, ifAbsent: () => 1);
+      for (final intake in d.record.intakes) {
+        if (intake.status == IntakeStatus.taken) doses.update(dayOf(intake.scheduledAt), (v) => v + 1, ifAbsent: () => 1);
       }
+      final slug = _slug(p.name).replaceAll(RegExp(r'^_+|_+$'), '');
+      final base = slug.isEmpty ? 'pacient' : slug;
+      final suffix = patients.length > 1 ? '_${i + 1}' : '';
       csvs.add((
-        'date_${_slug(p.name)}_${o.days}_zile.csv',
+        'date_$base${suffix}_${o.days}_zile.csv',
         dailyCsv(
           samples: d.record.between(start, end),
           sessions: sessions,

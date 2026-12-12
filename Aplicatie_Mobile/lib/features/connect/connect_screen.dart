@@ -35,6 +35,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   final _found = <String, FoundGlove>{};
   StreamSubscription<FoundGlove>? _scan;
   StreamSubscription<BleStatus>? _statusSub;
+  Timer? _scanTimer;
   BleStatus _status = BleStatus.unknown;
   bool _scanning = false;
   bool _permissionDenied = false;
@@ -48,6 +49,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
 
   @override
   void dispose() {
+    _scanTimer?.cancel();
     _scan?.cancel();
     _statusSub?.cancel();
     super.dispose();
@@ -81,6 +83,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   }
 
   void _startScan() {
+    _scanTimer?.cancel();
     _scan?.cancel();
     setState(() {
       _found.clear();
@@ -98,13 +101,14 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
           },
         );
     // Scanarea consumă baterie; se oprește după 15 secunde.
-    Timer(const Duration(seconds: 15), () {
+    _scanTimer = Timer(const Duration(seconds: 15), () {
       _scan?.cancel();
       if (mounted) setState(() => _scanning = false);
     });
   }
 
   Future<void> _connect(FoundGlove g) async {
+    _scanTimer?.cancel();
     _scan?.cancel();
     ref.read(settingsProvider.notifier).update((s) => s.copyWith(lastDeviceId: g.id, lastDeviceName: g.name));
     await ref.read(gloveSourceProvider).connect(g.id, name: g.name);
@@ -114,6 +118,7 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     if (source == DataSource.ble) {
       _startBle();
     } else {
+      _scanTimer?.cancel();
       _scan?.cancel();
       setState(() => _scanning = false);
     }

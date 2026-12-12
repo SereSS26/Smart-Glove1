@@ -119,7 +119,7 @@ class SupabaseClinic extends ClinicRepository {
   @override
   Future<void> linkPatient(String code) async {
     if (code.replaceAll(RegExp('[^A-Za-z0-9]'), '').length != 6) {
-      throw const ClinicException('Codul are 6 caractere, ca „K7P-3QX”.');
+      throw ClinicException(tr('Codul are 6 caractere, ca „K7P-3QX”.'));
     }
     try {
       await _client.rpc<dynamic>('link_patient', params: {'code': code});
@@ -127,7 +127,8 @@ class SupabaseClinic extends ClinicRepository {
       throw ClinicException(switch (e.message) {
         'code_not_found' => tr('Nu există niciun pacient cu acest cod. Verifică-l în Setările pacientului.'),
         'not_doctor' => tr('Doar conturile de medic pot adăuga pacienți.'),
-        _ => 'Nu a mers: ${e.message}',
+        'rate_limited' => tr('Prea multe încercări. Mai încearcă peste câteva minute.'),
+        _ => tr('Nu a mers: {0}', [e.message]),
       });
     } on ClinicException {
       rethrow;
@@ -149,7 +150,8 @@ class SupabaseClinic extends ClinicRepository {
           .eq('simulated', simulated)
           .gte('minute', f)
           .lt('minute', t)
-          .order('minute'),
+          .order('minute')
+          .order('session_id'),
     );
 
     final (profile, real, meds, intakes) = await (
@@ -157,7 +159,14 @@ class SupabaseClinic extends ClinicRepository {
       minutes(false),
       _client.from('medications').select().eq('user_id', patientId).eq('active', true).order('name'),
       _all(
-        () => _client.from('intakes').select().eq('user_id', patientId).gte('scheduled_at', f).lt('scheduled_at', t).order('scheduled_at'),
+        () => _client
+            .from('intakes')
+            .select()
+            .eq('user_id', patientId)
+            .gte('scheduled_at', f)
+            .lt('scheduled_at', t)
+            .order('scheduled_at')
+            .order('med_id'),
       ),
     ).wait;
 
@@ -178,7 +187,8 @@ class SupabaseClinic extends ClinicRepository {
             .not('ended_at', 'is', null)
             .gte('started_at', f)
             .lt('started_at', t)
-            .order('started_at', ascending: false),
+            .order('started_at', ascending: false)
+            .order('id'),
       ),
       _client
           .from('test_results')

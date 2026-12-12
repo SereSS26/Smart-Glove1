@@ -49,6 +49,7 @@ class SyncController extends Notifier<SyncStatus> {
   Timer? _debounce;
   int? _sentThreshold;
   int _generation = 0;
+  bool _resyncQueued = false;
 
   @override
   SyncStatus build() {
@@ -56,6 +57,7 @@ class SyncController extends Notifier<SyncStatus> {
     // O operație începută în alt cont nu actualizează starea contului nou.
     _generation++;
     _sentThreshold = null;
+    _resyncQueued = false;
     _debounce?.cancel();
     ref.onDispose(() {
       _generation++;
@@ -77,8 +79,13 @@ class SyncController extends Notifier<SyncStatus> {
 
   Future<void> syncNow() async {
     final user = ref.read(authProvider);
-    if (!state.enabled || state.running || user == null) return;
+    if (!state.enabled || user == null) return;
+    if (state.running) {
+      _resyncQueued = true;
+      return;
+    }
     final generation = _generation;
+    _resyncQueued = false;
     state = state.copyWith(running: true);
     final service = SyncService(ref.read(databaseProvider).raw, SupabaseRemoteStore(Supabase.instance.client), userId: user.id);
     try {
@@ -88,6 +95,10 @@ class SyncController extends Notifier<SyncStatus> {
       if (generation != _generation || !ref.mounted) return;
       _sentThreshold = threshold;
       state = state.copyWith(running: false, lastSync: DateTime.now(), pending: pending, clearError: true);
+      if (_resyncQueued) {
+        _resyncQueued = false;
+        schedule(const Duration(seconds: 1));
+      }
     } catch (e) {
       if (generation != _generation || !ref.mounted) return;
       final pending = await service.pending();

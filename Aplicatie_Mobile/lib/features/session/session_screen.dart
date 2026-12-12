@@ -63,7 +63,11 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     );
     if (ok != true) return;
     final record = await ref.read(sessionProvider.notifier).stop();
-    if (!mounted || record == null) return;
+    if (!mounted) return;
+    if (record == null) {
+      Navigator.of(context).pop();
+      return;
+    }
     Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => SessionDetailScreen(sessionId: record.id)));
   }
 
@@ -117,9 +121,8 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     // Ieșirea din ecran nu oprește sesiunea; butonul de jos din Live duce înapoi aici.
     return Scaffold(
       body: SafeArea(
-        child: FillOrScroll(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
-          minHeight: 700,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -127,7 +130,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               // Antet roșu: înregistrare + cronometru. Săgeata duce înapoi la Live, sesiunea continuă.
               Container(
                 constraints: const BoxConstraints(minHeight: 64),
-                padding: const EdgeInsets.only(left: 6, right: 20),
+                padding: const EdgeInsets.only(left: 6, right: 16),
                 decoration: BoxDecoration(
                   color: AppColors.recordingSoft,
                   borderRadius: BorderRadius.circular(AppSizes.radius),
@@ -146,28 +149,33 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                       ),
                     ),
                     Container(
-                      width: 16,
-                      height: 16,
+                      width: 14,
+                      height: 14,
                       decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
                     ),
-                    const SizedBox(width: 12),
-                    // Cu text mărit, eticheta și cronometrul se micșorează cât să încapă pe rând.
+                    const SizedBox(width: 10),
+                    // Cu text mărit, eticheta și cronometrul se micșorează proporțional ca să încapă pe rând.
                     Expanded(
+                      flex: 5,
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
+                        alignment: AlignmentDirectional.centerStart,
                         child: Text(
                           tr(S.recording).toUpperCase(),
-                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 1.3, color: AppColors.recordingText),
+                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.recordingText),
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        Fmt.clock(DateTime.now().difference(session.startedAt)),
-                        style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, fontFeatures: tabular, color: AppColors.recordingText),
+                    Flexible(
+                      flex: 4,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: Text(
+                          Fmt.clock(DateTime.now().difference(session.startedAt)),
+                          style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, fontFeatures: tabular, color: AppColors.recordingText),
+                        ),
                       ),
                     ),
                   ],
@@ -178,17 +186,21 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 12,
+                      runSpacing: 8,
                       children: [
                         Row(
+                          mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.baseline,
                           textBaseline: TextBaseline.alphabetic,
                           children: [
                             if (p != null && p.hasTremor)
                               Text(
                                 Fmt.hz(p.frequencyHz),
-                                style: const TextStyle(fontSize: 52, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
+                                style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
                               )
                             else
                               // Fără tremor sau fără date: o liniuță discretă, nu o cifră mare.
@@ -196,16 +208,17 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                                 '–',
                                 style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, height: 1.18, color: AppColors.textMuted),
                               ),
-                            const SizedBox(width: 8),
+                            const SizedBox(width: 6),
                             if (p != null && p.hasTremor)
                               Text(
                                 'Hz',
-                                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+                                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textMuted),
                               ),
                           ],
                         ),
                         Column(
                           crossAxisAlignment: CrossAxisAlignment.end,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
                             if (p != null) SeverityChip(Severity.fromIndex(p.tremorIndex)) else Text(tr(S.noData), style: muted),
                             const SizedBox(height: 6),
@@ -259,7 +272,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                   showMessage(tr(S.momentMarked));
                 },
               ),
-              const Spacer(),
+              const SizedBox(height: 20),
               GradientButton(label: tr(S.stopSession), icon: Symbols.stop_rounded, danger: true, height: 68, onPressed: _stop),
             ],
           ),

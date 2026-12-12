@@ -50,8 +50,12 @@ class PeriodReport {
 
 /// Raportul PDF al unei perioade: cifrele, graficul cu pragul, sesiunile și medicația.
 class ReportService {
-  static String fileName(PeriodReport r) =>
-      'raport_${r.patient.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_')}_${Fmt.fileStamp(r.stats.range.start)}.pdf';
+  static String fileName(PeriodReport r, {int? index}) {
+    final slug = r.patient.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_').replaceAll(RegExp(r'^_+|_+$'), '');
+    final base = slug.isEmpty ? 'pacient' : slug;
+    final suffix = index == null ? '' : '_$index';
+    return 'raport_$base${suffix}_${Fmt.fileStamp(r.stats.range.start)}.pdf';
+  }
 
   static Future<Uint8List> build(PeriodReport r, {required int threshold}) async {
     final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'));
@@ -216,8 +220,10 @@ class ReportService {
     List<(String name, String content)> csvFiles = const [],
   }) async {
     final files = <XFile>[];
-    for (final r in reports) {
-      files.add(await shareFile(fileName(r), await build(r, threshold: r.threshold ?? threshold), 'application/pdf'));
+    for (var i = 0; i < reports.length; i++) {
+      final r = reports[i];
+      final name = fileName(r, index: reports.length > 1 ? i + 1 : null);
+      files.add(await shareFile(name, await build(r, threshold: r.threshold ?? threshold), 'application/pdf'));
     }
     if (csv != null) {
       files.add(await shareFile(csvName ?? 'date.csv', utf8.encode('\uFEFF$csv'), 'text/csv'));

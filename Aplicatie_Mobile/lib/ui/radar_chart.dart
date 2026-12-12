@@ -105,7 +105,7 @@ class MultimodalProfile {
 
   bool get hasAny => measuredCount > 0;
 
-  bool get hasPrevious => axes.any((a) => a.previous != null);
+  bool get hasPrevious => axes.where((a) => a.previous != null).length >= 3;
 
   /// Media scorurilor măsurate (0–100).
   int? get overallScore {
@@ -141,12 +141,16 @@ class MultimodalRadarChart extends StatelessWidget {
     final tr = translationsOf(context);
     final score = profile.overallScore;
     final delta = profile.deltaVsPrevious;
+    final dir = Directionality.of(context);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (score != null)
-          Row(
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
@@ -156,15 +160,16 @@ class MultimodalRadarChart extends StatelessWidget {
                   children: [
                     Icon(Symbols.radar_rounded, size: 18, color: AppColors.accentDark),
                     const SizedBox(width: 6),
-                    Text(
-                      tr('Scor global: {0} / 100', [score]),
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.accentDark, fontFeatures: tabular),
+                    Flexible(
+                      child: Text(
+                        tr('Scor global: {0} / 100', [score]),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.accentDark, fontFeatures: tabular),
+                      ),
                     ),
                   ],
                 ),
               ),
-              if (delta != null && delta != 0) ...[
-                const SizedBox(width: 8),
+              if (delta != null && delta != 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
@@ -181,19 +186,27 @@ class MultimodalRadarChart extends StatelessWidget {
                     ),
                   ),
                 ),
-              ],
             ],
           ),
         const SizedBox(height: 10),
         Center(
           child: Semantics(
             label: tr('Profil multimodal pe {0} axe', [profile.axes.length]),
-            child: SizedBox(
-              width: size,
-              height: size,
-              child: CustomPaint(
-                painter: _RadarPainter(axes: profile.axes),
-              ),
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final w = math.min(size + 36, c.maxWidth);
+                return SizedBox(
+                  width: w,
+                  height: size,
+                  child: CustomPaint(
+                    painter: _RadarPainter(
+                      axes: profile.axes,
+                      drawPrevious: profile.hasPrevious,
+                      textDirection: dir,
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ),
@@ -273,15 +286,17 @@ class _LegendDot extends StatelessWidget {
 }
 
 class _RadarPainter extends CustomPainter {
-  _RadarPainter({required this.axes});
+  _RadarPainter({required this.axes, required this.drawPrevious, required this.textDirection});
   final List<MultimodalAxis> axes;
+  final bool drawPrevious;
+  final TextDirection textDirection;
 
   @override
   void paint(Canvas canvas, Size size) {
     final n = axes.length;
     if (n < 3) return;
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = math.min(size.width, size.height) * 0.30;
+    final radius = math.min(size.width, size.height) * 0.27;
 
     Offset pointAt(int i, double fraction) {
       final angle = -math.pi / 2 + (2 * math.pi * i / n);
@@ -311,25 +326,27 @@ class _RadarPainter extends CustomPainter {
       canvas.drawPath(path, gridPaint);
     }
 
-    // 2. Axe radiale + etichete
+    // 2. Axe radiale + etichete încadrate strict în limitele canvas-ului (fără tăiere pe ecrane înguste).
     for (var i = 0; i < n; i++) {
       final outer = pointAt(i, 1.0);
       canvas.drawLine(center, outer, gridPaint);
 
-      final labelPos = pointAt(i, 1.38);
+      final labelPos = pointAt(i, 1.42);
       final tp = TextPainter(
         text: TextSpan(
           text: axes[i].label,
           style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.15),
         ),
         textAlign: TextAlign.center,
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: size.width * 0.42);
-      tp.paint(canvas, Offset(labelPos.dx - tp.width / 2, labelPos.dy - tp.height / 2));
+        textDirection: textDirection,
+      )..layout(maxWidth: size.width * 0.36);
+      final dx = (labelPos.dx - tp.width / 2).clamp(2.0, math.max(2.0, size.width - tp.width - 2.0)).toDouble();
+      final dy = (labelPos.dy - tp.height / 2).clamp(2.0, math.max(2.0, size.height - tp.height - 2.0)).toDouble();
+      tp.paint(canvas, Offset(dx, dy));
     }
 
-    // 3. Poligonul anterior (dacă există)
-    if (axes.any((a) => a.previous != null)) {
+    // 3. Poligonul anterior (doar când cel puțin 3 axe au date anterioare, ca să nu deseneze axe nemăsurate la 0 %).
+    if (drawPrevious) {
       final prevPath = Path();
       for (var i = 0; i < n; i++) {
         final f = ((axes[i].previous ?? 0) / 100.0).clamp(0.05, 1.0);
@@ -398,5 +415,6 @@ class _RadarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RadarPainter old) => old.axes != axes;
+  bool shouldRepaint(_RadarPainter old) =>
+      old.axes != axes || old.drawPrevious != drawPrevious || old.textDirection != textDirection;
 }

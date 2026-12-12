@@ -12,11 +12,12 @@ import '../../ui/ui.dart';
 
 /// Pagina comună a formularelor de cont: fundal calm, antet cu înapoi și card elevat.
 class AuthFormPage extends StatelessWidget {
-  const AuthFormPage({super.key, required this.title, required this.intro, required this.children});
+  const AuthFormPage({super.key, required this.title, required this.intro, required this.children, this.showBack = true});
 
   final String title;
   final String intro;
   final List<Widget> children;
+  final bool showBack;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +43,7 @@ class AuthFormPage extends StatelessWidget {
                 keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
                 padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 28),
                 children: [
-                  BackHeader(title: title),
+                  BackHeader(title: title, showBack: showBack),
                   const SizedBox(height: 8),
                   Text(intro, style: TextStyle(fontSize: 16, color: AppColors.textMuted, height: 1.38)),
                   const SizedBox(height: 16),
@@ -210,11 +211,11 @@ class PasswordStrengthMeter extends StatelessWidget {
                       ),
                     ),
                   ),
-                const SizedBox(width: 10),
-                Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
               ],
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 5),
+            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+            const SizedBox(height: 6),
           ],
           _RequirementRow(met: hasLen, text: tr('Cel puțin 8 caractere')),
           const SizedBox(height: 4),
@@ -262,6 +263,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _password = TextEditingController();
   final _confirm = TextEditingController();
   bool _busy = false;
+  bool _pendingConfirm = false;
   String? _error;
 
   @override
@@ -309,8 +311,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
       // Contul e deschis: AuthGate arată aplicația, deci închidem formularul.
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     } on AuthException catch (e) {
-      Haptics.medium();
-      if (mounted) setState(() => _error = e.message);
+      if (e.message == tr('Contul e creat. Deschide e-mailul de confirmare, apoi intră în cont.')) {
+        if (mounted) {
+          setState(() {
+            _pendingConfirm = true;
+            _error = null;
+          });
+        }
+      } else {
+        Haptics.medium();
+        if (mounted) setState(() => _error = e.message);
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -319,6 +330,68 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
+    if (_pendingConfirm) {
+      return AuthFormPage(
+        title: tr('Verifică e-mailul'),
+        intro: tr('Contul e creat. Deschide e-mailul de confirmare, apoi intră în cont.'),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppColors.okBg,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: AppColors.ok.withValues(alpha: 0.35)),
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Symbols.mark_email_read_rounded, color: AppColors.okFg, size: 24),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    _email.text.trim(),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.okFg),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 18),
+          GradientButton(
+            label: tr('Înapoi la autentificare'),
+            icon: Symbols.login_rounded,
+            onPressed: () => Navigator.of(context).pop(),
+            height: 60,
+          ),
+        ],
+      );
+    }
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final ageCol = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        fieldLabel(tr('Vârsta')),
+        TextField(
+          controller: _age,
+          keyboardType: TextInputType.number,
+          textInputAction: TextInputAction.next,
+          style: const TextStyle(fontSize: 18),
+          decoration: const InputDecoration(hintText: '68'),
+        ),
+      ],
+    );
+    final diagCol = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        fieldLabel(tr('Diagnostic (opțional)')),
+        TextField(
+          controller: _diagnosis,
+          textInputAction: TextInputAction.next,
+          style: const TextStyle(fontSize: 18),
+          decoration: InputDecoration(hintText: tr('tremor esențial')),
+        ),
+      ],
+    );
     return AuthFormPage(
       title: tr('Creează cont'),
       intro: tr('Contul e pentru pacient. După ce intri, găsești în Setări codul pe care îl dai medicului tău.'),
@@ -335,41 +408,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             prefixIcon: Icon(Symbols.person_rounded, color: AppColors.textMuted),
           ),
         ),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              width: 112,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  fieldLabel(tr('Vârsta')),
-                  TextField(
-                    controller: _age,
-                    keyboardType: TextInputType.number,
-                    textInputAction: TextInputAction.next,
-                    style: const TextStyle(fontSize: 18),
-                    decoration: const InputDecoration(hintText: '68'),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  fieldLabel(tr('Diagnostic (opțional)')),
-                  TextField(
-                    controller: _diagnosis,
-                    textInputAction: TextInputAction.next,
-                    style: const TextStyle(fontSize: 18),
-                    decoration: InputDecoration(hintText: tr('tremor esențial')),
-                  ),
-                ],
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, c) {
+            if (c.maxWidth < 340 || textScale > 1.25) {
+              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ageCol, diagCol]);
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                SizedBox(width: 112, child: ageCol),
+                const SizedBox(width: 12),
+                Expanded(child: diagCol),
+              ],
+            );
+          },
         ),
         fieldLabel(tr('E-mail')),
         TextField(

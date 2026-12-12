@@ -50,8 +50,9 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
   }
 
   void _use(String host, {String? name}) {
-    ref.read(settingsProvider.notifier).update((s) => s.copyWith(wifiHost: host.trim(), wifiName: name ?? s.wifiName ?? tr('Mănușa')));
-    _address.text = host.trim();
+    final trimmed = host.trim();
+    ref.read(settingsProvider.notifier).update((s) => s.copyWith(wifiHost: trimmed, wifiName: name ?? tr('Mănușa')));
+    _address.text = trimmed;
     FocusScope.of(context).unfocus();
   }
 
@@ -112,24 +113,16 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
           else
             for (final g in _found!) ...[
               AppCard(
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(g.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                          Text(g.host, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                        ],
-                      ),
-                    ),
-                    SizedBox(
-                      width: 150,
-                      child: GradientButton(
-                        label: tr(S.connect),
-                        height: 52,
-                        onPressed: () => _use(g.host, name: g.name),
-                      ),
+                    Text(g.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    Text(g.host, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                    const SizedBox(height: 10),
+                    GradientButton(
+                      label: tr(S.connect),
+                      height: 52,
+                      onPressed: () => _use(g.host, name: g.name),
                     ),
                   ],
                 ),
@@ -193,32 +186,25 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
         const SizedBox(height: 16),
         SectionLabel(tr('Adresa scrisă de mână')),
         const SizedBox(height: 8),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _address,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                style: const TextStyle(fontSize: 18),
-                decoration: InputDecoration(hintText: tr('ex. 192.168.1.37')),
-              ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 120,
-              child: OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 60)),
-                onPressed: () {
-                  if (!WifiFinder.isValidHost(_address.text)) {
-                    showMessage(tr('Adresa nu e bună. Scrie-o ca în exemplu: 192.168.1.37'));
-                    return;
-                  }
-                  _use(_address.text);
-                },
-                child: Text(tr('Folosește')),
-              ),
-            ),
-          ],
+        TextField(
+          controller: _address,
+          // TextInputType.url afișează punctul „.” pe iOS indiferent de limba tastaturii (RO/FR/DE/HU).
+          keyboardType: TextInputType.url,
+          textDirection: TextDirection.ltr,
+          style: const TextStyle(fontSize: 18),
+          decoration: InputDecoration(hintText: tr('ex. 192.168.1.37')),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          onPressed: () {
+            if (!WifiFinder.isValidHost(_address.text)) {
+              showMessage(tr('Adresa nu e bună. Scrie-o ca în exemplu: 192.168.1.37'));
+              return;
+            }
+            _use(_address.text);
+          },
+          child: Text(tr('Folosește')),
         ),
         const SizedBox(height: 8),
         Text(

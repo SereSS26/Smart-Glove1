@@ -134,22 +134,40 @@ abstract final class SpiralAnalyzer {
     final mse = radialResiduals.map((e) => e * e).reduce((a, b) => a + b) / radialResiduals.length;
     final radialErrorPct = math.sqrt(mse) * 100.0;
 
-    // 3. Oscilația de înaltă frecvență (tremor la desenare): diferența de ordinul 2 a reziduurilor radiale
-    // elimină deriva lentă și izolează tremuratul mâinii.
+    // 3. Re-eșantionare uniformă la 40 Hz (dt = 25 ms), ca analiza tremorului să fie
+    // identică pe ecrane 60 Hz, 90 Hz și iPhone ProMotion 120 Hz.
+    const resampleDt = 0.025;
+    final resampled = <double>[];
+    if (durationSec >= resampleDt * 4) {
+      var j = 0;
+      for (var t = 0.0; t <= durationSec + 1e-6; t += resampleDt) {
+        while (j < times.length - 2 && times[j + 1] < t) {
+          j++;
+        }
+        final t0 = times[j];
+        final t1 = times[j + 1];
+        final span = t1 - t0;
+        final frac = span <= 1e-6 ? 0.0 : ((t - t0) / span).clamp(0.0, 1.0);
+        resampled.add(radialResiduals[j] + (radialResiduals[j + 1] - radialResiduals[j]) * frac);
+      }
+    }
+    final series = resampled.length >= 6 ? resampled : radialResiduals;
+
+    // Oscilația de înaltă frecvență (tremor la desenare): diferența de ordinul 2 pe seria uniformă 40 Hz.
     final highFreq = <double>[];
-    for (var i = 1; i < radialResiduals.length - 1; i++) {
-      final d2 = radialResiduals[i] - 0.5 * (radialResiduals[i - 1] + radialResiduals[i + 1]);
+    for (var i = 1; i < series.length - 1; i++) {
+      final d2 = series[i] - 0.5 * (series[i - 1] + series[i + 1]);
       highFreq.add(d2);
     }
     final oscRms = highFreq.isEmpty ? 0.0 : math.sqrt(highFreq.map((e) => e * e).reduce((a, b) => a + b) / highFreq.length);
     final oscillationPct = oscRms * 100.0;
 
     // 4. Frecvența oscilațiilor radiale (treceri prin zero ale reziduului detrendat).
-    var meanRes = radialResiduals.reduce((a, b) => a + b) / radialResiduals.length;
+    final meanRes = series.reduce((a, b) => a + b) / series.length;
     var crossings = 0;
     var prevSign = 0;
     const deadband = 0.006; // 0.6% din rază — ignoră zgomotul de pixel
-    for (final e in radialResiduals) {
+    for (final e in series) {
       final centered = e - meanRes;
       final sign = centered > deadband ? 1 : (centered < -deadband ? -1 : 0);
       if (sign != 0 && prevSign != 0 && sign != prevSign) crossings++;

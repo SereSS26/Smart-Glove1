@@ -195,7 +195,12 @@ class _MedicationFieldsState extends State<MedicationFields> {
                     ToggleChip(
                       label: form.label,
                       selected: _m.form == form,
-                      onTap: () => _set(_m.copyWith(form: form)),
+                      onTap: () => _set(
+                        _m.copyWith(
+                          form: form,
+                          dose: (_m.hasDose && form.step >= 1) ? _m.dose.ceilToDouble() : _m.dose,
+                        ),
+                      ),
                     ),
                 ],
               ),

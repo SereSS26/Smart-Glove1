@@ -173,6 +173,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
     return AuthFormPage(
       title: tr('Parolă nouă'),
       intro: tr('Alege parola nouă a contului. După ce o salvezi, intri direct în aplicație.'),
+      showBack: false,
       children: [
         fieldLabel(tr('Parola nouă (cel puțin 8 caractere)')),
         PasswordField(
@@ -195,6 +196,11 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
           icon: _busy ? null : Symbols.check_rounded,
           onPressed: _busy ? null : _save,
           height: 60,
+        ),
+        const SizedBox(height: 8),
+        TextButton(
+          onPressed: _busy ? null : () => ref.read(passwordRecoveryProvider.notifier).done(),
+          child: Text(tr('Înapoi la autentificare')),
         ),
       ],
     );

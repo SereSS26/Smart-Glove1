@@ -345,9 +345,11 @@ class SessionNotifier extends Notifier<ActiveSession?> {
     _timer?.cancel();
     await _flush();
     final record = await _db.finishSession(s.id, at: DateTime.now());
-    state = null;
-    await ref.read(gloveSourceProvider).send(ControlCommand.stopSession);
+    try {
+      await ref.read(gloveSourceProvider).send(ControlCommand.stopSession);
+    } catch (_) {}
     await _wakelock(false);
+    state = null;
     ref.invalidate(historyProvider);
     return record;
   }

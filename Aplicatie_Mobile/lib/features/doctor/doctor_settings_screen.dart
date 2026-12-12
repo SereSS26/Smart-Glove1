@@ -51,7 +51,13 @@ class DoctorSettingsScreen extends ConsumerWidget {
                 title: tr('Rezumatul săptămânal'),
                 subtitle: tr('luni, la 09:00 · pacienții de urmărit'),
                 value: prefs.weeklySummary,
-                onChanged: (v) {
+                onChanged: (v) async {
+                  if (v) {
+                    try {
+                      await ref.read(notificationsProvider).requestPermission();
+                    } catch (_) {}
+                  }
+                  if (!context.mounted) return;
                   notifier.update((p) => p.copyWith(weeklySummary: v));
                   syncWeeklySummary(ref);
                 },
@@ -98,6 +104,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
                 onChanged: (v) async {
                   if (v) {
                     final ok = await ref.read(biometricServiceProvider).authenticate();
+                    if (!context.mounted) return;
                     if (!ok) {
                       showMessage(tr('Nu s-a putut activa deblocarea biometrică.'));
                       return;

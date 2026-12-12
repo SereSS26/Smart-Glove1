@@ -123,17 +123,26 @@ class UsbGlove implements GloveSource {
   Future<void> send(ControlCommand command, [int value = 0]) async {
     final socket = _socket;
     if (socket == null) return;
-    socket.write('C ${command.code} ${value.clamp(0, 255)}\n');
-    await socket.flush();
+    try {
+      socket.write('C ${command.code} ${value.clamp(0, 255)}\n');
+      await socket.flush();
+    } catch (_) {
+      // Conexiunea a căzut între timp; reconectarea automată se ocupă de redeschidere.
+    }
   }
 
   /// Trimite o linie de text mănușii (ex. `W rețea;parolă` pentru Wi-Fi). Întoarce false dacă nu e legată.
   Future<bool> sendLine(String line) async {
     final socket = _socket;
     if (socket == null) return false;
-    socket.write('${line.trim()}\n');
-    await socket.flush();
-    return true;
+    try {
+      final clean = line.replaceAll(RegExp(r'[\r\n]'), '');
+      socket.write('$clean\n');
+      await socket.flush();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override

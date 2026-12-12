@@ -43,23 +43,58 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
     super.dispose();
   }
 
+  bool _busy = false;
   bool get _test => _r.kind == ReminderKind.test;
   bool get _valid => _r.title.trim().isNotEmpty && _r.days.isNotEmpty;
 
   Future<void> _save() async {
-    await ref.read(remindersActionsProvider).saveReminder(_r.copyWith(title: _r.title.trim()));
-    if (!mounted) return;
-    await askExactAlarms(context, ref);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    showMessage(tr('Reminderul „{0}” sună la {1}, {2}.', [_r.title.trim(), _r.time, _r.daysLabel]));
+    if (_busy || !_valid) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(remindersActionsProvider).saveReminder(_r.copyWith(title: _r.title.trim()));
+      if (!mounted) return;
+      await askExactAlarms(context, ref);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showMessage(tr('Reminderul „{0}” sună la {1}, {2}.', [_r.title.trim(), _r.time, _r.daysLabel]));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showMessage(tr('Nu am putut salva. Încearcă din nou.'));
+      }
+    }
   }
 
   Future<void> _delete() async {
-    await ref.read(remindersActionsProvider).deleteReminder(_r);
-    if (!mounted) return;
-    Navigator.of(context).pop();
-    showMessage(tr('Reminderul a fost șters.'));
+    if (_busy) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(tr('Ștergi acest reminder?')),
+        content: Text(_r.title.trim()),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Anulează'))),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.bad, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(tr('Șterge')),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(remindersActionsProvider).deleteReminder(_r);
+      if (!mounted) return;
+      Navigator.of(context).pop();
+      showMessage(tr('Reminderul a fost șters.'));
+    } catch (_) {
+      if (mounted) {
+        setState(() => _busy = false);
+        showMessage(tr('Nu a mers. Încearcă din nou.'));
+      }
+    }
   }
 
   @override
@@ -94,7 +129,7 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
               subtitle: tr('Apasă ca s-o schimbi'),
               onPressed: () async {
                 final t = await pickTime(context, _r.time);
-                if (t != null) setState(() => _r = _r.copyWith(time: t));
+                if (mounted && t != null) setState(() => _r = _r.copyWith(time: t));
               },
             ),
             FieldLabel(tr('Zilele'), hint: _r.days.isEmpty ? tr('alege cel puțin o zi') : _r.daysLabel),
@@ -114,11 +149,11 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
               ],
             ),
             const SizedBox(height: 28),
-            GradientButton(label: tr('Salvează'), icon: Symbols.check_rounded, onPressed: _valid ? _save : null),
+            GradientButton(label: _busy ? tr('Se salvează…') : tr('Salvează'), icon: Symbols.check_rounded, onPressed: _valid && !_busy ? _save : null),
             if (editing) ...[
               const SizedBox(height: 12),
               TextButton.icon(
-                onPressed: _delete,
+                onPressed: _busy ? null : _delete,
                 icon: Icon(Symbols.delete_rounded, color: AppColors.bad),
                 label: Text(
                   tr('Șterge reminderul'),

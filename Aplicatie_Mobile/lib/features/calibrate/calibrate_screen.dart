@@ -76,109 +76,100 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
     final done = _step >= 3;
     return Scaffold(
       body: SafeArea(
-        child: FillOrScroll(
+        child: ListView(
           padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
-          minHeight: 680,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              BackHeader(
-                title: tr(S.calibrationTitle),
-                trailing: Text(
-                  done ? '' : tr('Pasul {0} din 3', [_step + 1]),
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.textMuted),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Row(
-                children: [
-                  for (var i = 0; i < 3; i++) ...[
-                    if (i > 0) const SizedBox(width: 8),
-                    Expanded(
-                      child: Container(
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: i <= _step ? AppColors.accent : AppColors.track,
-                          borderRadius: BorderRadius.circular(4),
-                        ),
+          children: [
+            BackHeader(
+              title: tr(S.calibrationTitle),
+              subtitle: done ? null : tr('Pasul {0} din 3', [_step + 1]),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                for (var i = 0; i < 3; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Container(
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: i <= _step ? AppColors.accent : AppColors.track,
+                        borderRadius: BorderRadius.circular(4),
                       ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 14),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 28),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    width: 136,
+                    height: 136,
+                    decoration: BoxDecoration(shape: BoxShape.circle, color: done ? AppColors.okBg : AppColors.accentSoft),
+                    child: Icon(
+                      done ? Symbols.check_circle_rounded : _icons[_step],
+                      size: 76,
+                      fill: done ? 1 : 0,
+                      color: done ? AppColors.connected : AppColors.accentDark,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    done ? tr(S.calibrationDone) : tr(S.calibrationInstructions[_step]),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2),
+                  ),
+                  if (done) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      tr(S.calibrationDoneBody),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 17, color: AppColors.textMuted),
                     ),
                   ],
                 ],
               ),
-              const SizedBox(height: 14),
-              Expanded(
-                child: AppCard(
-                  padding: const EdgeInsets.all(22),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Container(
-                        width: 148,
-                        height: 148,
-                        decoration: BoxDecoration(shape: BoxShape.circle, color: done ? AppColors.okBg : AppColors.accentSoft),
-                        child: Icon(
-                          done ? Symbols.check_circle_rounded : _icons[_step],
-                          size: 84,
-                          fill: done ? 1 : 0,
-                          color: done ? AppColors.connected : AppColors.accentDark,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Text(
-                        done ? tr(S.calibrationDone) : tr(S.calibrationInstructions[_step]),
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.2),
-                      ),
-                      if (done) ...[
-                        const SizedBox(height: 8),
-                        Text(
-                          tr(S.calibrationDoneBody),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 18, color: AppColors.textMuted),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
+            ),
+            const SizedBox(height: 14),
+            AppCard(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              child: Column(
+                children: [
+                  for (var i = 0; i < 3; i++)
+                    _StepRow(
+                      number: i + 1,
+                      label: tr(S.calibrationSteps[i]),
+                      state: i < _step ? _Step.done : (i == _step ? _Step.current : _Step.todo),
+                    ),
+                ],
               ),
-              const SizedBox(height: 14),
-              AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-                child: Column(
-                  children: [
-                    for (var i = 0; i < 3; i++)
-                      _StepRow(
-                        number: i + 1,
-                        label: tr(S.calibrationSteps[i]),
-                        state: i < _step ? _Step.done : (i == _step ? _Step.current : _Step.todo),
-                      ),
-                  ],
-                ),
+            ),
+            const SizedBox(height: 14),
+            if (_error != null) ...[
+              Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.recording),
               ),
-              const SizedBox(height: 14),
-              if (_error != null) ...[
-                Text(
-                  _error!,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.recording),
-                ),
-                const SizedBox(height: 8),
-              ],
-              GradientButton(
-                label: done ? tr(S.done) : (_busy ? tr(S.saving) : tr(S.calibrationButtons[_step])),
-                onPressed: _busy ? null : (done ? () => widget.onDone != null ? widget.onDone!() : Navigator.of(context).pop() : _save),
-              ),
-              if (!done) ...[
-                const SizedBox(height: 8),
-                Text(
-                  tr(S.holdPosition),
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 16, color: AppColors.textMuted),
-                ),
-              ],
+              const SizedBox(height: 8),
             ],
-          ),
+            GradientButton(
+              label: done ? tr(S.done) : (_busy ? tr(S.saving) : tr(S.calibrationButtons[_step])),
+              onPressed: _busy ? null : (done ? () => widget.onDone != null ? widget.onDone!() : Navigator.of(context).pop() : _save),
+            ),
+            if (!done) ...[
+              const SizedBox(height: 8),
+              Text(
+                tr(S.holdPosition),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+              ),
+            ],
+          ],
         ),
       ),
     );
@@ -200,36 +191,41 @@ class _StepRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     final active = state != _Step.todo;
-    return SizedBox(
-      height: 48,
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: active ? AppColors.accent : null,
-              border: active ? null : Border.all(color: AppColors.mutedDot, width: 2),
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 48),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(
+          children: [
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? AppColors.accent : null,
+                border: active ? null : Border.all(color: AppColors.mutedDot, width: 2),
+              ),
+              child: state == _Step.done
+                  ? Icon(Symbols.check_rounded, color: AppColors.onAccent, size: 20)
+                  : Text(
+                      '$number',
+                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: active ? AppColors.onAccent : AppColors.textMuted),
+                    ),
             ),
-            child: state == _Step.done
-                ? Icon(Symbols.check_rounded, color: AppColors.onAccent, size: 20)
-                : Text(
-                    '$number',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: active ? AppColors.onAccent : AppColors.textMuted),
-                  ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Text(label, style: TextStyle(fontSize: 19, fontWeight: state == _Step.current ? FontWeight.w700 : FontWeight.w400)),
-          ),
-          if (state == _Step.current)
-            Text(
-              tr('acum'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(label, style: TextStyle(fontSize: 18, fontWeight: state == _Step.current ? FontWeight.w700 : FontWeight.w400)),
             ),
-        ],
+            if (state == _Step.current) ...[
+              const SizedBox(width: 8),
+              Text(
+                tr('acum'),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

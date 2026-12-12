@@ -39,57 +39,39 @@ import 'state/reminder_providers.dart';
 import 'state/sync_providers.dart';
 
 final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+final _navigatorKey = GlobalKey<NavigatorState>();
 
-class ManusaApp extends ConsumerWidget {
+class ManusaApp extends ConsumerStatefulWidget {
   const ManusaApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    Haptics.enabled = ref.watch(hapticsProvider);
-    return MaterialApp(
-      title: S.appTitle,
-      locale: UiMessages.localeFor(ref.watch(languageProvider)),
-      supportedLocales: UiMessages.names.keys.map(UiMessages.localeFor),
-      localizationsDelegates: GlobalMaterialLocalizations.delegates,
-      debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      themeMode: ThemeMode.light,
-      themeAnimationDuration: Duration.zero,
-      scaffoldMessengerKey: _messengerKey,
-      builder: (context, child) {
-        AppColors.use(Brightness.light);
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.dark,
-          child: child!,
-        );
-      },
-      home: const AuthGate(),
-    );
-  }
+  ConsumerState<ManusaApp> createState() => _ManusaAppState();
 }
 
-/// Alege ce se vede: autentificarea, prima pornire a pacientului sau aplicația rolului.
-/// Re-blochează accesul biometric când aplicația trece în fundal.
-class AuthGate extends ConsumerStatefulWidget {
-  const AuthGate({super.key});
-
-  @override
-  ConsumerState<AuthGate> createState() => _AuthGateState();
-}
-
-class _AuthGateState extends ConsumerState<AuthGate> {
+class _ManusaAppState extends ConsumerState<ManusaApp> {
+  static const _biometricGrace = Duration(seconds: 20);
   AppLifecycleListener? _lifecycle;
+  DateTime? _backgroundedAt;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onPause: _lockIfEnabled,
-      onHide: _lockIfEnabled,
+      onPause: _markBackground,
+      onHide: _markBackground,
+      onResume: _checkRelockOnResume,
     );
   }
 
-  void _lockIfEnabled() {
+  void _markBackground() {
+    _backgroundedAt ??= DateTime.now();
+  }
+
+  void _checkRelockOnResume() {
+    final awaySince = _backgroundedAt;
+    _backgroundedAt = null;
+    if (awaySince == null) return;
+    if (DateTime.now().difference(awaySince) < _biometricGrace) return;
     if (ref.read(authProvider) != null && ref.read(biometricEnabledProvider)) {
       ref.read(biometricUnlockedProvider.notifier).lock();
     }
@@ -103,14 +85,55 @@ class _AuthGateState extends ConsumerState<AuthGate> {
 
   @override
   Widget build(BuildContext context) {
+    Haptics.enabled = ref.watch(hapticsProvider);
+    ref.listen<bool>(passwordRecoveryProvider, (prev, next) {
+      if (next && prev != true) {
+        _navigatorKey.currentState?.popUntil((r) => r.isFirst);
+      }
+    });
+    final user = ref.watch(authProvider);
+    final recovering = ref.watch(passwordRecoveryProvider);
+    final locked = user != null && !recovering && ref.watch(biometricEnabledProvider) && !ref.watch(biometricUnlockedProvider);
+    return MaterialApp(
+      title: S.appTitle,
+      navigatorKey: _navigatorKey,
+      locale: UiMessages.localeFor(ref.watch(languageProvider)),
+      supportedLocales: UiMessages.names.keys.map(UiMessages.localeFor),
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(Brightness.light),
+      themeMode: ThemeMode.light,
+      themeAnimationDuration: Duration.zero,
+      scaffoldMessengerKey: _messengerKey,
+      builder: (context, child) {
+        AppColors.use(Brightness.light);
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: SystemUiOverlayStyle.dark,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              child!,
+              if (locked) const BiometricLockScreen(),
+            ],
+          ),
+        );
+      },
+      home: const AuthGate(),
+    );
+  }
+}
+
+/// Alege ce se vede: autentificarea, prima pornire a pacientului sau aplicația rolului.
+class AuthGate extends ConsumerWidget {
+  const AuthGate({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider);
     final onboardingDone = ref.watch(settingsProvider.select((s) => s.onboardingDone));
     // Deschisă din linkul „Parolă nouă” din e-mail: întâi parola, apoi aplicația.
     if (ref.watch(passwordRecoveryProvider)) return const NewPasswordScreen();
     if (user == null) return const LoginScreen();
-    if (ref.watch(biometricEnabledProvider) && !ref.watch(biometricUnlockedProvider)) {
-      return const BiometricLockScreen();
-    }
     if (user.isDoctor) return const DoctorShell();
     return onboardingDone ? const PatientShell() : const OnboardingScreen();
   }

@@ -412,12 +412,12 @@ int tcpLen = 0;
 
 void loopWifi() {
   if (wifiHasCreds && WiFi.status() == WL_CONNECTED) {
+    if (apActive && (!tcpClient || !tcpClient.connected())) {
+      WiFi.softAPdisconnect(true);
+      WiFi.mode(WIFI_STA);
+      apActive = false;
+    }
     if (!wifiAnnounced) {
-      if (apActive && (!tcpClient || !tcpClient.connected())) {
-        WiFi.softAPdisconnect(true);
-        WiFi.mode(WIFI_STA);
-        apActive = false;
-      }
       ensureServers();
       Serial.printf("# Wi-Fi conectat: %s, portul 8765 (%s)\n", WiFi.localIP().toString().c_str(), gloveName);
       wifiAnnounced = true;
@@ -626,12 +626,16 @@ void loop() {
   // IMU și tremor
   float a[3], g[3];
   if (!readMPU(a, g)) return;
+  static float prevG[3] = {0, 0, 0};
+  static bool hasPrevG = false;
   bool calmSample = true;
   for (int k = 0; k < 3; k++) {
     float gk = g[k] - gOff[k];
     hp[k] += HP_ALPHA * (gk - hp[k]);
     float dev = gk - hp[k];
-    if (fabsf(dev) > 1.0f || fabsf(gk) > 3.0f) calmSample = false;
+    // Folosim variația giroscopului (nu valoarea absolută) ca să corectăm și un offset inițial > 3 °/s.
+    if (fabsf(dev) > 0.8f || (hasPrevG && fabsf(g[k] - prevG[k]) > 1.2f)) calmSample = false;
+    prevG[k] = g[k];
     msq[k] += MSQ_ALPHA * (dev * dev - msq[k]);
     if (!upState[k] && dev > THR_DPS) {
       upState[k] = true;
@@ -644,6 +648,7 @@ void loop() {
       upState[k] = false;
     }
   }
+  hasPrevG = true;
   // Auto-rafinare lină a offsetului giroscopului când mâna stă complet liniștită >= 3 s (în afara unei sesiuni).
   if (calmSample && !sessionActive) {
     if (stillTicks < 300) {
@@ -668,7 +673,8 @@ void loop() {
   rmsEst = sqrtf(msq[best]);
   freqEst = (rmsEst >= MIN_RMS_DPS) ? estimateFreq(best, now) : 0;
 
-  // Detecție impact brusc urmat de ~1,2 s de imobilitate (reduce alarmele false la mișcări normale).
+  // Detecție impact brusc urmat de ~1,0 s de stabilitate a accelerației liniare (|aMag - 1g| < 0,25g).
+  // Nu depinde de rmsEst al giroscopului, ca să funcționeze inclusiv pentru pacienții cu tremor de repaus.
   float aMag = sqrtf(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]);
   uint32_t nowMs = millis();
   if (aMag >= IMPACT_G_THRESHOLD) {
@@ -676,12 +682,12 @@ void loop() {
     postImpactStillTicks = 0;
   } else if (impactCandidateMs != 0) {
     uint32_t elapsed = nowMs - impactCandidateMs;
-    if (elapsed > 3500) {
+    if (elapsed > 4500) {
       impactCandidateMs = 0;
       postImpactStillTicks = 0;
     } else if (elapsed >= 350) {
-      if (fabsf(aMag - 1.0f) < 0.45f && rmsEst < 10.0f) {
-        if (++postImpactStillTicks >= 120) {
+      if (fabsf(aMag - 1.0f) < 0.25f) {
+        if (++postImpactStillTicks >= 100) {
           impactAlertUntilMs = nowMs + 10000;
           impactCandidateMs = 0;
           postImpactStillTicks = 0;

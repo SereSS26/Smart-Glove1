@@ -66,6 +66,7 @@ class _ScanScreenState extends State<ScanScreen> {
         // În medii fără plugin nativ de permisiuni (ex. teste), lăsăm image_picker să continue.
       }
     }
+    if (!mounted) return;
     setState(() {
       _reading = true;
       _error = null;

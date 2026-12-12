@@ -72,9 +72,11 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
     _timer?.cancel();
     setState(() => _sending = true);
     final who = (widget.patientName ?? '').trim().isEmpty ? tr('Pacient') : widget.patientName!.trim();
-    final contactText = widget.contact?.isValid == true
-        ? '\n${tr('Contact de urgență')}: ${widget.contact!.name} (${widget.contact!.phone})'
-        : '';
+    final contactParts = [
+      if ((widget.contact?.name ?? '').trim().isNotEmpty) widget.contact!.name.trim(),
+      if ((widget.contact?.phone ?? '').trim().isNotEmpty) widget.contact!.phone.trim(),
+    ];
+    final contactText = contactParts.isEmpty ? '' : '\n${tr('Contact de urgență')}: ${contactParts.join(' · ')}';
     final msg = tr(
       'ALERTĂ SOS — {0} a avut un șoc brusc detectat de mănușa inteligentă la ora {1}. Te rugăm să verifici dacă este bine.{2}',
       [who, Fmt.time(DateTime.now()), contactText],
@@ -94,6 +96,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
     final tr = translationsOf(context);
     final c = widget.contact;
     return AlertDialog(
+      scrollable: true,
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: Row(
