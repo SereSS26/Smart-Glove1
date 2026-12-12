@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/backend.dart';
 import '../../core/glove_source.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
@@ -64,8 +65,8 @@ class TestPickerScreen extends ConsumerWidget {
       if (context.mounted) Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const SessionScreen()));
     }
 
-    // În browser, testul vocal nu poate ajunge la serverul de pe calculator (pagina e https, serverul http).
-    final tests = TestKind.values.where((t) => !(kIsWeb && t.isVoice)).toList();
+    // În browser, testul vocal merge numai dacă serverul AI este publicat pe HTTPS.
+    final tests = TestKind.values.where((t) => !(kIsWeb && t.isVoice && !Backend.hasCloudVoiceServer)).toList();
     return Scaffold(
       body: SafeArea(
         child: ListView(

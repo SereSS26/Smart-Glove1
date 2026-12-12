@@ -150,27 +150,67 @@ float estimateFreq(int k, uint32_t now) {
 }
 
 bool gyroCalibrated = false;
+uint16_t stillTicks = 0;
 
-void calibrateGyro() {
-  Serial.println("# Calibrare giroscop: tine mana NEMISCATA 2 secunde...");
-  float s[3] = {0, 0, 0};
-  int ok = 0;
-  for (int i = 0; i < 400; i++) {
-    float a[3], g[3];
-    if (readMPU(a, g)) {
-      for (int k = 0; k < 3; k++) s[k] += g[k];
-      ok++;
+void saveGyroCalibration() {
+  prefs.begin("manusa", false);
+  prefs.putBytes("gOff", gOff, sizeof(gOff));
+  prefs.end();
+}
+
+/// Calibrează offsetul giroscopului. La pornire (waitForStillness=true) așteaptă până la 6 s
+/// o fereastră liniștită (mână nemișcată), ca mișcarea din timpul punerii mănușii să nu strice calibrarea.
+void calibrateGyro(bool waitForStillness = false) {
+  Serial.println("# Calibrare giroscop: tine mana NEMISCATA ~2 secunde...");
+  const int targetSamples = 300;  // ~1.5 s la 200 Hz
+  const uint32_t deadline = millis() + (waitForStillness ? 6000 : 2500);
+  const float maxStillSpan = 5.5f;
+
+  while (true) {
+    float s[3] = {0, 0, 0};
+    float mn[3] = {1e6f, 1e6f, 1e6f}, mx[3] = {-1e6f, -1e6f, -1e6f};
+    int ok = 0;
+    for (int i = 0; i < targetSamples; i++) {
+      float a[3], g[3];
+      if (readMPU(a, g)) {
+        for (int k = 0; k < 3; k++) {
+          s[k] += g[k];
+          if (g[k] < mn[k]) mn[k] = g[k];
+          if (g[k] > mx[k]) mx[k] = g[k];
+        }
+        ok++;
+      }
+      delay(5);
     }
-    delay(5);
+    if (ok == 0) {
+      Serial.println("# Calibrare esuata: IMU-ul nu raspunde");
+      return;
+    }
+    bool calm = true;
+    for (int k = 0; k < 3; k++) {
+      if ((mx[k] - mn[k]) > maxStillSpan) calm = false;
+    }
+    if (calm || !waitForStillness) {
+      for (int k = 0; k < 3; k++) gOff[k] = s[k] / ok;
+      gyroCalibrated = true;
+      saveGyroCalibration();
+      Serial.printf("# Offset gyro [dps]: %.2f %.2f %.2f\n", gOff[0], gOff[1], gOff[2]);
+      resetTremor();
+      return;
+    }
+    if ((int32_t)(millis() - deadline) >= 0) {
+      if (gyroCalibrated) {
+        Serial.println("# Mana a fost in miscare la pornire; pastrez ultimul offset gyro salvat.");
+      } else {
+        for (int k = 0; k < 3; k++) gOff[k] = s[k] / ok;
+        gyroCalibrated = true;
+        Serial.printf("# Offset gyro provizoriu [dps]: %.2f %.2f %.2f\n", gOff[0], gOff[1], gOff[2]);
+      }
+      resetTremor();
+      return;
+    }
+    Serial.println("# Astept ca mana sa stea nemiscata pentru calibrare...");
   }
-  if (ok == 0) {
-    Serial.println("# Calibrare esuata: IMU-ul nu raspunde");
-    return;
-  }
-  for (int k = 0; k < 3; k++) gOff[k] = s[k] / ok;
-  gyroCalibrated = true;
-  Serial.printf("# Offset gyro [dps]: %.2f %.2f %.2f\n", gOff[0], gOff[1], gOff[2]);
-  resetTremor();
 }
 
 // ---- Flex ----
@@ -214,6 +254,10 @@ void loadCalibration() {
       prefs.getBytes(keys[k], legacy, sizeof(legacy));
       memcpy(targets[k], legacy, sizeof(rOpen));
     }
+  }
+  if (prefs.getBytesLength("gOff") == sizeof(gOff)) {
+    prefs.getBytes("gOff", gOff, sizeof(gOff));
+    gyroCalibrated = true;
   }
   prefs.end();
 }
@@ -314,6 +358,7 @@ void startWifi() {
   wifiConnectStartMs = millis();
   WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
+  WiFi.setSleep(WIFI_PS_MIN_MODEM);  // economisește bateria în STA fără a crește latența la 10 Hz
   WiFi.setHostname(gloveName);
   WiFi.begin(ssid.c_str(), pass.c_str());
   Serial.printf("# Wi-Fi: ma conectez la %s\n", ssid.c_str());
@@ -502,6 +547,7 @@ void buildPacket(uint8_t out[14], const uint8_t fingers[N_FLEX], uint8_t index) 
 }
 
 void setup() {
+  setCpuFrequencyMhz(160);  // suficient pentru IMU 100 Hz + Wi-Fi, mai eficient pe baterie decât 240 MHz
   Serial.begin(115200);
   delay(1000);
   for (int i = 0; i < N_FLEX; i++) {
@@ -522,7 +568,7 @@ void setup() {
   writeReg(0x1C, 0x00);  // accel ±2g
   delay(100);
 
-  calibrateGyro();
+  calibrateGyro(true);
   uint64_t mac = ESP.getEfuseMac();
   snprintf(gloveName, sizeof(gloveName), "Manusa-%02X%02X", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
 #if GLOVE_BLE
@@ -571,10 +617,12 @@ void loop() {
   // IMU și tremor
   float a[3], g[3];
   if (!readMPU(a, g)) return;
+  bool calmSample = true;
   for (int k = 0; k < 3; k++) {
     float gk = g[k] - gOff[k];
     hp[k] += HP_ALPHA * (gk - hp[k]);
     float dev = gk - hp[k];
+    if (fabsf(dev) > 1.0f || fabsf(gk) > 3.0f) calmSample = false;
     msq[k] += MSQ_ALPHA * (dev * dev - msq[k]);
     if (!upState[k] && dev > THR_DPS) {
       upState[k] = true;
@@ -586,6 +634,24 @@ void loop() {
     } else if (upState[k] && dev < -THR_DPS) {
       upState[k] = false;
     }
+  }
+  // Auto-rafinare lină a offsetului giroscopului când mâna stă complet liniștită >= 3 s (în afara unei sesiuni).
+  if (calmSample && !sessionActive) {
+    if (stillTicks < 300) {
+      stillTicks++;
+    } else {
+      for (int k = 0; k < 3; k++) gOff[k] += 0.002f * (g[k] - gOff[k]);
+      gyroCalibrated = true;
+    }
+  } else {
+    stillTicks = 0;
+  }
+  // Economisire baterie: 80 MHz când niciun telefon nu e conectat pe Wi-Fi, 160 MHz în utilizare activă.
+  static bool activePower = true;
+  bool hasClient = (tcpClient && tcpClient.connected());
+  if (hasClient != activePower) {
+    activePower = hasClient;
+    setCpuFrequencyMhz(activePower ? 160 : 80);
   }
   int best = 0;
   for (int k = 1; k < 3; k++)

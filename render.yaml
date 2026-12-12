@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: smart-glove-voice-ai
+    runtime: docker
+    rootDir: voice_server
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /health
+    autoDeploy: true

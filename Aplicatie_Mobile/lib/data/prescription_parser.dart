@@ -1,5 +1,6 @@
 import '../l10n/messages.dart';
 import 'medications.dart';
+import 'medicine_catalog.dart';
 
 /// Un medicament citit dintr-o rețetă sau dintr-un mesaj. [uncertain] spune ce trebuie verificat cu ochii.
 class ParsedMed {
@@ -333,7 +334,13 @@ List<ParsedMed> parsePrescription(String text) {
       final cut = RegExp(r'\d|\b(?:cate|câte|d\.?s\.?|s:|cp\b|caps)', caseSensitive: false).firstMatch(body);
       namePart = cut == null ? body : body.substring(0, cut.start);
     }
-    final name = _cleanName(namePart);
+    final rawName = _cleanName(namePart);
+    // Corectează erori tipice OCR pe denumirile cunoscute de Parkinson (ex. Mad0par → Madopar),
+    // dar păstrează ortografia originală când cuvântul nu are greșeli (ex. „Rasagilina”).
+    final words = rawName.split(' ');
+    final matchedFirst = words.isNotEmpty ? MedicineCatalog.matchKnownParkinsonName(words.first) : null;
+    final hasOcrTypo = matchedFirst != null && _fold(words.first) != _fold(matchedFirst);
+    final name = hasOcrTypo ? [matchedFirst, ...words.skip(1)].join(' ') : rawName;
     final hasName =
         _looksLikeName(name) &&
         !RegExp(r'^(?:d\.?s|s|ds|mod de administrare|administrare|cate|câte|doza)\b', caseSensitive: false).hasMatch(name);
@@ -447,6 +454,28 @@ List<ParsedMed> parseMedicinePackage(String text) {
       med.source = 'Text citit de pe cutie, identificare neverificată.\n${med.source}';
       markOcrProposal(med);
       candidates.add(med);
+    }
+  }
+  // Fallback pentru cutii fotografiate unde concentrația nu s-a citit, dar apare clar o denumire Parkinson cunoscută.
+  if (candidates.isEmpty) {
+    for (final line in lines) {
+      if (_identityOrHeader(line) || _packageNoise(line)) continue;
+      for (final token in line.split(RegExp(r'[\s,/()]+'))) {
+        final matched = MedicineCatalog.matchKnownParkinsonName(token);
+        if (matched != null && seen.add(_fold(matched))) {
+          final med = ParsedMed(
+            name: matched,
+            strength: '',
+            dose: 0,
+            times: const [],
+            uncertain: {'name', 'strength', 'dose', 'times', 'stock'},
+            source: 'Text citit de pe cutie, identificare neverificată.\n$line',
+            suggestedNote: matched,
+          );
+          markOcrProposal(med);
+          candidates.add(med);
+        }
+      }
     }
   }
   return candidates.take(5).toList();

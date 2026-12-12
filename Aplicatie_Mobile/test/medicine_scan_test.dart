@@ -104,4 +104,19 @@ void main() {
     expect(const ImageTextResult('123 456 789').unclear, isTrue);
     expect(const ImageTextResult('Xyzal 5 mg', confidence: 95).unclear, isFalse);
   });
+
+  test('dicționarul extins Parkinson corectează confuzii OCR și recunoaște cutii fără concentrație citită', () {
+    expect(MedicineCatalog.knownParkinsonNames.length, greaterThanOrEqualTo(30));
+    expect(MedicineCatalog.matchKnownParkinsonName('Mad0par'), 'Madopar');
+    expect(MedicineCatalog.matchKnownParkinsonName('Stalev0'), 'Stalevo');
+    expect(MedicineCatalog.matchKnownParkinsonName('M1rapexin'), 'Mirapexin');
+    expect(MedicineCatalog.matchKnownParkinsonName('Sinemet'), 'Sinemet');
+    expect(MedicineCatalog.matchKnownParkinsonName('Xyz'), isNull);
+
+    final boxOnly = parseMedicinePackage('STALEV0\nComprimate filmate');
+    expect(boxOnly, hasLength(1));
+    expect(boxOnly.single.name, 'Stalevo');
+    expect(boxOnly.single.strength, isEmpty);
+    expect(boxOnly.single.uncertain, containsAll(['name', 'strength', 'dose', 'times', 'stock']));
+  });
 }

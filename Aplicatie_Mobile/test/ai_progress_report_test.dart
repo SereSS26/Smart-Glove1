@@ -2,8 +2,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/db/models.dart';
+import 'package:manusa_app/data/motor_state.dart';
 import 'package:manusa_app/services/ai_progress_report.dart';
+import 'package:manusa_app/services/export_service.dart';
 import 'package:manusa_app/services/feedback.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   final now = DateTime(2026, 12, 12, 10, 0);
@@ -105,6 +108,46 @@ void main() {
 
     test('humanizeText adaugă pauze naturale fără a strica cuvintele', () {
       expect(VoiceGuide.humanizeText('Tremor: 30 · repaus'), 'Tremor, 30, repaus');
+    });
+  });
+
+  group('Jurnal ON / OFF și raport AI în PDF', () {
+    test('salvează și rezumă stările ON / OFF per utilizator și le include în raportul AI și PDF', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final store = MotorStateStore(prefs, userId: 'p-1');
+      await store.add(MotorStateKind.on, at: now.subtract(const Duration(hours: 3)));
+      await store.add(MotorStateKind.off, at: now.subtract(const Duration(hours: 1)));
+      final entries = await store.add(MotorStateKind.on, at: now);
+      final summary = MotorStateStore.summarize(entries, from: now.subtract(const Duration(days: 1)));
+      expect(summary.onCount, 2);
+      expect(summary.offCount, 1);
+      expect(summary.latest?.kind, MotorStateKind.on);
+
+      final session = SessionRecord(
+        id: 7,
+        startedAt: now,
+        endedAt: now.add(const Duration(minutes: 4)),
+        activity: HandState.rest,
+        note: '',
+        avgFrequency: 4.6,
+        avgIndex: 28,
+        maxIndex: 38,
+        alertCount: 0,
+        simulated: false,
+      );
+      final report = AiProgressReportGenerator.generate(
+        AiSessionContext(threshold: 60, session: session, motorSummary: summary),
+      );
+      expect(report.highlights.any((h) => h.contains('2 ON') && h.contains('1 OFF')), isTrue);
+
+      final samples = [
+        SampleRecord(at: now, frequency: 4.5, rms: 8, index: 26, state: HandState.rest, fingers: const [20, 30]),
+        SampleRecord(at: now.add(const Duration(minutes: 2)), frequency: 4.7, rms: 9, index: 30, state: HandState.rest, fingers: const [25, 35]),
+      ];
+      final pdfBytes = await ExportService.buildPdf(session, samples, const [], aiReport: report);
+      expect(pdfBytes.length, greaterThan(1000));
     });
   });
 }

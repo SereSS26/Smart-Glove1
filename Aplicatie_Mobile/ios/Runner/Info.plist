@@ -27,6 +27,8 @@
 		<string>Alegi din galerie poza unei rețete, ca aplicația să citească medicamentele.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Microfonul înregistrează 5 secunde de voce pentru testul de tremor vocal.</string>
+		<key>NSFaceIDUsageDescription</key>
+		<string>Folosim Face ID pentru a-ți debloca rapid și sigur contul, fără să tastezi parola.</string>
 		<key>NSLocalNetworkUsageDescription</key>
 		<string>Aplicația caută mănușa în rețeaua Wi-Fi și se leagă de ea; tot aici găsește serverul de analiză vocală.</string>
 		<key>NSAppTransportSecurity</key>

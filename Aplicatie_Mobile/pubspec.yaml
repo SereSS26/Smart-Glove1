@@ -22,6 +22,7 @@ dependencies:
   http: ^1.6.0
   image_picker: ^1.2.4
   intl: ^0.20.3
+  local_auth: ^2.3.0
   material_symbols_icons: ^4.2960.0
   path: ^1.9.1
   path_provider: ^2.1.6

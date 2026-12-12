@@ -41,6 +41,18 @@ Artefactele antrenate sunt salvate în `artifacts/voice_model.joblib` și `artif
 - **Emulator Android:** folosește `http://10.0.2.2:8000` în **Setări → Server analiză vocală (AI)**.
 - **Telefon pe același Wi-Fi:** folosește `http://<IP-LOCAL-PC>:8000`.
 
+## 4. Publicare în cloud pe HTTPS (fără laptop, 4G/5G/Wi-Fi)
+
+Proiectul include `voice_server/Dockerfile` și `render.yaml` la rădăcina repository-ului:
+
+1. Intră pe [Render.com](https://render.com) → **New → Blueprint** și selectează repository-ul `SereSS26/Smart-Glove1`.
+2. Render detectează automat `render.yaml`, construiește imaginea Docker cu modelul antrenat (`artifacts/voice_model.joblib`) și oferă o adresă HTTPS (ex. `https://smart-glove-voice-ai.onrender.com`).
+3. Compilează aplicația Flutter cu:
+   ```bash
+   flutter run --dart-define-from-file=config/supabase.json --dart-define=VOICE_SERVER_URL=https://smart-glove-voice-ai.onrender.com
+   ```
+   Aplicația folosește automat serverul HTTPS oriunde (iPhone, Android și web), fără laptop pornit.
+
 ## Endpoint-uri
 
 - `GET /health` — status server + metrici CV ale modelului activ.

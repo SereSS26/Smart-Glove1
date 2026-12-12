@@ -10,6 +10,8 @@ import '../core/format.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/db/models.dart';
+import '../data/motor_state.dart';
+import 'ai_progress_report.dart';
 import 'history_stats.dart';
 import 'share_origin.dart';
 
@@ -23,6 +25,8 @@ class PeriodReport {
     this.tappingRate,
     this.adherence,
     this.medications = const [],
+    this.motorSummary,
+    this.aiReport,
     this.includeCharts = true,
     this.includeSessions = true,
   });
@@ -36,6 +40,8 @@ class PeriodReport {
 
   /// Rânduri de forma „Madopar 250 mg · 08:00, 14:00, 20:00”.
   final List<String> medications;
+  final MotorStateSummary? motorSummary;
+  final AiProgressReport? aiReport;
   final bool includeCharts;
   final bool includeSessions;
 }
@@ -73,6 +79,8 @@ class ReportService {
           tr('{0} atingeri/s', [Fmt.decimal(r.tappingRate!)]),
         ],
       if (r.adherence != null) [tr('Aderență la medicamente'), '${r.adherence} %'],
+      if (r.motorSummary != null && !r.motorSummary!.isEmpty)
+        [tr('Stare ON / OFF'), '${r.motorSummary!.onCount} ON · ${r.motorSummary!.offCount} OFF'],
     ];
     final bars = s.bars.where((b) => b.value != null).toList();
 
@@ -100,6 +108,31 @@ class ReportService {
             headerCount: 0,
             border: pw.TableBorder(horizontalInside: pw.BorderSide(color: PdfColor.fromInt(paper.border.toARGB32()))),
           ),
+          if (r.aiReport != null) ...[
+            pw.SizedBox(height: 14),
+            pw.Container(
+              padding: const pw.EdgeInsets.all(10),
+              decoration: pw.BoxDecoration(
+                color: PdfColor.fromInt(paper.surfaceRaised.toARGB32()),
+                borderRadius: pw.BorderRadius.circular(8),
+                border: pw.Border.all(color: PdfColor.fromInt(paper.border.toARGB32())),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(tr('Raport AI de progres'), style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: deep)),
+                  pw.SizedBox(height: 2),
+                  pw.Text(r.aiReport!.headline, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
+                  pw.SizedBox(height: 3),
+                  pw.Text(r.aiReport!.summary, style: const pw.TextStyle(fontSize: 10)),
+                  for (final h in r.aiReport!.highlights) ...[
+                    pw.SizedBox(height: 2),
+                    pw.Text('• $h', style: const pw.TextStyle(fontSize: 10)),
+                  ],
+                ],
+              ),
+            ),
+          ],
           if (r.includeCharts && bars.length >= 2) ...[
             pw.SizedBox(height: 18),
             pw.Text(

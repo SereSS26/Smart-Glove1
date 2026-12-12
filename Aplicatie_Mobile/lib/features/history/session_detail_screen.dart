@@ -10,6 +10,7 @@ import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/db/models.dart';
+import '../../data/motor_state.dart';
 import '../../services/ai_progress_report.dart';
 import '../../services/export_service.dart';
 import '../../state/providers.dart';
@@ -102,6 +103,11 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
             final s = d.session;
             final duration = s.duration.inSeconds.clamp(1, 1 << 30);
             final alerts = d.events.where((e) => e.kind == EventKind.alert).toList();
+            final motorSummary = MotorStateStore.summarize(
+              ref.watch(motorStateProvider),
+              from: s.startedAt.subtract(const Duration(days: 7)),
+              to: s.startedAt.add(const Duration(days: 1)),
+            );
             final aiReport = AiProgressReportGenerator.generate(
               AiSessionContext(
                 threshold: threshold,
@@ -109,6 +115,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                 results: d.results,
                 previousSessions: d.previousSessions,
                 simulated: s.simulated,
+                motorSummary: motorSummary,
               ),
             );
             return ListView(
@@ -193,7 +200,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                 GradientButton(
                   label: tr(S.sendPdf),
                   icon: Symbols.send_rounded,
-                  onPressed: _busy || d.samples.isEmpty ? null : () => _run(() => ExportService.sharePdf(s, d.samples, d.events)),
+                  onPressed: _busy || d.samples.isEmpty ? null : () => _run(() => ExportService.sharePdf(s, d.samples, d.events, aiReport: aiReport)),
                 ),
                 const SizedBox(height: 10),
                 OutlineBigButton(

@@ -2,6 +2,7 @@ import '../core/format.dart';
 import '../core/tests.dart';
 import '../core/theme.dart';
 import '../data/db/models.dart';
+import '../data/motor_state.dart';
 import '../l10n/messages.dart';
 
 /// Direcția generală a progresului față de sesiunile anterioare.
@@ -41,6 +42,7 @@ class AiSessionContext {
     this.tookMeds,
     this.feeling,
     this.adherencePercent,
+    this.motorSummary,
   });
 
   final int threshold;
@@ -52,6 +54,7 @@ class AiSessionContext {
   final bool? tookMeds;
   final String? feeling;
   final int? adherencePercent;
+  final MotorStateSummary? motorSummary;
 }
 
 abstract final class AiProgressReportGenerator {
@@ -324,9 +327,12 @@ abstract final class AiProgressReportGenerator {
       }
     }
 
-    // 5. Context medicație / aderență.
+    // 5. Context medicație / aderență / stări ON-OFF.
     if (ctx.tookMeds == false) {
       items.add(tr('Ai notat că nu ai luat încă doza de azi — acest lucru poate influența valorile măsurate.'));
+    } else if (ctx.motorSummary != null && !ctx.motorSummary!.isEmpty && items.length < 3) {
+      final m = ctx.motorSummary!;
+      items.add(tr('Jurnal ON / OFF recent: {0} ON · {1} OFF.', [m.onCount, m.offCount]));
     } else if (ctx.adherencePercent != null && items.length < 3) {
       items.add(tr('Aderența recentă la programul de medicamente: {0} %.', [ctx.adherencePercent]));
     }

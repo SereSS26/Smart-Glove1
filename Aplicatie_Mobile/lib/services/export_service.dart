@@ -11,6 +11,7 @@ import '../core/format.dart';
 import '../core/strings.dart';
 import '../core/theme.dart';
 import '../data/db/models.dart';
+import 'ai_progress_report.dart';
 import 'share_origin.dart';
 
 /// Raportul PDF și datele CSV ale unei sesiuni, trimise prin meniul de partajare al telefonului.
@@ -43,15 +44,15 @@ class ExportService {
     );
   }
 
-  static Future<void> sharePdf(SessionRecord s, List<SampleRecord> samples, List<EventRecord> events) async {
-    final bytes = await buildPdf(s, samples, events);
+  static Future<void> sharePdf(SessionRecord s, List<SampleRecord> samples, List<EventRecord> events, {AiProgressReport? aiReport}) async {
+    final bytes = await buildPdf(s, samples, events, aiReport: aiReport);
     final file = await shareFile('raport_tremor_${Fmt.fileStamp(s.startedAt)}.pdf', bytes, 'application/pdf');
     await SharePlus.instance.share(
       ShareParams(files: [file], subject: tr('Raport tremor {0}', [Fmt.longDate(s.startedAt)]), sharePositionOrigin: shareOrigin()),
     );
   }
 
-  static Future<Uint8List> buildPdf(SessionRecord s, List<SampleRecord> samples, List<EventRecord> events) async {
+  static Future<Uint8List> buildPdf(SessionRecord s, List<SampleRecord> samples, List<EventRecord> events, {AiProgressReport? aiReport}) async {
     // Fontul aplicației, ca diacriticele să apară corect în PDF.
     final regular = pw.Font.ttf(await rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'));
     final bold = pw.Font.ttf(await rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf'));
@@ -102,6 +103,33 @@ class ExportService {
             ],
           ),
           pw.SizedBox(height: 18),
+          if (aiReport != null) ...[
+            pw.Container(
+              padding: const pw.EdgeInsets.all(12),
+              decoration: pw.BoxDecoration(
+                color: PdfColor.fromInt(paper.surfaceRaised.toARGB32()),
+                borderRadius: pw.BorderRadius.circular(8),
+                border: pw.Border.all(color: PdfColor.fromInt(paper.border.toARGB32())),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Text(tr('Raport AI de progres'), style: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: accent)),
+                  pw.SizedBox(height: 2),
+                  pw.Text(aiReport.headline, style: pw.TextStyle(fontSize: 13, fontWeight: pw.FontWeight.bold)),
+                  pw.SizedBox(height: 4),
+                  pw.Text(aiReport.summary, style: const pw.TextStyle(fontSize: 11)),
+                  for (final h in aiReport.highlights) ...[
+                    pw.SizedBox(height: 2),
+                    pw.Text('• $h', style: const pw.TextStyle(fontSize: 10)),
+                  ],
+                  pw.SizedBox(height: 4),
+                  pw.Text(aiReport.guidance, style: pw.TextStyle(fontSize: 10, color: muted)),
+                ],
+              ),
+            ),
+            pw.SizedBox(height: 16),
+          ],
           pw.Text('${S.indexOverTime} (0–100)', style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
           pw.SizedBox(height: 8),
           _chart(samples, s, accent, alertColor, muted),

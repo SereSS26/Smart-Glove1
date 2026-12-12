@@ -10,6 +10,8 @@ import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/db/models.dart';
+import '../../data/motor_state.dart';
+import '../../services/ai_progress_report.dart';
 import '../../services/history_stats.dart';
 import '../../services/report_service.dart';
 import '../../state/providers.dart';
@@ -105,6 +107,24 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _share(HistoryData d) async {
     final user = ref.read(authProvider);
     final meds = await ref.read(medicationRepositoryProvider).medications();
+    final threshold = ref.read(settingsProvider).alertThreshold;
+    final motorSummary = MotorStateStore.summarize(
+      ref.read(motorStateProvider),
+      from: d.stats.range.start,
+      to: d.stats.range.end,
+    );
+    final aiReport = d.sessions.isEmpty
+        ? null
+        : AiProgressReportGenerator.generate(
+            AiSessionContext(
+              threshold: threshold,
+              session: d.sessions.first,
+              previousSessions: d.sessions.skip(1).take(7).toList(),
+              simulated: ref.read(settingsProvider).demoMode,
+              adherencePercent: d.adherence,
+              motorSummary: motorSummary,
+            ),
+          );
     try {
       await ReportService.share([
         PeriodReport(
@@ -115,8 +135,10 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           tappingRate: d.tapping.isEmpty ? null : d.tapping.last,
           adherence: d.adherence,
           medications: [for (final m in meds) '${m.title} · ${m.doseShort} · ${m.times.join(', ')}'],
+          motorSummary: motorSummary,
+          aiReport: aiReport,
         ),
-      ], threshold: ref.read(settingsProvider).alertThreshold);
+      ], threshold: threshold);
     } catch (e) {
       showMessage(tr('Nu am putut face raportul: {0}', [e]));
     }

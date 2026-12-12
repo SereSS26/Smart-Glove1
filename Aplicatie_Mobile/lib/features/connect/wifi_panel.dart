@@ -138,6 +138,30 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
             ],
         ],
         const SizedBox(height: 16),
+        if (!connected) ...[
+          AppCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Icon(Symbols.auto_awesome_rounded, color: AppColors.accentDark, size: 24),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(tr('Conectare în 3 pași simpli'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  tr('1. Pornește mănușa pe baterie și las-o nemișcată 2 secunde.\n2. Asigură-te că telefonul și mănușa sunt pe același Wi-Fi (sau conectează-te la rețeaua „Manusa-XXXX”).\n3. Apasă „Caută mănușa în rețea” sau „Conectează direct”.'),
+                  style: TextStyle(fontSize: 15, height: 1.45, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         AppCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

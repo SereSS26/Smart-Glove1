@@ -9,6 +9,7 @@ import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/db/models.dart';
+import '../../data/motor_state.dart';
 import '../../services/ai_progress_report.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
@@ -109,6 +110,10 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
               .round();
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
     final simulated = ref.watch(settingsProvider.select((s) => s.demoMode));
+    final motorSummary = MotorStateStore.summarize(
+      ref.watch(motorStateProvider),
+      from: DateTime.now().subtract(const Duration(days: 7)),
+    );
     final aiReport = AiProgressReportGenerator.generate(
       AiSessionContext(
         threshold: threshold,
@@ -117,6 +122,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
         simulated: simulated,
         tookMeds: _tookMeds,
         feeling: _feeling,
+        motorSummary: motorSummary,
       ),
     );
 

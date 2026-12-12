@@ -12,6 +12,7 @@ import 'core/strings.dart';
 import 'l10n/language_picker.dart';
 import 'core/tests.dart';
 import 'core/theme.dart';
+import 'features/auth/biometric_lock_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/reset_password_screen.dart';
 import 'features/doctor/doctor_settings_screen.dart';
@@ -26,6 +27,7 @@ import 'features/onboarding/onboarding_screen.dart';
 import 'features/reminders/reminders_screen.dart';
 import 'features/settings/settings_screen.dart';
 import 'features/tests/test_runner_screen.dart';
+import 'services/biometric_auth.dart';
 import 'services/feedback.dart';
 import 'services/notification_service.dart';
 import 'services/share_inbox.dart';
@@ -75,6 +77,9 @@ class AuthGate extends ConsumerWidget {
     // Deschisă din linkul „Parolă nouă” din e-mail: întâi parola, apoi aplicația.
     if (ref.watch(passwordRecoveryProvider)) return const NewPasswordScreen();
     if (user == null) return const LoginScreen();
+    if (ref.watch(biometricEnabledProvider) && !ref.watch(biometricUnlockedProvider)) {
+      return const BiometricLockScreen();
+    }
     if (user.isDoctor) return const DoctorShell();
     return onboardingDone ? const PatientShell() : const OnboardingScreen();
   }

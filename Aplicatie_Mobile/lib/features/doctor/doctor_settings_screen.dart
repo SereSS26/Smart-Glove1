@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../app.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../l10n/language_picker.dart';
 import '../../l10n/messages.dart';
+import '../../services/biometric_auth.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import '../settings/account_widgets.dart';
@@ -88,6 +90,23 @@ class DoctorSettingsScreen extends ConsumerWidget {
         label(tr(S.appSection)),
         SettingsGroup(
           children: [
+            if (ref.watch(biometricSupportedProvider).value == true)
+              SwitchRow(
+                title: tr('Deblocare cu Face ID / amprentă'),
+                subtitle: tr('intrare rapidă și sigură fără să tastezi parola'),
+                value: ref.watch(biometricEnabledProvider),
+                onChanged: (v) async {
+                  if (v) {
+                    final ok = await ref.read(biometricServiceProvider).authenticate();
+                    if (!ok) {
+                      showMessage(tr('Nu s-a putut activa deblocarea biometrică.'));
+                      return;
+                    }
+                    ref.read(biometricUnlockedProvider.notifier).unlock();
+                  }
+                  await ref.read(biometricEnabledProvider.notifier).set(v);
+                },
+              ),
             NavRow(
               icon: Symbols.info_rounded,
               title: tr('Despre aplicație'),

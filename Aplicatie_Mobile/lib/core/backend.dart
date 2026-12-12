@@ -12,6 +12,11 @@ abstract final class Backend {
   static const publishableKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: 'sb_publishable_8zwHb9GLedyv3tfGXLry1g_ZDRGk-i_');
   static const _off = bool.fromEnvironment('SUPABASE_OFF');
 
+  /// Adresa HTTPS a serverului AI vocal în cloud (ex. Render/Railway), setată la build:
+  /// `--dart-define=VOICE_SERVER_URL=https://smart-glove-voice-ai.onrender.com`
+  static const voiceServerUrl = String.fromEnvironment('VOICE_SERVER_URL');
+  static bool get hasCloudVoiceServer => voiceServerUrl.startsWith('https://');
+
   static final bool enabled = !_off && url.isNotEmpty && publishableKey.isNotEmpty && !_inTests;
 
   static bool get _inTests {

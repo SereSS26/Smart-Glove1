@@ -20,6 +20,7 @@ import '../data/settings_store.dart';
 import '../data/simulated_glove.dart';
 import '../data/usb_glove.dart';
 import '../services/alert_monitor.dart';
+import '../services/biometric_auth.dart';
 import '../services/notification_service.dart';
 
 // Furnizate din main.dart, după ce sunt deschise.
@@ -50,11 +51,15 @@ class AuthNotifier extends Notifier<AppUser?> {
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
   Future<void> signIn(String email, String password, {bool remember = true}) async {
-    state = _attach(await _repo.signIn(email, password, remember: remember));
+    final user = await _repo.signIn(email, password, remember: remember);
+    ref.read(biometricUnlockedProvider.notifier).unlock();
+    state = _attach(user);
   }
 
   Future<void> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) async {
-    state = _attach(await _repo.signUp(name: name, age: age, diagnosis: diagnosis, email: email, password: password));
+    final user = await _repo.signUp(name: name, age: age, diagnosis: diagnosis, email: email, password: password);
+    ref.read(biometricUnlockedProvider.notifier).unlock();
+    state = _attach(user);
   }
 
   Future<void> sendResetLink(String email) => _repo.sendResetLink(email);
@@ -63,11 +68,13 @@ class AuthNotifier extends Notifier<AppUser?> {
   Future<void> setNewPassword(String password) async {
     final user = await _repo.setNewPassword(password);
     ref.read(passwordRecoveryProvider.notifier).done();
+    ref.read(biometricUnlockedProvider.notifier).unlock();
     state = _attach(user);
   }
 
   Future<void> signOut() async {
     await _repo.signOut();
+    ref.read(biometricUnlockedProvider.notifier).lock();
     state = _attach(null);
   }
 

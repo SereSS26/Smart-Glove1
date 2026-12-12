@@ -13,6 +13,7 @@ import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/medications.dart';
+import '../../data/motor_state.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import '../medications/scan_screen.dart';
@@ -21,6 +22,57 @@ import 'add_sheet.dart';
 import 'medication_form.dart';
 import 'reminder_edit_screen.dart';
 import '../../services/feedback.dart';
+
+class _MotorStateQuickCard extends ConsumerWidget {
+  const _MotorStateQuickCard();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
+    final entries = ref.watch(motorStateProvider);
+    final latest = entries.isEmpty ? null : entries.first;
+    final today = dayOf(DateTime.now());
+    final todayLatest = latest != null && dayOf(latest.at) == today ? latest : null;
+
+    Future<void> log(MotorStateKind kind) async {
+      Haptics.selection();
+      await ref.read(motorStateProvider.notifier).log(kind);
+      showMessage(tr('Stare notată: {0}', [kind.label]));
+    }
+
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: SectionLabel(tr('Stare ON / OFF'))),
+              if (todayLatest != null)
+                Text(
+                  '${todayLatest.kind.label} · ${Fmt.time(todayLatest.at)}',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accentDark),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ChoiceTiles<MotorStateKind?>(
+            height: 48,
+            options: [
+              Choice(MotorStateKind.on, MotorStateKind.on.label, icon: Symbols.check_circle_rounded),
+              Choice(MotorStateKind.off, MotorStateKind.off.label, icon: Symbols.pause_circle_rounded),
+              Choice(MotorStateKind.dyskinesia, MotorStateKind.dyskinesia.label, icon: Symbols.waves_rounded),
+            ],
+            selected: todayLatest?.kind,
+            onChanged: (v) {
+              if (v != null) log(v);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _QuickScanBar extends StatelessWidget {
   const _QuickScanBar({required this.onScanCode, required this.onScanPhoto});
@@ -187,6 +239,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
             onAction: _add,
           ),
         ),
+        const SizedBox(height: 12),
+        const _MotorStateQuickCard(),
       ];
     }
     final plan = d.plan(now);
@@ -222,6 +276,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
                 ],
               ),
       ),
+      const SizedBox(height: 12),
+      const _MotorStateQuickCard(),
       Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(tr('Medicamentele mele'))),
       if (d.meds.isEmpty)
         AppCard(

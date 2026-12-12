@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../app.dart';
 import '../../core/contract.dart';
 import '../../core/format.dart';
 import '../../core/glove_source.dart';
@@ -12,6 +13,7 @@ import '../../core/widgets.dart';
 import '../../data/settings_store.dart';
 import '../../l10n/language_picker.dart';
 import '../../l10n/messages.dart';
+import '../../services/biometric_auth.dart';
 import '../../services/feedback.dart';
 import '../../state/providers.dart';
 import '../../state/reminder_providers.dart';
@@ -143,6 +145,23 @@ class SettingsScreen extends ConsumerWidget {
         label(tr(S.appSection)),
         SettingsGroup(
           children: [
+            if (ref.watch(biometricSupportedProvider).value == true)
+              SwitchRow(
+                title: tr('Deblocare cu Face ID / amprentă'),
+                subtitle: tr('intrare rapidă și sigură fără să tastezi parola'),
+                value: ref.watch(biometricEnabledProvider),
+                onChanged: (v) async {
+                  if (v) {
+                    final ok = await ref.read(biometricServiceProvider).authenticate();
+                    if (!ok) {
+                      showMessage(tr('Nu s-a putut activa deblocarea biometrică.'));
+                      return;
+                    }
+                    ref.read(biometricUnlockedProvider.notifier).unlock();
+                  }
+                  await ref.read(biometricEnabledProvider.notifier).set(v);
+                },
+              ),
             SwitchRow(
               title: tr('Ghidare vocală în teste'),
               subtitle: tr('telefonul citește instrucțiunile cu voce'),

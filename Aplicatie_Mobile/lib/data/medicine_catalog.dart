@@ -153,4 +153,91 @@ abstract final class MedicineCatalog {
     }
     return null;
   }
+
+  /// Dicționar extins de denumiri comerciale și substanțe active (DCI) frecvente în Parkinson în România.
+  /// Folosit de parserul OCR pentru a corecta litere confundate de cameră (ex. 0/O, 1/l/I) și a recunoaște
+  /// cutii chiar și fără cod de bare în catalogul GTIN. Nu inventează doze, ore sau concentrații.
+  static const knownParkinsonNames = <String>[
+    'Madopar',
+    'Nakom',
+    'Sinemet',
+    'Stalevo',
+    'Duodopa',
+    'Isicom',
+    'Levodopa',
+    'Carbidopa',
+    'Benserazidă',
+    'Entacaponă',
+    'Comtan',
+    'Opicaponă',
+    'Ongentys',
+    'Azilect',
+    'Rasagilină',
+    'Selegilină',
+    'Jumex',
+    'Safinamidă',
+    'Xadago',
+    'Requip',
+    'Ropinirol',
+    'Mirapexin',
+    'Glepark',
+    'Pramipexol',
+    'Oprymea',
+    'Sifrol',
+    'Neupro',
+    'Rotigotină',
+    'Amantadină',
+    'Viregyt',
+    'PK-Merz',
+    'Romparkin',
+    'Trihexifenidil',
+    'Biperiden',
+    'Akineton',
+  ];
+
+  /// Încearcă potrivirea unui nume citit prin OCR (cu toleranță la 1 confuzie OCR, ex. Mad0par → Madopar).
+  static String? matchKnownParkinsonName(String raw) {
+    final cleaned = _norm(raw).replaceAll('0', 'o').replaceAll('1', 'i').replaceAll('5', 's');
+    if (cleaned.length < 5) return null;
+    for (final canonical in knownParkinsonNames) {
+      final target = _norm(canonical);
+      if (cleaned == target) return canonical;
+      if ((cleaned.length - target.length).abs() <= 1 && _levenshtein(cleaned, target) <= 1) {
+        return canonical;
+      }
+    }
+    return null;
+  }
+
+  static String _norm(String s) {
+    const from = 'ăâîșşțţĂÂÎȘŞȚŢ';
+    const to = 'aaissttAAISSTT';
+    final b = StringBuffer();
+    for (final r in s.runes) {
+      final c = String.fromCharCode(r);
+      final i = from.indexOf(c);
+      b.write(i >= 0 ? to[i] : c);
+    }
+    return b.toString().toLowerCase().trim();
+  }
+
+  static int _levenshtein(String a, String b) {
+    if (a == b) return 0;
+    final prev = List<int>.generate(b.length + 1, (i) => i);
+    final curr = List<int>.filled(b.length + 1, 0);
+    for (var i = 1; i <= a.length; i++) {
+      curr[0] = i;
+      for (var j = 1; j <= b.length; j++) {
+        final cost = a[i - 1] == b[j - 1] ? 0 : 1;
+        final del = prev[j] + 1;
+        final ins = curr[j - 1] + 1;
+        final sub = prev[j - 1] + cost;
+        curr[j] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
+      }
+      for (var j = 0; j <= b.length; j++) {
+        prev[j] = curr[j];
+      }
+    }
+    return prev[b.length];
+  }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 
+import '../core/backend.dart';
 import '../l10n/messages.dart';
 import '../data/wifi_finder.dart';
 
@@ -100,9 +101,12 @@ class VoiceApiClient {
   /// Portul pe care pornește serverul vocal (`voice_server/start_mac.sh`).
   static const port = 8000;
 
-  /// Găsește serverul vocal: întâi adresa din Setări, apoi orice calculator din rețeaua Wi-Fi a
-  /// telefonului care răspunde pe portul 8000 la `/health`. Întoarce adresa găsită sau null.
+  /// Găsește serverul vocal: întâi serverul cloud HTTPS (dacă e configurat), apoi adresa salvată,
+  /// apoi orice calculator din rețeaua Wi-Fi locală care răspunde pe portul 8000 la `/health`.
   Future<String?> findServer(String current) async {
+    if (Backend.hasCloudVoiceServer && await checkHealth(Backend.voiceServerUrl)) {
+      return _normalize(Backend.voiceServerUrl);
+    }
     if (await checkHealth(current)) return _normalize(current);
     for (final own in await WifiFinder.localIPv4()) {
       final hosts = WifiFinder.scanHosts(own);

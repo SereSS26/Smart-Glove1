@@ -1,0 +1,119 @@
+import 'dart:convert';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../l10n/messages.dart';
+import '../state/providers.dart';
+
+/// Starea motorie raportată rapid de pacient (corelată cu efectul medicației în Parkinson).
+enum MotorStateKind {
+  on('on', 'Bine (ON)'),
+  off('off', 'Rigid / Tremor (OFF)'),
+  dyskinesia('dyskinesia', 'Mișcări involuntare');
+
+  const MotorStateKind(this.id, this._label);
+  final String id;
+  final String _label;
+  String get label => tr(_label);
+
+  static MotorStateKind? byId(String id) {
+    for (final k in values) {
+      if (k.id == id) return k;
+    }
+    return null;
+  }
+}
+
+class MotorStateEntry {
+  const MotorStateEntry({required this.at, required this.kind});
+
+  final DateTime at;
+  final MotorStateKind kind;
+
+  Map<String, Object> toJson() => {'at': at.millisecondsSinceEpoch, 'kind': kind.id};
+
+  static MotorStateEntry? fromJson(Object? raw) {
+    if (raw is! Map) return null;
+    final ms = raw['at'];
+    final id = raw['kind'];
+    if (ms is! int || id is! String) return null;
+    final kind = MotorStateKind.byId(id);
+    if (kind == null) return null;
+    return MotorStateEntry(at: DateTime.fromMillisecondsSinceEpoch(ms), kind: kind);
+  }
+}
+
+class MotorStateSummary {
+  const MotorStateSummary({required this.onCount, required this.offCount, required this.dyskinesiaCount, this.latest});
+
+  final int onCount;
+  final int offCount;
+  final int dyskinesiaCount;
+  final MotorStateEntry? latest;
+
+  int get total => onCount + offCount + dyskinesiaCount;
+  bool get isEmpty => total == 0;
+}
+
+class MotorStateStore {
+  MotorStateStore(this._prefs, {required this.userId});
+
+  final SharedPreferences _prefs;
+  final String userId;
+
+  String get _key => 'motorStates.$userId';
+
+  List<MotorStateEntry> load() {
+    final raw = _prefs.getString(_key);
+    if (raw == null || raw.isEmpty) return const [];
+    try {
+      final list = jsonDecode(raw) as List<dynamic>;
+      return list.map(MotorStateEntry.fromJson).whereType<MotorStateEntry>().toList()..sort((a, b) => b.at.compareTo(a.at));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<List<MotorStateEntry>> add(MotorStateKind kind, {DateTime? at}) async {
+    final entry = MotorStateEntry(at: at ?? DateTime.now(), kind: kind);
+    final updated = [entry, ...load()].take(200).toList();
+    await _prefs.setString(_key, jsonEncode([for (final e in updated) e.toJson()]));
+    return updated;
+  }
+
+  static MotorStateSummary summarize(List<MotorStateEntry> entries, {DateTime? from, DateTime? to}) {
+    var on = 0, off = 0, dysk = 0;
+    MotorStateEntry? latest;
+    for (final e in entries) {
+      if (from != null && e.at.isBefore(from)) continue;
+      if (to != null && !e.at.isBefore(to)) continue;
+      latest ??= e;
+      switch (e.kind) {
+        case MotorStateKind.on:
+          on++;
+        case MotorStateKind.off:
+          off++;
+        case MotorStateKind.dyskinesia:
+          dysk++;
+      }
+    }
+    return MotorStateSummary(onCount: on, offCount: off, dyskinesiaCount: dysk, latest: latest);
+  }
+}
+
+class MotorStateNotifier extends Notifier<List<MotorStateEntry>> {
+  MotorStateStore get _store => MotorStateStore(ref.read(prefsProvider), userId: ref.read(authProvider)?.id ?? 'local');
+
+  @override
+  List<MotorStateEntry> build() {
+    ref.watch(authProvider);
+    return _store.load();
+  }
+
+  Future<void> log(MotorStateKind kind) async {
+    state = await _store.add(kind);
+  }
+}
+
+final motorStateProvider = NotifierProvider<MotorStateNotifier, List<MotorStateEntry>>(MotorStateNotifier.new);
