@@ -9,6 +9,10 @@ abstract final class Fmt {
 
   static String hz(double hz) => hz <= 0 ? '—' : decimal(hz);
 
+  /// Salutul după ora din zi, cu virgulă: deasupra numelui, pe ecranele de start.
+  static String greeting(DateTime now) =>
+      now.hour < 11 ? tr('Bună dimineața,') : (now.hour < 18 ? tr('Bună ziua,') : tr('Bună seara,'));
+
   /// Cantități de medicament: 1, ½, 1½, ¼, 2,5 → „1”, „½”, „1½”, „¼”, „2,5”.
   static String qty(double v) {
     final whole = v.floor();

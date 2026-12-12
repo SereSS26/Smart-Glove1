@@ -117,11 +117,11 @@ void main() {
         child: const MaterialApp(home: Scaffold(body: HistoryScreen())),
       ),
     );
-    for (var i = 0; i < 20 && find.text('Media indicelui').evaluate().isEmpty; i++) {
+    for (var i = 0; i < 20 && find.text('MEDIA SĂPTĂMÂNII').evaluate().isEmpty; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Media indicelui'), findsOneWidget);
+    expect(find.text('MEDIA SĂPTĂMÂNII'), findsOneWidget);
     expect(tester.takeException(), isNull);
     for (final p in ['Lună', 'Zi', 'Săptămână']) {
       await tester.tap(find.text(p));
@@ -131,7 +131,8 @@ void main() {
       }
       expect(tester.takeException(), isNull, reason: p);
     }
-    expect(find.text('Luna dintr-o privire'), findsNothing);
+    // Ultima perioadă aleasă e săptămâna: cardul principal o spune, iar sesiunile sunt grupate pe zile.
+    expect(find.text('MEDIA SĂPTĂMÂNII'), findsOneWidget);
     await tester.tap(find.byTooltip('Perioada anterioară'));
     for (var i = 0; i < 10; i++) {
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));

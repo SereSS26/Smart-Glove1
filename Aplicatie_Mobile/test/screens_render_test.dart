@@ -7,6 +7,8 @@ import 'package:manusa_app/core/theme.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/features/calibrate/calibrate_screen.dart';
 import 'package:manusa_app/features/connect/connect_screen.dart';
+import 'package:manusa_app/features/history/history_screen.dart';
+import 'package:manusa_app/features/live/live_screen.dart';
 import 'package:manusa_app/features/settings/info_screens.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -32,7 +34,14 @@ void main() {
     await loader.load();
   });
 
-  Future<void> pumpApp(WidgetTester tester, {required Brightness brightness, double textScale = 1}) async {
+  Future<void> pumpApp(
+    WidgetTester tester, {
+    required Brightness brightness,
+    double textScale = 1,
+    Size physicalSize = const Size(1080, 2400),
+    double pixelRatio = 2.625,
+    FakeViewPadding padding = FakeViewPadding.zero,
+  }) async {
     SharedPreferences.setMockInitialValues({
       'dataSource': 0,
       'onboardingDone': true,
@@ -41,8 +50,9 @@ void main() {
     });
     final prefs = await SharedPreferences.getInstance();
     final db = await tester.runAsync(() => AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi));
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 2.625;
+    tester.view.physicalSize = physicalSize;
+    tester.view.devicePixelRatio = pixelRatio;
+    tester.view.padding = padding;
     tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(() {
       tester.view.reset();
@@ -62,13 +72,45 @@ void main() {
       await pumpApp(tester, brightness: b);
       expect(tester.takeException(), isNull);
       expect(find.text('Pornește o sesiune'), findsOneWidget);
-      expect(find.text('Degete'.toUpperCase()), findsOneWidget);
+      // Tremorul și degetele stau într-un singur card, „Mâna ta acum”.
+      expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
+      expect(find.text('Degete'), findsOneWidget);
       expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, b);
       expect(AppColors.background, b == Brightness.dark ? AppPalette.dark.background : AppPalette.light.background);
       await tester.tap(find.text('Istoric').last);
       await tester.pump(const Duration(milliseconds: 500));
       await settleDb(tester);
       expect(tester.takeException(), isNull);
+    });
+  }
+
+  // Cerința lui Artur: pe Live se vede totul fără derulare, pe telefoanele obișnuite, cu textul la mărimea normală.
+  final phones = <String, (Size, double, FakeViewPadding)>{
+    'iPhone 14 Pro': (const Size(1179, 2556), 3, const FakeViewPadding(top: 59 * 3, bottom: 34 * 3)),
+    'Pixel 8': (const Size(1080, 2400), 2.625, const FakeViewPadding(top: 24 * 2.625, bottom: 24 * 2.625)),
+  };
+  for (final MapEntry(key: phone, value: (size, ratio, padding)) in phones.entries) {
+    testWidgets('Live încape fără derulare pe $phone', (tester) async {
+      await pumpApp(tester, brightness: Brightness.light, physicalSize: size, pixelRatio: ratio, padding: padding);
+      expect(tester.takeException(), isNull);
+      final scroll = tester.state<ScrollableState>(find.descendant(of: find.byType(LiveScreen), matching: find.byType(Scrollable)).first);
+      expect(scroll.position.maxScrollExtent, 0, reason: 'Pe $phone, Live trebuie să încapă pe ecran.');
+      expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
+    });
+  }
+
+  // La fel și Istoricul: perioada, cardul cu media, o observație și ultimele sesiuni, fără derulare.
+  for (final MapEntry(key: phone, value: (size, ratio, padding)) in phones.entries) {
+    testWidgets('Istoricul încape fără derulare pe $phone', (tester) async {
+      await pumpApp(tester, brightness: Brightness.light, physicalSize: size, pixelRatio: ratio, padding: padding);
+      await tester.tap(find.text('Istoric').last);
+      for (var i = 0; i < 20 && find.text('MEDIA SĂPTĂMÂNII').evaluate().isEmpty; i++) {
+        await settleDb(tester);
+      }
+      expect(find.text('MEDIA SĂPTĂMÂNII'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      final scroll = tester.state<ScrollableState>(find.descendant(of: find.byType(HistoryScreen), matching: find.byType(Scrollable)).first);
+      expect(scroll.position.maxScrollExtent, 0, reason: 'Pe $phone, Istoricul trebuie să încapă pe ecran.');
     });
   }
 

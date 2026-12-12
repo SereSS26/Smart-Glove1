@@ -88,7 +88,7 @@ void main() {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 50)));
           await tester.pump(const Duration(milliseconds: 50));
         }
-        expect(find.text('Bună, Ion'), findsOneWidget);
+        expect(find.text('Ion Popescu'), findsOneWidget);
         expect(find.text('Remindere'), findsWidgets);
         expect(tester.takeException(), isNull);
         // Închide aplicația, ca mănușa simulată să-și oprească ceasurile înainte de finalul testului.

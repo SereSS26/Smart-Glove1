@@ -8,10 +8,14 @@ import '../services/history_stats.dart';
 
 /// Calendarul lunii: fiecare zi colorată după media ei (ușor / moderat / puternic), cu ziua de azi conturată.
 class MonthHeatmap extends StatelessWidget {
-  const MonthHeatmap({super.key, required this.cells, required this.leadingBlanks});
+  const MonthHeatmap({super.key, required this.cells, required this.leadingBlanks, this.cellAspectRatio = 1.15, this.spacing = 6});
 
   final List<DayCell> cells;
   final int leadingBlanks;
+
+  /// Lățime / înălțime pentru o zi; mai mare = calendar mai scund.
+  final double cellAspectRatio;
+  final double spacing;
 
   static List<String> get _weekdays => Fmt.weekdayLabels(narrow: true);
 
@@ -19,33 +23,41 @@ class MonthHeatmap extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     final withData = cells.where((c) => c.value != null).length;
-    final items = <Widget>[
-      for (final w in _weekdays)
-        Center(
-          child: Text(
-            w,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted),
-          ),
-        ),
-      for (var i = 0; i < leadingBlanks; i++) const SizedBox.shrink(),
-      for (final c in cells) _cell(c),
-    ];
+    final items = <Widget>[for (var i = 0; i < leadingBlanks; i++) const SizedBox.shrink(), for (final c in cells) _cell(c)];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // Zilele săptămânii, pe un rând subțire deasupra calendarului (nu cât o căsuță întreagă).
+        ExcludeSemantics(
+          child: Row(
+            children: [
+              for (var i = 0; i < _weekdays.length; i++) ...[
+                if (i > 0) SizedBox(width: spacing),
+                Expanded(
+                  child: Text(
+                    _weekdays[i],
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
         Semantics(
           label: tr('Calendarul lunii: {0} zile cu date', [withData]),
           child: GridView.count(
             crossAxisCount: 7,
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            mainAxisSpacing: 6,
-            crossAxisSpacing: 6,
-            childAspectRatio: 1.15,
+            mainAxisSpacing: spacing,
+            crossAxisSpacing: spacing,
+            childAspectRatio: cellAspectRatio,
             children: items,
           ),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 14,
           runSpacing: 6,

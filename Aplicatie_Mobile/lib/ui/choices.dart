@@ -90,12 +90,22 @@ class ChoiceTiles<T> extends StatelessWidget {
 
 /// Comutator segmentat: o „pastilă” albă alunecă peste un fond roz pal (ex. Zi · Săptămână · Lună).
 class AppSegmented<T> extends StatelessWidget {
-  const AppSegmented({super.key, required this.options, required this.selected, required this.onChanged, this.height = 64});
+  const AppSegmented({
+    super.key,
+    required this.options,
+    required this.selected,
+    required this.onChanged,
+    this.height = 64,
+    this.minSegmentHeight = AppSizes.touchTarget,
+  });
 
   final List<Choice<T>> options;
   final T selected;
   final ValueChanged<T> onChanged;
   final double height;
+
+  /// Cel mai mic segment (implicit ținta de atingere a aplicației, 56).
+  final double minSegmentHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -151,7 +161,7 @@ class AppSegmented<T> extends StatelessWidget {
               onChanged(o.value);
             },
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: (height - 8).clamp(AppSizes.touchTarget, double.infinity)),
+              constraints: BoxConstraints(minHeight: (height - 8).clamp(minSegmentHeight, double.infinity)),
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),

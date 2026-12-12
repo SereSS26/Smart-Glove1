@@ -44,7 +44,7 @@ class _BarPainter extends CustomPainter {
   final int threshold;
 
   static const _left = 34.0;
-  static const _top = 26.0;
+  static const _top = 20.0;
   static const _bottomPad = 34.0;
 
   void _text(Canvas c, String s, Offset at, {double size = 14, Color? color, bool bold = false, TextAlign align = TextAlign.center}) {
@@ -78,7 +78,8 @@ class _BarPainter extends CustomPainter {
     final grid = Paint()
       ..color = AppColors.track
       ..strokeWidth = 1;
-    for (final v in [20, 40, 80]) {
+    // Pe un grafic scund, liniile 20 și 40 s-ar înghesui; rămân 40 și 80.
+    for (final v in [if (bottom - _top >= 100) 20, 40, 80]) {
       canvas.drawLine(Offset(_left, y(v.toDouble())), Offset(size.width, y(v.toDouble())), grid);
       _text(canvas, '$v', Offset(_left - 8, y(v.toDouble())), align: TextAlign.right);
     }

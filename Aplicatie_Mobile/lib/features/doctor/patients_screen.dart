@@ -14,8 +14,6 @@ import '../../ui/ui.dart';
 import '../settings/account_widgets.dart';
 import 'patient_detail_screen.dart';
 
-String greeting(DateTime now) => now.hour < 11 ? tr('Bună dimineața,') : (now.hour < 18 ? tr('Bună ziua,') : tr('Bună seara,'));
-
 /// Lista pacienților medicului: cei care necesită atenție primii, fiecare cu motivul.
 class PatientsScreen extends ConsumerStatefulWidget {
   const PatientsScreen({super.key});
@@ -92,7 +90,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(greeting(DateTime.now()), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+                  Text(Fmt.greeting(DateTime.now()), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
                   Text((largeText ? user?.shortName : user?.name) ?? '', style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
                 ],
               ),

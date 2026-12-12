@@ -1,0 +1,5 @@
+#run
+~/.platformio/penv/bin/python tools/usb_bridge.py
+
+#kill
+pkill -f usb_bridge.py

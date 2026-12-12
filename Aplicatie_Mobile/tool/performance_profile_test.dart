@@ -107,11 +107,11 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     print(
-      'PROFILE live_30_packets LiveScreen=${builds['LiveScreen'] ?? 0} GradientButton=${builds['GradientButton'] ?? 0} GloveCard=${builds['_GloveCard'] ?? 0} total_builds=${builds.values.fold<int>(0, (a, b) => a + b)}',
+      'PROFILE live_30_packets LiveScreen=${builds['LiveScreen'] ?? 0} GradientButton=${builds['GradientButton'] ?? 0} GlovePill=${builds['_GlovePill'] ?? 0} total_builds=${builds.values.fold<int>(0, (a, b) => a + b)}',
     );
     expect(builds['LiveScreen'] ?? 0, 0, reason: 'Containerul Live nu depinde de valorile fiecărui pachet.');
     expect(builds['GradientButton'] ?? 0, 0, reason: 'Butonul stabil nu se reconstruiește la 10 Hz.');
-    expect(builds['_GloveCard'] ?? 0, 0, reason: 'Conexiunea și bateria neschimbate nu provoacă rebuilduri.');
+    expect(builds['_GlovePill'] ?? 0, 0, reason: 'Conexiunea și bateria neschimbate nu provoacă rebuilduri.');
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,

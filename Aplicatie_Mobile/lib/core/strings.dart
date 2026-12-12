@@ -37,7 +37,6 @@ abstract final class S {
   static const calibrateNow = 'Calibrează acum';
   static const startSession = 'Pornește o sesiune';
   static const recordingNow = 'Înregistrare în curs';
-  static const connectFirst = 'Fără mănușă merge doar tapping-ul pe ecran.';
 
   // Sesiune
   static const recording = 'Înregistrare';
