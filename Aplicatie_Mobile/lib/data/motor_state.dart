@@ -8,14 +8,18 @@ import '../state/providers.dart';
 
 /// Starea motorie raportată rapid de pacient (corelată cu efectul medicației în Parkinson).
 enum MotorStateKind {
-  on('on', 'Bine (ON)'),
-  off('off', 'Rigid / Tremor (OFF)'),
-  dyskinesia('dyskinesia', 'Mișcări involuntare');
+  on('on', 'Bine (ON)', 'Bine', 'ON'),
+  off('off', 'Rigid / Tremor (OFF)', 'Rigid', 'OFF'),
+  dyskinesia('dyskinesia', 'Mișcări involuntare', 'Mișcări', '');
 
-  const MotorStateKind(this.id, this._label);
+  const MotorStateKind(this.id, this._label, this._shortLabel, this.tag);
   final String id;
   final String _label;
+  final String _shortLabel;
+  final String tag;
+
   String get label => tr(_label);
+  String get shortLabel => tr(_shortLabel);
 
   static MotorStateKind? byId(String id) {
     for (final k in values) {

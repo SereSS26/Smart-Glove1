@@ -323,32 +323,23 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        BackHeader(title: tr('Tremor vocal (AI)'), subtitle: tr('Analiză acustică · 5 secunde')),
-        const SizedBox(height: 18),
+        BackHeader(title: tr('Voce AI'), subtitle: tr('5 secunde · fără mănușă')),
+        const SizedBox(height: 20),
         AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(14)),
-                    child: Icon(Symbols.mic_rounded, color: AppColors.accentDark, size: 28),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Text(tr('Cum faci testul'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                  ),
-                ],
+              Container(
+                width: 84,
+                height: 84,
+                decoration: BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
+                child: Icon(Symbols.mic_rounded, color: AppColors.accentDark, size: 44),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
               Text(
-                tr(
-                  '1. Așază-te într-un loc liniștit și ține telefonul la ~20 cm de gură.\n2. După numărătoare, spune vocala „Aaaa” pe un ton constant timp de 5 secunde.\n3. Modelul AI analizează stabilitatea vocii (jitter, shimmer, HNR).',
-                ),
-                style: const TextStyle(fontSize: 17, height: 1.45),
+                tr('Spune „Aaaa” constant timp de 5 secunde, într-un loc liniștit.'),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, height: 1.35),
               ),
             ],
           ),
@@ -364,7 +355,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
           ),
         ],
         const Spacer(),
-        GradientButton(label: tr('Încep testul vocal'), icon: Symbols.mic_rounded, onPressed: _begin),
+        GradientButton(label: tr('Începe'), icon: Symbols.mic_rounded, onPressed: _begin),
       ],
     );
   }
@@ -542,13 +533,26 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
         const SizedBox(height: 12),
         AiReportCard(report: aiReport),
         const SizedBox(height: 12),
-        MetricGrid(
-          children: [
-            MetricTile(label: 'Jitter', value: '${res.jitterPct.toStringAsFixed(2)} %', sub: tr('instabilitate frecvență')),
-            MetricTile(label: 'Shimmer', value: '${res.shimmerPct.toStringAsFixed(2)} %', sub: tr('instabilitate amplitudine')),
-            MetricTile(label: 'HNR', value: tr('{0} dB', [res.hnrDb.toStringAsFixed(1)]), sub: tr('claritate armonică')),
-            MetricTile(label: tr('Pitch (F0)'), value: tr('{0} Hz', [res.f0Hz.round()]), sub: tr('frecvență fundamentală')),
-          ],
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 10),
+              title: Text(tr('Detalii tehnice'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              children: [
+                MetricGrid(
+                  children: [
+                    MetricTile(label: 'Jitter', value: '${res.jitterPct.toStringAsFixed(2)} %', sub: tr('instabilitate frecvență')),
+                    MetricTile(label: 'Shimmer', value: '${res.shimmerPct.toStringAsFixed(2)} %', sub: tr('instabilitate amplitudine')),
+                    MetricTile(label: 'HNR', value: tr('{0} dB', [res.hnrDb.toStringAsFixed(1)]), sub: tr('claritate armonică')),
+                    MetricTile(label: tr('Pitch (F0)'), value: tr('{0} Hz', [res.f0Hz.round()]), sub: tr('frecvență fundamentală')),
+                  ],
+                ),
+              ],
+            ),
+          ),
         ),
         const SizedBox(height: 18),
         GradientButton(

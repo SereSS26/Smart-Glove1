@@ -87,7 +87,14 @@ class TestPickerScreen extends ConsumerWidget {
             _TestGrid(
               tiles: [
                 for (final t in tests)
-                  _TestTile(icon: testIcon(t), title: t.title, seconds: t.seconds, enabled: connected || !t.needsGlove, onTap: () => run([t])),
+                  _TestTile(
+                    icon: testIcon(t),
+                    title: t.title,
+                    seconds: t.seconds,
+                    noGlove: !t.needsGlove,
+                    enabled: connected || !t.needsGlove,
+                    onTap: () => run([t]),
+                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -164,18 +171,9 @@ class _AssessmentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(999)),
-              child: Text(tr('recomandat zilnic'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: white)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          Text(tr('Evaluare completă'), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: white, height: 1.15)),
+          Text(tr('Evaluare completă'), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800, color: white, height: 1.15)),
           const SizedBox(height: 4),
-          Text(tr('4 teste · aproximativ 3 minute'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: soft)),
+          Text(tr('4 teste · 3 min'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: soft)),
           if (average != null) ...[
             const SizedBox(height: 8),
             Text(
@@ -214,53 +212,57 @@ class _AssessmentCard extends StatelessWidget {
   }
 }
 
-/// Plăcile testelor, câte trei pe rând (două pe ecrane înguste sau cu text mărit), toate la aceeași înălțime.
+/// Plăcile testelor, câte două pe rând (aerisite, ușor de atins și fără cuvinte tăiate).
 class _TestGrid extends StatelessWidget {
   const _TestGrid({required this.tiles});
   final List<Widget> tiles;
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, c) {
-        final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
-        final perRow = c.maxWidth < 340 || largeText ? 2 : 3;
-        const gap = 8.0;
-        return Column(
-          children: [
-            for (var start = 0; start < tiles.length; start += perRow) ...[
-              if (start > 0) const SizedBox(height: gap),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = start; i < start + perRow; i++) ...[
-                      if (i > start) const SizedBox(width: gap),
-                      Expanded(child: i < tiles.length ? tiles[i] : const SizedBox()),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
-        );
-      },
+    const perRow = 2;
+    const gap = 10.0;
+    return Column(
+      children: [
+        for (var start = 0; start < tiles.length; start += perRow) ...[
+          if (start > 0) const SizedBox(height: gap),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = start; i < start + perRow; i++) ...[
+                  if (i > start) const SizedBox(width: gap),
+                  Expanded(child: i < tiles.length ? tiles[i] : const SizedBox()),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }
 
-/// Un test: iconița, numele și durata. Estompat când are nevoie de mănușă și ea nu e conectată.
+/// Un test: iconița, numele scurt și durata. Estompat când are nevoie de mănușă și ea nu e conectată.
 class _TestTile extends StatelessWidget {
-  const _TestTile({required this.icon, required this.title, required this.seconds, required this.enabled, required this.onTap});
+  const _TestTile({
+    required this.icon,
+    required this.title,
+    required this.seconds,
+    required this.enabled,
+    required this.onTap,
+    this.noGlove = false,
+  });
 
   final IconData icon;
   final String title;
   final int seconds;
   final bool enabled;
+  final bool noGlove;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final tr = translationsOf(context);
     return Semantics(
       button: true,
       label: '$title, $seconds s',
@@ -276,21 +278,28 @@ class _TestTile extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(13)),
-                      child: Icon(icon, color: AppColors.accentDark),
+                    Row(
+                      children: [
+                        Container(
+                          width: 42,
+                          height: 42,
+                          decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(13)),
+                          child: Icon(icon, color: AppColors.accentDark),
+                        ),
+                        const Spacer(),
+                        Text('$seconds s', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMuted, fontFeatures: tabular)),
+                      ],
                     ),
-                    const SizedBox(height: 8),
-                    Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.2)),
-                    const Spacer(),
-                    const SizedBox(height: 4),
-                    Text('$seconds s', style: TextStyle(fontSize: 14, color: AppColors.textMuted, fontFeatures: tabular)),
+                    const SizedBox(height: 10),
+                    Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, height: 1.2)),
+                    if (noGlove) ...[
+                      const SizedBox(height: 3),
+                      Text(tr('fără mănușă'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.okFg)),
+                    ],
                   ],
                 ),
               ),

@@ -40,22 +40,22 @@ class MultimodalProfile {
     return MultimodalProfile(
       axes: [
         MultimodalAxis(
-          label: tr('Stabilitate\ntremor'),
+          label: tr('Tremor'),
           current: _invertIndex(tremorAvg),
           previous: _invertIndex(previousTremorAvg),
         ),
         MultimodalAxis(
-          label: tr('Dexteritate\ndegete'),
+          label: tr('Degete'),
           current: _tappingScore(tappingRate),
           previous: _tappingScore(previousTappingRate),
         ),
         MultimodalAxis(
-          label: tr('Control fin\nspirală'),
+          label: tr('Spirală'),
           current: _invertIndex(spiralIndex),
           previous: _invertIndex(previousSpiralIndex),
         ),
         MultimodalAxis(
-          label: tr('Stabilitate\nvoce AI'),
+          label: tr('Voce'),
           current: _invertIndex(voiceIndex),
           previous: _invertIndex(previousVoiceIndex),
         ),
@@ -75,21 +75,21 @@ class MultimodalProfile {
     return MultimodalProfile(
       axes: [
         MultimodalAxis(
-          label: tr('Stabilitate\ntremor'),
+          label: tr('Tremor'),
           current: _invertIndex(tremorAvg),
           previous: _invertIndex(previousTremorAvg),
         ),
         MultimodalAxis(
-          label: tr('Dexteritate\ntapping'),
+          label: tr('Tapping'),
           current: _tappingScore(tappingRate),
           previous: _tappingScore(previousTappingRate),
         ),
         MultimodalAxis(
-          label: tr('Aderență\nmedicație'),
+          label: tr('Medicație'),
           current: adherencePercent?.clamp(0.0, 100.0).toDouble(),
         ),
         MultimodalAxis(
-          label: tr('Timp sub\nprag'),
+          label: tr('Sub prag'),
           current: overThresholdPercent == null ? null : (100.0 - overThresholdPercent).clamp(0.0, 100.0).toDouble(),
         ),
       ],
@@ -210,7 +210,7 @@ class MultimodalRadarChart extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Wrap(
           alignment: WrapAlignment.center,
           spacing: 16,
@@ -221,36 +221,9 @@ class MultimodalRadarChart extends StatelessWidget {
           ],
         ),
         const SizedBox(height: 8),
-        // Grilă compactă 2x2 cu valorile exacte pe fiecare axă.
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final axis in profile.axes)
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceRaised,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.cardBorder),
-                ),
-                child: Text(
-                  axis.current == null
-                      ? '${axis.label.replaceAll('\n', ' ')}: —'
-                      : '${axis.label.replaceAll('\n', ' ')}: ${axis.current!.round()}',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: axis.current == null ? AppColors.textMuted : AppColors.text,
-                    fontFeatures: tabular,
-                  ),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 8),
         Text(
-          tr('Scor 0–100 (mai mare = stabilitate mai bună). Indicator orientativ, nu diagnostic medical.'),
+          tr('Scor 0–100 (mai mare = mai stabil). Indicator orientativ.'),
+          textAlign: TextAlign.center,
           style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.3),
         ),
       ],
@@ -332,10 +305,25 @@ class _RadarPainter extends CustomPainter {
       canvas.drawLine(center, outer, gridPaint);
 
       final labelPos = pointAt(i, 1.42);
+      final val = axes[i].current;
+      final scoreText = val == null ? '—' : '${val.round()}';
       final tp = TextPainter(
         text: TextSpan(
-          text: axes[i].label,
-          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: AppColors.text, height: 1.15),
+          children: [
+            TextSpan(
+              text: '${axes[i].label}\n',
+              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.2),
+            ),
+            TextSpan(
+              text: scoreText,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: val == null ? AppColors.textMuted : AppColors.accentDark,
+                height: 1.2,
+              ),
+            ),
+          ],
         ),
         textAlign: TextAlign.center,
         textDirection: textDirection,

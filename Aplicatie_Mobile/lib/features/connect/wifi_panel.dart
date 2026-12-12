@@ -99,15 +99,14 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
         const SizedBox(height: 14),
         OutlineBigButton(
           icon: Symbols.wifi_find_rounded,
-          title: _searching ? tr('Caut în rețea…') : tr('Caută mănușa în rețea'),
-          subtitle: tr('telefonul și mănușa trebuie să fie în aceeași rețea'),
+          title: _searching ? tr('Caut mănușa…') : tr('Caută mănușa'),
           onPressed: _searching ? null : _search,
         ),
         if (_found != null) ...[
           const SizedBox(height: 12),
           if (_found!.isEmpty)
             Text(
-              tr('Nicio mănușă nu a răspuns. Verifică dacă mănușa e pornită și pusă pe Wi-Fi. În emulator, scrie adresa de mână.'),
+              tr('Nicio mănușă găsită. Verifică dacă e pornită și pe același Wi-Fi.'),
               style: TextStyle(fontSize: 16, color: AppColors.textMuted),
             )
           else
@@ -130,86 +129,57 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
               const SizedBox(height: 10),
             ],
         ],
-        const SizedBox(height: 16),
-        if (!connected) ...[
-          AppCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+        const SizedBox(height: 12),
+        OutlineBigButton(
+          icon: Symbols.wifi_tethering_rounded,
+          title: tr('Conectare directă'),
+          subtitle: tr('rețea „Manusa-XXXX” · parolă {0}', [WifiFinder.apPassword]),
+          onPressed: () => _use(WifiFinder.apHost, name: tr('Mănușa (direct)')),
+        ),
+        const SizedBox(height: 14),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 12),
+              leading: Icon(Symbols.tune_rounded, color: AppColors.accentDark),
+              title: Text(tr('Opțiuni avansate și ajutor'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               children: [
-                Row(
-                  children: [
-                    Icon(Symbols.auto_awesome_rounded, color: AppColors.accentDark, size: 24),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(tr('Conectare în 3 pași simpli'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                    ),
-                  ],
+                if (!connected) ...[
+                  Text(
+                    tr('1. Pornește mănușa și las-o nemișcată 2 secunde.\n2. Conectează telefonul la același Wi-Fi (sau la „Manusa-XXXX”).\n3. Apasă „Caută mănușa” sau „Conectare directă”.'),
+                    style: TextStyle(fontSize: 15, height: 1.45, color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (connected) ...[const WifiSetupCard(), const SizedBox(height: 14)],
+                Align(alignment: AlignmentDirectional.centerStart, child: SectionLabel(tr('Adresa IP manuală'))),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _address,
+                  // TextInputType.url afișează punctul „.” pe iOS indiferent de limba tastaturii (RO/FR/DE/HU).
+                  keyboardType: TextInputType.url,
+                  textDirection: TextDirection.ltr,
+                  style: const TextStyle(fontSize: 18),
+                  decoration: InputDecoration(hintText: tr('ex. 192.168.1.37')),
                 ),
                 const SizedBox(height: 10),
-                Text(
-                  tr('1. Pornește mănușa pe baterie și las-o nemișcată 2 secunde.\n2. Asigură-te că telefonul și mănușa sunt pe același Wi-Fi (sau conectează-te la rețeaua „Manusa-XXXX”).\n3. Apasă „Caută mănușa în rețea” sau „Conectează direct”.'),
-                  style: TextStyle(fontSize: 15, height: 1.45, color: AppColors.textMuted),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(54)),
+                  onPressed: () {
+                    if (!WifiFinder.isValidHost(_address.text)) {
+                      showMessage(tr('Adresa nu e bună. Scrie-o ca în exemplu: 192.168.1.37'));
+                      return;
+                    }
+                    _use(_address.text);
+                  },
+                  child: Text(tr('Folosește')),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 12),
-        ],
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Icon(Symbols.router_rounded, color: AppColors.accentDark, size: 26),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(tr('Conectare directă (fără laptop)'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                tr('Dacă mănușa nu găsește un Wi-Fi salvat, își pornește propria rețea „Manusa-XXXX” (parolă: {0}). Conectează telefonul la ea și apasă mai jos.', [WifiFinder.apPassword]),
-                style: TextStyle(fontSize: 15, height: 1.35, color: AppColors.textMuted),
-              ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () => _use(WifiFinder.apHost, name: tr('Mănușa (direct)')),
-                icon: const Icon(Symbols.wifi_tethering_rounded),
-                label: Text(tr('Conectează direct ({0})', [WifiFinder.apHost])),
-              ),
-            ],
-          ),
-        ),
-        if (connected) ...[const SizedBox(height: 16), const WifiSetupCard()],
-        const SizedBox(height: 16),
-        SectionLabel(tr('Adresa scrisă de mână')),
-        const SizedBox(height: 8),
-        TextField(
-          controller: _address,
-          // TextInputType.url afișează punctul „.” pe iOS indiferent de limba tastaturii (RO/FR/DE/HU).
-          keyboardType: TextInputType.url,
-          textDirection: TextDirection.ltr,
-          style: const TextStyle(fontSize: 18),
-          decoration: InputDecoration(hintText: tr('ex. 192.168.1.37')),
-        ),
-        const SizedBox(height: 10),
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(56)),
-          onPressed: () {
-            if (!WifiFinder.isValidHost(_address.text)) {
-              showMessage(tr('Adresa nu e bună. Scrie-o ca în exemplu: 192.168.1.37'));
-              return;
-            }
-            _use(_address.text);
-          },
-          child: Text(tr('Folosește')),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          tr('Adresa o vezi în monitorul serial al mănușii, pe rândul „Wi-Fi conectat”.'),
-          style: TextStyle(fontSize: 15, color: AppColors.textMuted),
         ),
       ],
     );

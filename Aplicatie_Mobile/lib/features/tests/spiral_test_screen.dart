@@ -315,19 +315,32 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
         const SizedBox(height: 12),
         AiReportCard(report: aiReport),
         const SizedBox(height: 12),
-        MetricGrid(
-          children: [
-            MetricTile(
-              label: tr('Deviație radială'),
-              value: '${res.radialErrorPct.toStringAsFixed(1)} %',
-              sub: tr('față de spirala ideală'),
+        AppCard(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(bottom: 10),
+              title: Text(tr('Detalii tehnice'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              children: [
+                MetricGrid(
+                  children: [
+                    MetricTile(
+                      label: tr('Deviație radială'),
+                      value: '${res.radialErrorPct.toStringAsFixed(1)} %',
+                      sub: tr('față de spirala ideală'),
+                    ),
+                    MetricTile(
+                      label: tr('Oscilație tremor'),
+                      value: '${res.oscillationPct.toStringAsFixed(2)} %',
+                      sub: res.tremorFreqHz > 0 ? tr('{0} Hz detectați', [Fmt.hz(res.tremorFreqHz)]) : tr('trasare lină'),
+                    ),
+                  ],
+                ),
+              ],
             ),
-            MetricTile(
-              label: tr('Oscilație tremor'),
-              value: '${res.oscillationPct.toStringAsFixed(2)} %',
-              sub: res.tremorFreqHz > 0 ? tr('{0} Hz detectați', [Fmt.hz(res.tremorFreqHz)]) : tr('trasare lină'),
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 18),
         GradientButton(

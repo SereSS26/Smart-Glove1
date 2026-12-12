@@ -186,19 +186,16 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               SwitchRow(
                 title: tr('Medicamente'),
-                subtitle: tr('la ora fiecărei doze, cu „Am luat” și „Amână”'),
                 value: remPrefs.meds,
                 onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(meds: v)),
               ),
               SwitchRow(
                 title: tr('Testul zilnic'),
-                subtitle: tr('la ora din reminderul de test'),
                 value: remPrefs.tests,
                 onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(tests: v)),
               ),
               SwitchRow(
                 title: tr('Stoc mic'),
-                subtitle: tr('când un medicament mai ajunge pentru puține zile'),
                 value: remPrefs.stock,
                 onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(stock: v)),
               ),
@@ -210,12 +207,12 @@ class SettingsScreen extends ConsumerWidget {
           children: [
             if (ref.watch(biometricSupportedProvider).value == true)
               SwitchRow(
-                title: tr('Deblocare cu Face ID / amprentă'),
-                subtitle: tr('intrare rapidă și sigură fără să tastezi parola'),
+                title: tr('Face ID / amprentă'),
                 value: ref.watch(biometricEnabledProvider),
                 onChanged: (v) async {
                   if (v) {
                     final ok = await ref.read(biometricServiceProvider).authenticate();
+                    if (!context.mounted) return;
                     if (!ok) {
                       showMessage(tr('Nu s-a putut activa deblocarea biometrică.'));
                       return;
@@ -226,22 +223,20 @@ class SettingsScreen extends ConsumerWidget {
                 },
               ),
             SwitchRow(
-              title: tr('Ghidare vocală în teste'),
-              subtitle: tr('telefonul citește instrucțiunile cu voce'),
+              title: tr('Ghidare vocală'),
               value: ref.watch(voiceGuideEnabledProvider),
               onChanged: (v) => ref.read(voiceGuideEnabledProvider.notifier).set(v),
             ),
             SwitchRow(
-              title: tr('Vibrație pe telefon'),
-              subtitle: tr('un puls scurt al telefonului confirmă apăsarea'),
+              title: tr('Vibrație'),
               value: ref.watch(hapticsProvider),
               onChanged: (v) => ref.read(hapticsProvider.notifier).set(v),
             ),
             NavRow(
               icon: Symbols.emergency_rounded,
-              title: tr('Contact de urgență (SOS)'),
+              title: tr('Contact SOS'),
               subtitle: sosContact == null
-                  ? tr('neconfigurat · alertă automată la șoc brusc')
+                  ? tr('Neconfigurat')
                   : [if (sosContact.name.isNotEmpty) sosContact.name, if (sosContact.phone.isNotEmpty) sosContact.phone].join(' · '),
               onTap: () => _editEmergencyContact(context, ref),
             ),
@@ -249,7 +244,6 @@ class SettingsScreen extends ConsumerWidget {
             NavRow(
               icon: Symbols.info_rounded,
               title: tr(S.about),
-              subtitle: tr(S.notMedicalDevice),
               onTap: () => _open(context, const AboutScreen()),
             ),
           ],

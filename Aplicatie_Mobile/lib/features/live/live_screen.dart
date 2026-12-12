@@ -241,15 +241,7 @@ class _HandNowCard extends ConsumerWidget {
           const SizedBox(height: 14),
           Divider(height: 1, thickness: 1, color: AppColors.divider),
           const SizedBox(height: 14),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(child: Text(tr(S.fingers), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-              const SizedBox(width: 12),
-              Text(tr(S.bendPercent), style: muted),
-            ],
-          ),
+          Text(tr(S.fingers), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
           const SizedBox(height: 4),
           if (p != null && !calibrated) ...[
             const SizedBox(height: 4),

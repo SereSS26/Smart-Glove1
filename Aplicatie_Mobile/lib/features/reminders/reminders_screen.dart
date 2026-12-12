@@ -44,62 +44,83 @@ class _MotorStateQuickCard extends ConsumerWidget {
     }
 
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
-              Expanded(child: SectionLabel(tr('Stare ON / OFF'))),
+              Expanded(child: SectionLabel(tr('Cum te simți acum?'))),
               if (todayLatest != null)
-                Text(
-                  '${todayLatest.kind.label} · ${Fmt.time(todayLatest.at)}',
-                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.accentDark),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(999)),
+                  child: Text(
+                    '${todayLatest.kind.shortLabel} · ${Fmt.time(todayLatest.at)}',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+                  ),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Row(
             children: [
               for (final (i, opt) in [
-                (MotorStateKind.on, Symbols.check_circle_rounded),
-                (MotorStateKind.off, Symbols.pause_circle_rounded),
-                (MotorStateKind.dyskinesia, Symbols.waves_rounded),
+                (MotorStateKind.on, Symbols.check_circle_rounded, AppColors.okBg, AppColors.okFg, AppColors.ok),
+                (MotorStateKind.off, Symbols.pause_circle_rounded, AppColors.warningBg, AppColors.warningFg, AppColors.amber),
+                (MotorStateKind.dyskinesia, Symbols.waves_rounded, AppColors.accentSoft, AppColors.accentDark, AppColors.accent),
               ].indexed) ...[
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
-                  child: Material(
-                    color: todayLatest?.kind == opt.$1 ? AppColors.accentSoft : AppColors.surfaceRaised,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      side: BorderSide(color: todayLatest?.kind == opt.$1 ? AppColors.accent : AppColors.border),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () => log(opt.$1),
-                      child: SizedBox(
-                        height: 48,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(opt.$2, size: 18, color: todayLatest?.kind == opt.$1 ? AppColors.accentDark : AppColors.textMuted),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                opt.$1.label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w800,
-                                  color: todayLatest?.kind == opt.$1 ? AppColors.accentDark : AppColors.text,
-                                ),
+                  child: Builder(
+                    builder: (_) {
+                      final selected = todayLatest?.kind == opt.$1;
+                      return Material(
+                        color: selected ? opt.$3 : AppColors.surfaceRaised,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                          side: BorderSide(color: selected ? opt.$5 : AppColors.border, width: selected ? 1.8 : 1),
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        child: InkWell(
+                          onTap: () => log(opt.$1),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(minHeight: 74),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(opt.$2, size: 24, color: selected ? opt.$4 : opt.$5),
+                                  const SizedBox(height: 5),
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      opt.$1.shortLabel,
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.w800,
+                                        color: selected ? opt.$4 : AppColors.text,
+                                      ),
+                                    ),
+                                  ),
+                                  if (opt.$1.tag.isNotEmpty)
+                                    Text(
+                                      opt.$1.tag,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: selected ? opt.$4 : AppColors.textMuted,
+                                      ),
+                                    ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -127,7 +148,7 @@ class _QuickScanBar extends StatelessWidget {
         final qrBtn = OutlinedButton.icon(
           onPressed: onScanCode,
           icon: const Icon(Symbols.qr_code_scanner_rounded),
-          label: Text(tr('Scanează QR / cod'), textAlign: TextAlign.center),
+          label: Text(tr('Scanează'), textAlign: TextAlign.center),
         );
         final photoBtn = OutlinedButton.icon(
           onPressed: onScanPhoto,
