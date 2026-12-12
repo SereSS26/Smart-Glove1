@@ -121,19 +121,22 @@ class BackHeader extends StatelessWidget {
     return Row(
       children: [
         if (showBack) ...[
-          SizedBox(
-            width: AppSizes.touchTarget,
-            height: AppSizes.touchTarget,
-            child: Material(
-              color: AppColors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(16),
-                side: BorderSide(color: AppColors.border),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(16),
-                onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                child: Icon(Icons.arrow_back_rounded, size: 26, color: AppColors.text, semanticLabel: tr('Înapoi')),
+          DecoratedBox(
+            decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), boxShadow: AppShadows.card),
+            child: SizedBox(
+              width: AppSizes.touchTarget,
+              height: AppSizes.touchTarget,
+              child: Material(
+                color: AppColors.surface,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  side: BorderSide(color: AppColors.cardBorder),
+                ),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                  child: Icon(Icons.arrow_back_rounded, size: 24, color: AppColors.text, semanticLabel: tr('Înapoi')),
+                ),
               ),
             ),
           ),
@@ -178,8 +181,8 @@ class OutlineBigButton extends StatelessWidget {
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-        padding: const EdgeInsets.fromLTRB(10, 8, 16, 8),
-        side: BorderSide(color: AppColors.border, width: 2),
+        padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
+        side: BorderSide(color: AppColors.borderStrong, width: 1.4),
         backgroundColor: AppColors.surface,
         foregroundColor: AppColors.text,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),

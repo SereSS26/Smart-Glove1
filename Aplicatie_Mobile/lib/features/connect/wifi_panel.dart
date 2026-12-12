@@ -138,6 +138,35 @@ class _WifiPanelState extends ConsumerState<WifiPanel> {
             ],
         ],
         const SizedBox(height: 16),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Icon(Symbols.router_rounded, color: AppColors.accentDark, size: 26),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(tr('Conectare directă (fără laptop)'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                tr('Dacă mănușa nu găsește un Wi-Fi salvat, își pornește propria rețea „Manusa-XXXX” (parolă: {0}). Conectează telefonul la ea și apasă mai jos.', [WifiFinder.apPassword]),
+                style: TextStyle(fontSize: 15, height: 1.35, color: AppColors.textMuted),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () => _use(WifiFinder.apHost, name: tr('Mănușa (direct)')),
+                icon: const Icon(Symbols.wifi_tethering_rounded),
+                label: Text(tr('Conectează direct ({0})', [WifiFinder.apHost])),
+              ),
+            ],
+          ),
+        ),
+        if (connected) ...[const SizedBox(height: 16), const WifiSetupCard()],
+        const SizedBox(height: 16),
         SectionLabel(tr('Adresa scrisă de mână')),
         const SizedBox(height: 8),
         Row(
@@ -209,9 +238,9 @@ class _WifiSetupCardState extends ConsumerState<WifiSetupCard> {
     if (ok) {
       _password.clear();
       FocusScope.of(context).unfocus();
-      showMessage(tr('Am trimis rețeaua mănușii. Adresa ei apare în monitorul serial.'));
+      showMessage(tr('Am trimis rețeaua mănușii. Se va reconecta automat la ea.'));
     } else {
-      showMessage(tr('Mănușa nu e legată prin USB.'));
+      showMessage(tr('Mănușa nu este conectată.'));
     }
   }
 

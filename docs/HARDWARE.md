@@ -20,7 +20,7 @@ Firmware-ul aplicației este `src/glove.cpp`, mediul PlatformIO `glove`:
 
 Firmware-ul trimite 10 pachete pe secundă prin USB și Wi-Fi. Bluetooth este opțional (`GLOVE_BLE=1`), iar versiunea implicită folosește `GLOVE_BLE=0`.
 
-- **Wi-Fi, Android/iPhone instalat:** telefonul și mănușa în aceeași rețea, TCP 8765. Descoperire UDP 8766: `MANUSA?` → `MANUSA <nume> <ip>`. Rețeaua se salvează prin USB cu `W <ssid>;<parolă>` sau din ecranul de configurare Wi-Fi.
+- **Wi-Fi, Android/iPhone instalat:** telefonul și mănușa în aceeași rețea, TCP 8765. Descoperire UDP 8766: `MANUSA?` → `MANUSA <nume> <ip>`. Dacă nu există o rețea salvată sau aceasta nu răspunde în 12 s, mănușa pornește automat propria rețea Wi-Fi (Access Point) `Manusa-XXXX` (parolă `manusa1234`, IP `192.168.4.1`), la care telefonul se poate conecta direct fără router și fără laptop. Rețeaua Wi-Fi salvată se poate seta direct din aplicație (în ecranul de conectare Wi-Fi) sau prin USB cu `W <ssid>;<parolă>`.
 - **USB, Android:** puntea `tools/usb_bridge.py` pe calculator, cu `adb reverse`. iPhone nu folosește această punte.
 - **Browser, inclusiv Safari pe iPhone:** modul Demo și funcțiile contului/istoricului; browserul nu poate deschide legătura TCP/UDP directă a mănușii. Pentru senzori se folosește aplicația instalată.
 

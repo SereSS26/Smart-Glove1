@@ -91,7 +91,11 @@ void main() {
       );
       expect(
         authMessage(sb.AuthWeakPasswordException(message: 'weak', statusCode: '422', reasons: const [])),
-        'Parola trebuie să aibă cel puțin 6 caractere.',
+        'Parola trebuie să aibă cel puțin 8 caractere.',
+      );
+      expect(
+        authMessage(sb.AuthApiException('Internal detail should stay hidden', statusCode: '500', code: 'unexpected_failure')),
+        'Nu a mers. Încearcă din nou.',
       );
     });
   });

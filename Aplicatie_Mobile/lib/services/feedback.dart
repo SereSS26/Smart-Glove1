@@ -24,44 +24,138 @@ abstract final class Haptics {
   }
 }
 
-/// Citește cu voce instrucțiunile testelor (opțional, din Setări › Aspect).
+/// Alege cea mai naturală voce disponibilă pe dispozitiv (Premium / Enhanced / Neural / Network)
+/// pentru limba activă, evitând vocile robotice compacte.
+Map<String, String>? pickBestHumanVoice(List<dynamic> rawVoices, String languageCode) {
+  final lang = languageCode.toLowerCase();
+  const warmNames = [
+    'ioana',
+    'samantha',
+    'ava',
+    'zoe',
+    'allison',
+    'amelie',
+    'thomas',
+    'anna',
+    'petra',
+    'tunde',
+    'mariska',
+    'kyoko',
+    'o-ren',
+    'tingting',
+    'majed',
+    'maged',
+  ];
+  const roboticHints = ['compact', 'eloquence', 'espeak', 'novelty', 'zarvox', 'trinoids', 'whisper', 'albert', 'bad news'];
+
+  Map<String, String>? best;
+  var bestScore = -10000;
+
+  for (final item in rawVoices) {
+    if (item is! Map) continue;
+    final name = (item['name'] ?? '').toString();
+    final locale = (item['locale'] ?? '').toString();
+    final id = (item['identifier'] ?? '').toString();
+    if (name.isEmpty || locale.isEmpty) continue;
+    final normLocale = locale.toLowerCase().replaceAll('_', '-');
+    if (normLocale != lang && !normLocale.startsWith('$lang-')) continue;
+
+    final hay = '$name $id ${item['quality'] ?? ''}'.toLowerCase();
+    var score = 0;
+    if (hay.contains('premium') || hay.contains('siri')) score += 100;
+    if (hay.contains('enhanced') || hay.contains('neural') || hay.contains('wavenet') || hay.contains('natural') || hay.contains('studio')) {
+      score += 75;
+    }
+    if (hay.contains('network')) score += 45;
+    if (warmNames.any(hay.contains)) score += 25;
+    if (roboticHints.any(hay.contains)) score -= 50;
+    if (normLocale == '$lang-$lang' || normLocale == 'en-us' || normLocale == 'zh-cn') score += 5;
+
+    if (score > bestScore) {
+      bestScore = score;
+      best = {'name': name, 'locale': locale};
+    }
+  }
+  return best;
+}
+
+/// Citește cu voce caldă și naturală instrucțiunile testelor (opțional, din Setări).
 class VoiceGuide {
   VoiceGuide(this.enabled);
   final bool enabled;
   FlutterTts? _tts;
+  final Map<String, Map<String, String>?> _voiceCache = {};
+  String? _activeLang;
+
+  static const _languageTags = {
+    'zh': 'zh-CN',
+    'en': 'en-US',
+    'ar': 'ar-SA',
+    'ja': 'ja-JP',
+    'hu': 'hu-HU',
+    'fr': 'fr-FR',
+    'de': 'de-DE',
+    'ro': 'ro-RO',
+  };
+
+  /// Adaugă pauze naturale de respirație pentru un ritm uman, mai puțin robotic.
+  static String humanizeText(String text) =>
+      text.replaceAll(' · ', ', ').replaceAll(':', ', ').replaceAll(RegExp(r'\s+'), ' ').trim();
+
+  Future<void> _configureLanguage(String lang) async {
+    if (_activeLang == lang) return;
+    final tts = _tts!;
+    final tag = _languageTags[lang] ?? 'ro-RO';
+    await tts.setLanguage(tag);
+    if (!_voiceCache.containsKey(lang)) {
+      try {
+        final voices = await tts.getVoices;
+        _voiceCache[lang] = voices is List ? pickBestHumanVoice(voices, lang) : null;
+      } catch (_) {
+        _voiceCache[lang] = null;
+      }
+    }
+    final picked = _voiceCache[lang];
+    if (picked != null) {
+      try {
+        await tts.setVoice(picked);
+      } catch (_) {}
+    }
+    _activeLang = lang;
+  }
 
   Future<void> say(String text) async {
     if (!enabled) return;
+    final spoken = humanizeText(text);
+    if (spoken.isEmpty) return;
     try {
       if (_tts == null) {
         _tts = FlutterTts();
         if (defaultTargetPlatform == TargetPlatform.iOS) {
-          // Pe iPhone, după testul vocal sesiunea audio e pe „înregistrare”: fără asta, vocea ar ieși
-          // încet, în difuzorul de ureche, sau s-ar opri când telefonul e pe silențios.
+          // Modul spokenAudio oferă un timbru clar, cald și plin prin difuzorul principal pe iPhone.
           await _tts!.setSharedInstance(true);
-          await _tts!.setIosAudioCategory(IosTextToSpeechAudioCategory.playAndRecord, [
-            IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
-            IosTextToSpeechAudioCategoryOptions.allowBluetooth,
-            IosTextToSpeechAudioCategoryOptions.mixWithOthers,
-          ]);
+          await _tts!.setIosAudioCategory(
+            IosTextToSpeechAudioCategory.playback,
+            [
+              IosTextToSpeechAudioCategoryOptions.defaultToSpeaker,
+              IosTextToSpeechAudioCategoryOptions.allowBluetooth,
+              IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
+              IosTextToSpeechAudioCategoryOptions.duckOthers,
+            ],
+            IosTextToSpeechAudioMode.spokenAudio,
+          );
+          await _tts!.setSpeechRate(0.47);
+        } else {
+          await _tts!.setSpeechRate(0.49);
         }
-        await _tts!.setSpeechRate(0.45);
+        await _tts!.setPitch(1.02);
+        await _tts!.setVolume(1.0);
       }
       await _tts!.stop();
-      final tag = {
-        'zh': 'zh-CN',
-        'en': 'en-US',
-        'ar': 'ar-SA',
-        'ja': 'ja-JP',
-        'hu': 'hu-HU',
-        'fr': 'fr-FR',
-        'de': 'de-DE',
-        'ro': 'ro-RO',
-      }[UiMessages.language]!;
-      await _tts!.setLanguage(tag);
-      await _tts!.speak(text);
+      await _configureLanguage(UiMessages.language);
+      await _tts!.speak(spoken);
     } catch (_) {
-      // Fără voce (telefon fără română instalată sau teste): instrucțiunile rămân pe ecran.
+      // Fără voce (telefon fără limba instalată sau teste): instrucțiunile rămân pe ecran.
     }
   }
 

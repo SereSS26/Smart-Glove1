@@ -54,7 +54,7 @@ class ChoiceTiles<T> extends StatelessWidget {
         color: on ? AppColors.accentSoft : AppColors.surfaceRaised,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: on ? AppColors.accent : AppColors.border, width: 2),
+          side: BorderSide(color: on ? AppColors.accent : AppColors.border, width: on ? 2 : 1.4),
         ),
         child: InkWell(
           customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -242,7 +242,8 @@ class _StepButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.square(AppSizes.touchTarget),
           padding: EdgeInsets.zero,
-          side: BorderSide(color: AppColors.border, width: 2),
+          backgroundColor: AppColors.surfaceRaised,
+          side: BorderSide(color: AppColors.borderStrong, width: 1.4),
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           foregroundColor: AppColors.accentDark,
         ),

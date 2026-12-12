@@ -22,7 +22,7 @@
 		<key>NSBluetoothAlwaysUsageDescription</key>
 		<string>Aplicația folosește Bluetooth ca să primească datele de la mănușă.</string>
 		<key>NSCameraUsageDescription</key>
-		<string>Camera se folosește ca să fotografiezi rețeta; textul se citește pe telefon.</string>
+		<string>Camera se folosește pentru a fotografia rețeta, cutia de medicament sau codul QR/DataMatrix/de bare; citirea se face local pe telefon.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Alegi din galerie poza unei rețete, ca aplicația să citească medicamentele.</string>
 		<key>NSMicrophoneUsageDescription</key>

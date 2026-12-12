@@ -1,6 +1,7 @@
 /// Piesele de interfață ale aplicației (sistemul de design din `PLAN_INTERFATA.md`).
 library;
 
+export 'ai_report_card.dart';
 export 'choices.dart';
 export 'gradient_button.dart';
 export 'live_hand.dart';

@@ -8,7 +8,7 @@ abstract final class S {
   static const tabLive = 'Live';
   static const tabHistory = 'Istoric';
   static const tabSettings = 'Setări';
-  static const tabReminders = 'Remindere';
+  static const tabReminders = 'Notificări';
   static const tabPatients = 'Pacienți';
   static const tabReports = 'Rapoarte';
   static const logout = 'Ieși din cont';

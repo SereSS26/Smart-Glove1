@@ -41,7 +41,6 @@ class ManusaApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(settingsProvider.select((s) => s.themeMode));
     Haptics.enabled = ref.watch(hapticsProvider);
     return MaterialApp(
       title: S.appTitle,
@@ -50,22 +49,14 @@ class ManusaApp extends ConsumerWidget {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: themeMode,
+      themeMode: ThemeMode.light,
       themeAnimationDuration: Duration.zero,
       scaffoldMessengerKey: _messengerKey,
       builder: (context, child) {
-        final brightness = switch (themeMode) {
-          ThemeMode.light => Brightness.light,
-          ThemeMode.dark => Brightness.dark,
-          ThemeMode.system => MediaQuery.platformBrightnessOf(context),
-        };
-        AppColors.use(brightness);
-        // La schimbarea temei se reconstruiește tot ecranul, ca toate culorile să se actualizeze.
+        AppColors.use(Brightness.light);
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          // Iconițele din bara de stare (ora, bateria) se văd pe ambele teme.
-          value: brightness == Brightness.dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
-          child: KeyedSubtree(key: ValueKey(brightness), child: child!),
+          value: SystemUiOverlayStyle.dark,
+          child: child!,
         );
       },
       home: const AuthGate(),
@@ -251,37 +242,43 @@ class _PatientShellState extends ConsumerState<PatientShell> {
           ),
         ),
       ),
-      bottomNavigationBar: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: NavigationBar(
-            height: 80 + 64 * (textScale - 1).clamp(0, 1.5),
-            selectedIndex: tab,
-            onDestinationSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
-            destinations: [
-              NavigationDestination(
-                icon: Icon(Symbols.ecg_heart_rounded),
-                selectedIcon: Icon(Symbols.ecg_heart_rounded, fill: 1),
-                label: tr(S.tabLive),
-              ),
-              NavigationDestination(
-                icon: Icon(Symbols.bar_chart_rounded),
-                selectedIcon: Icon(Symbols.bar_chart_rounded, fill: 1),
-                label: tr(S.tabHistory),
-              ),
-              NavigationDestination(
-                icon: Icon(Symbols.notifications_rounded),
-                selectedIcon: Icon(Symbols.notifications_rounded, fill: 1),
-                label: largeText ? tr('Doze') : tr(S.tabReminders),
-                tooltip: tr(S.tabReminders),
-              ),
-              NavigationDestination(
-                icon: Icon(Symbols.tune_rounded),
-                selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
-                label: tr(S.tabSettings),
-              ),
-            ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.divider)),
+        ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: NavigationBar(
+              height: 80 + 64 * (textScale - 1).clamp(0, 1.5),
+              selectedIndex: tab,
+              onDestinationSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
+              destinations: [
+                NavigationDestination(
+                  icon: Icon(Symbols.ecg_heart_rounded),
+                  selectedIcon: Icon(Symbols.ecg_heart_rounded, fill: 1),
+                  label: tr(S.tabLive),
+                ),
+                NavigationDestination(
+                  icon: Icon(Symbols.bar_chart_rounded),
+                  selectedIcon: Icon(Symbols.bar_chart_rounded, fill: 1),
+                  label: tr(S.tabHistory),
+                ),
+                NavigationDestination(
+                  icon: Icon(Symbols.notifications_rounded),
+                  selectedIcon: Icon(Symbols.notifications_rounded, fill: 1),
+                  label: largeText ? tr('Doze') : tr(S.tabReminders),
+                  tooltip: tr(S.tabReminders),
+                ),
+                NavigationDestination(
+                  icon: Icon(Symbols.tune_rounded),
+                  selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
+                  label: tr(S.tabSettings),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -330,26 +327,32 @@ class _DoctorShellState extends ConsumerState<DoctorShell> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _tab,
-        onDestinationSelected: (i) => setState(() => _tab = i),
-        destinations: [
-          NavigationDestination(
-            icon: Icon(Symbols.group_rounded),
-            selectedIcon: Icon(Symbols.group_rounded, fill: 1),
-            label: tr(S.tabPatients),
-          ),
-          NavigationDestination(
-            icon: Icon(Symbols.description_rounded),
-            selectedIcon: Icon(Symbols.description_rounded, fill: 1),
-            label: tr(S.tabReports),
-          ),
-          NavigationDestination(
-            icon: Icon(Symbols.tune_rounded),
-            selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
-            label: tr(S.tabSettings),
-          ),
-        ],
+      bottomNavigationBar: DecoratedBox(
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          border: Border(top: BorderSide(color: AppColors.divider)),
+        ),
+        child: NavigationBar(
+          selectedIndex: _tab,
+          onDestinationSelected: (i) => setState(() => _tab = i),
+          destinations: [
+            NavigationDestination(
+              icon: Icon(Symbols.group_rounded),
+              selectedIcon: Icon(Symbols.group_rounded, fill: 1),
+              label: tr(S.tabPatients),
+            ),
+            NavigationDestination(
+              icon: Icon(Symbols.description_rounded),
+              selectedIcon: Icon(Symbols.description_rounded, fill: 1),
+              label: tr(S.tabReports),
+            ),
+            NavigationDestination(
+              icon: Icon(Symbols.tune_rounded),
+              selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
+              label: tr(S.tabSettings),
+            ),
+          ],
+        ),
       ),
     );
   }

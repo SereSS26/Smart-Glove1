@@ -10,6 +10,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Microfon pentru testul vocal AI -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Cameră pentru scanarea cutiilor, codurilor QR/DataMatrix/bare și a rețetelor -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Notificările de alertă -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Reminderele de medicamente: la ora exactă și din nou după repornirea telefonului -->

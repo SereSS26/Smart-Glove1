@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
@@ -45,6 +46,26 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _pick(ImageSource source) async {
     if (_reading) return;
+    if (!kIsWeb && source == ImageSource.camera) {
+      try {
+        final status = await Permission.camera.request();
+        if (!status.isGranted) {
+          if (mounted) {
+            setState(() {
+              _error = status.isPermanentlyDenied
+                  ? tr('Camera este blocată din setările telefonului. Permite accesul la cameră pentru a fotografia cutia sau codul.')
+                  : tr('Este nevoie de permisiunea pentru cameră ca să fotografiezi cutia, codul QR sau rețeta.');
+            });
+            if (status.isPermanentlyDenied) {
+              showMessage(tr('Deschide Setările telefonului pentru a permite camera.'), actionLabel: tr('Setări'), onAction: openAppSettings);
+            }
+          }
+          return;
+        }
+      } catch (_) {
+        // În medii fără plugin nativ de permisiuni (ex. teste), lăsăm image_picker să continue.
+      }
+    }
     setState(() {
       _reading = true;
       _error = null;
@@ -66,20 +87,21 @@ class _ScanScreenState extends State<ScanScreen> {
       _error = null;
     });
     List<ParsedMed> found = [];
+    List<String> scannedCodes = [];
     String text = '';
     bool unclear = false;
     bool unknownCode = false;
     var origin = _package ? tr('fotografia cutiei') : tr('fotografia rețetei');
     try {
-      if (_package) {
-        List<String> codes = [];
-        try {
-          codes = await (widget.codeReader ?? readImageCodes)(path);
-        } catch (_) {
-          /* OCR remains a real fallback. */
-        }
+      // Citim coduri QR, DataMatrix și coduri de bare pe ambele fluxuri (cutie și rețetă).
+      try {
+        scannedCodes = await (widget.codeReader ?? readImageCodes)(path);
+      } catch (_) {
+        /* OCR remains a real fallback. */
+      }
+      if (scannedCodes.isNotEmpty) {
         final identities = <String, MedicineIdentity>{};
-        for (final code in codes) {
+        for (final code in scannedCodes) {
           final identity = MedicineCatalog.byCode(code) ?? MedicineCatalog.byCim(code);
           if (identity != null) identities[identity.gtin] = identity;
         }
@@ -91,7 +113,7 @@ class _ScanScreenState extends State<ScanScreen> {
           found = [identities.values.single.toParsedMed()];
           origin = tr('codul cutiei · catalog local');
         } else {
-          unknownCode = codes.isNotEmpty;
+          unknownCode = true;
         }
       }
       if (found.isEmpty) {
@@ -114,8 +136,9 @@ class _ScanScreenState extends State<ScanScreen> {
     }
     if (!mounted) return;
     if (found.isEmpty || unclear) {
-      if (unknownCode) {
-        showMessage(tr('Codul nu este în catalogul local. Verifică textul citit sau fotografiază denumirea de pe cutie.'));
+      if (unknownCode && scannedCodes.isNotEmpty) {
+        final shown = scannedCodes.first.length > 48 ? '${scannedCodes.first.substring(0, 48)}…' : scannedCodes.first;
+        showMessage(tr('Cod citit ({0}), dar nu este în catalogul local. Fotografiază numele de pe cutie sau scrie-l manual.', [shown]));
       } else if (unclear) {
         showMessage(tr('Poza nu este suficient de clară. Nu am identificat sigur un medicament.'));
       }

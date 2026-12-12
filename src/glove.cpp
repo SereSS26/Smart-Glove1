@@ -267,32 +267,59 @@ void runCommand(uint8_t code, uint8_t value) {
 volatile bool blePending = false;
 volatile uint8_t bleCode = 0, bleValue = 0;
 
-// ---- Wi-Fi ----
+// ---- Wi-Fi (STA + fallback automat în mod Access Point, fără cablu/laptop) ----
 char gloveName[16];
+const char *AP_PASS = "manusa1234";
+const uint32_t WIFI_CONNECT_TIMEOUT_MS = 12000;
 WiFiServer tcpServer(8765);
 WiFiClient tcpClient;
 WiFiUDP udp;
-bool wifiStarted = false;
+bool wifiHasCreds = false;
 bool wifiAnnounced = false;
+bool apActive = false;
+bool serverStarted = false;
+uint32_t wifiConnectStartMs = 0;
+
+void ensureServers() {
+  if (serverStarted) return;
+  tcpServer.begin();
+  tcpServer.setNoDelay(true);
+  udp.begin(8766);
+  serverStarted = true;
+}
+
+void startApMode() {
+  if (apActive) return;
+  WiFi.mode(wifiHasCreds ? WIFI_AP_STA : WIFI_AP);
+  WiFi.softAP(gloveName, AP_PASS);
+  apActive = true;
+  ensureServers();
+  Serial.printf("# Wi-Fi direct (AP) pornit: retea=%s, parola=%s, IP=%s, port=8765\n",
+                gloveName, AP_PASS, WiFi.softAPIP().toString().c_str());
+}
 
 void startWifi() {
   prefs.begin("wifi", true);
   String ssid = prefs.getString("ssid", "");
   String pass = prefs.getString("pass", "");
   prefs.end();
-  if (ssid.length() == 0) {
-    Serial.println("# Wi-Fi: nicio retea salvata. Trimite: W <retea>;<parola>");
+  wifiHasCreds = ssid.length() > 0;
+  wifiAnnounced = false;
+  if (!wifiHasCreds) {
+    Serial.println("# Wi-Fi: nicio retea salvata. Pornesc reteaua proprie a manusii (AP).");
+    startApMode();
     return;
   }
+  apActive = false;
+  wifiConnectStartMs = millis();
+  WiFi.softAPdisconnect(true);
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(gloveName);
   WiFi.begin(ssid.c_str(), pass.c_str());
-  wifiStarted = true;
-  wifiAnnounced = false;
   Serial.printf("# Wi-Fi: ma conectez la %s\n", ssid.c_str());
 }
 
-// „W <rețea>;<parolă>”: salvează rețeaua și se reconectează.
+// „W <rețea>;<parolă>”: salvează rețeaua și se reconectează (fără nume = revine la modul AP).
 void saveWifi(const char *arg) {
   const char *sep = strchr(arg, ';');
   if (!sep) {
@@ -306,7 +333,17 @@ void saveWifi(const char *arg) {
   prefs.putString("ssid", ssid);
   prefs.putString("pass", pass);
   prefs.end();
-  Serial.printf("# Wi-Fi: retea salvata (%s)\n", ssid.c_str());
+  if (tcpClient && tcpClient.connected()) {
+    tcpClient.println("# Wi-Fi salvat");
+    tcpClient.flush();
+    delay(50);
+    tcpClient.stop();
+  }
+  if (ssid.length() == 0) {
+    Serial.println("# Wi-Fi: reteaua salvata a fost stearsa -> mod AP");
+  } else {
+    Serial.printf("# Wi-Fi: retea salvata (%s)\n", ssid.c_str());
+  }
   WiFi.disconnect(true);
   delay(100);
   startWifi();
@@ -322,18 +359,27 @@ char tcpBuf[96];
 int tcpLen = 0;
 
 void loopWifi() {
-  if (!wifiStarted) return;
-  if (WiFi.status() != WL_CONNECTED) {
-    wifiAnnounced = false;
-    return;
+  if (wifiHasCreds && WiFi.status() == WL_CONNECTED) {
+    if (!wifiAnnounced) {
+      if (apActive && (!tcpClient || !tcpClient.connected())) {
+        WiFi.softAPdisconnect(true);
+        WiFi.mode(WIFI_STA);
+        apActive = false;
+      }
+      ensureServers();
+      Serial.printf("# Wi-Fi conectat: %s, portul 8765 (%s)\n", WiFi.localIP().toString().c_str(), gloveName);
+      wifiAnnounced = true;
+    }
+  } else {
+    if (wifiAnnounced) {
+      wifiAnnounced = false;
+      wifiConnectStartMs = millis();
+    }
+    if (!apActive && (!wifiHasCreds || (uint32_t)(millis() - wifiConnectStartMs) >= WIFI_CONNECT_TIMEOUT_MS)) {
+      startApMode();
+    }
   }
-  if (!wifiAnnounced) {
-    tcpServer.begin();
-    tcpServer.setNoDelay(true);
-    udp.begin(8766);
-    Serial.printf("# Wi-Fi conectat: %s, portul 8765 (%s)\n", WiFi.localIP().toString().c_str(), gloveName);
-    wifiAnnounced = true;
-  }
+  if (!serverStarted) return;
   // O singură aplicație odată; una nouă o înlocuiește pe cea veche.
   WiFiClient incoming = tcpServer.accept();
   if (incoming) {
@@ -354,14 +400,18 @@ void loopWifi() {
     }
     if (tcpLen < (int)sizeof(tcpBuf) - 1) tcpBuf[tcpLen++] = c;
   }
-  // Căutarea din aplicație: răspunde cu numele și adresa.
+  // Căutarea din aplicație: răspunde cu numele și adresa interfeței potrivite (AP sau STA).
   if (udp.parsePacket() > 0) {
     char q[16];
     int n = udp.read(q, sizeof(q) - 1);
     q[n > 0 ? n : 0] = 0;
     if (strncmp(q, "MANUSA?", 7) == 0) {
-      udp.beginPacket(udp.remoteIP(), udp.remotePort());
-      udp.printf("MANUSA %s %s", gloveName, WiFi.localIP().toString().c_str());
+      IPAddress remote = udp.remoteIP();
+      IPAddress apIp = WiFi.softAPIP();
+      bool fromAp = apActive && remote[0] == apIp[0] && remote[1] == apIp[1] && remote[2] == apIp[2];
+      IPAddress replyIp = fromAp ? apIp : (WiFi.status() == WL_CONNECTED ? WiFi.localIP() : apIp);
+      udp.beginPacket(remote, udp.remotePort());
+      udp.printf("MANUSA %s %s", gloveName, replyIp.toString().c_str());
       udp.endPacket();
     }
   }

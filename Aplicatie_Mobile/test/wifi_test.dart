@@ -45,8 +45,11 @@ void main() {
     await server.close();
   });
 
-  test('adresa scrisă de mână trebuie să fie IPv4', () {
+  test('adresa scrisă de mână trebuie să fie IPv4, iar adresa AP directă este validă', () {
     expect(WifiFinder.isValidHost(' 192.168.1.37 '), isTrue);
+    expect(WifiFinder.isValidHost(WifiFinder.apHost), isTrue);
+    expect(WifiFinder.isPrivate(WifiFinder.apHost), isTrue);
+    expect(WifiFinder.apPassword.length, greaterThanOrEqualTo(8));
     expect(WifiFinder.isValidHost('192.168.1'), isFalse);
     expect(WifiFinder.isValidHost('manusa.local'), isFalse);
   });

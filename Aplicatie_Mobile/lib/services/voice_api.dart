@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import '../l10n/messages.dart';
 import '../data/wifi_finder.dart';
 
-/// Rezultatul analizei vocale întors de serverul FastAPI.
+/// Rezultatul analizei vocale întors de serverul AI.
 class VoiceAnalysisResult {
   const VoiceAnalysisResult({
     required this.voiceTremorIndex,
@@ -18,6 +18,10 @@ class VoiceAnalysisResult {
     required this.f0Hz,
     required this.durationSec,
     required this.model,
+    this.vocalTremorHz = 0.0,
+    this.cppDb = 0.0,
+    this.f0TremorPct = 0.0,
+    this.recordingQuality = 'good',
   });
 
   final int voiceTremorIndex;
@@ -29,6 +33,10 @@ class VoiceAnalysisResult {
   final double f0Hz;
   final double durationSec;
   final String model;
+  final double vocalTremorHz;
+  final double cppDb;
+  final double f0TremorPct;
+  final String recordingQuality;
 
   factory VoiceAnalysisResult.fromJson(Map<String, dynamic> json) {
     final m = (json['metrics'] as Map<String, dynamic>?) ?? const {};
@@ -42,6 +50,10 @@ class VoiceAnalysisResult {
       f0Hz: (m['f0_hz'] as num?)?.toDouble() ?? 0.0,
       durationSec: (m['duration_sec'] as num?)?.toDouble() ?? 0.0,
       model: (json['model'] as String?) ?? 'unknown',
+      vocalTremorHz: (m['vocal_tremor_hz'] as num?)?.toDouble() ?? 0.0,
+      cppDb: (m['cpp_db'] as num?)?.toDouble() ?? 0.0,
+      f0TremorPct: (m['f0_tremor_pct'] as num?)?.toDouble() ?? 0.0,
+      recordingQuality: (m['recording_quality'] as String?) ?? 'good',
     );
   }
 
@@ -52,6 +64,9 @@ class VoiceAnalysisResult {
     'f0_hz': f0Hz,
     'duration_sec': durationSec,
     'prob': parkinsonProbability,
+    'vocal_tremor_hz': vocalTremorHz,
+    'cpp_db': cppDb,
+    'f0_tremor_pct': f0TremorPct,
   };
 }
 
@@ -112,7 +127,7 @@ class VoiceApiClient {
   Future<VoiceAnalysisResult> analyzeWav(String baseUrl, String filePath) async {
     final url = _normalize(baseUrl);
     if (url.isEmpty) {
-      throw VoiceApiException(tr('Configurează adresa serverului vocal în Setări.'));
+      throw VoiceApiException(tr('Analiza vocală nu este disponibilă momentan. Verifică conexiunea Wi-Fi și încearcă din nou.'));
     }
     if (!await File(filePath).exists()) {
       throw VoiceApiException(tr('Fișierul audio nu a fost găsit.'));
@@ -125,7 +140,7 @@ class VoiceApiClient {
     try {
       streamed = await req.send().timeout(const Duration(seconds: 20));
     } catch (_) {
-      throw VoiceApiException(tr('Nu mă pot conecta la serverul vocal ({0}). Verifică dacă e pornit.', [url]));
+      throw VoiceApiException(tr('Analiza vocală nu este disponibilă momentan. Verifică conexiunea Wi-Fi și încearcă din nou.'));
     }
 
     final body = await streamed.stream.bytesToString();

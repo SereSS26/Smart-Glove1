@@ -54,42 +54,42 @@ class AppPalette {
   final Color snackBg, snackFg, snackAction;
   final bool isDark;
 
-  /// Tema deschisă: alb cald, roz pentru acțiuni, text prună în loc de negru.
+  /// Tema deschisă: alb-porțelan cald, roz-zmeură cu profunzime, text prună în loc de negru.
   static const light = AppPalette(
-    background: Color(0xFFF7F8FA),
+    background: Color(0xFFFAF8F9),
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFFFF7FA),
-    border: Color(0xFFF1DFE7),
-    borderStrong: Color(0xFFE3C9D5),
-    cardBorder: Color(0xFFF6E9EF),
-    divider: Color(0xFFF1DFE7),
+    surfaceRaised: Color(0xFFFBF5F8),
+    border: Color(0xFFEADCE2),
+    borderStrong: Color(0xFFDCC6D0),
+    cardBorder: Color(0xFFEFE4E9),
+    divider: Color(0xFFEEE3E8),
     text: Color(0xFF24151D),
-    textMuted: Color(0xFF6B5562),
+    textMuted: Color(0xFF66515D),
     accent: Color(0xFFAD2454),
     onAccent: Color(0xFFFFFFFF),
-    accentDark: Color(0xFFA3214F),
-    accentSoft: Color(0xFFFCE7EF),
-    gradientStart: Color(0xFFAD2454),
-    gradientEnd: Color(0xFFAD2454),
-    track: Color(0xFFF5E8EE),
-    switchOff: Color(0xFFE3D3DA),
-    connected: Color(0xFF2F9E77),
+    accentDark: Color(0xFF9C1D4A),
+    accentSoft: Color(0xFFFCE8F0),
+    gradientStart: Color(0xFFBA285B),
+    gradientEnd: Color(0xFF941B46),
+    track: Color(0xFFF3E7EC),
+    switchOff: Color(0xFFDFCFD7),
+    connected: Color(0xFF279971),
     mutedDot: Color(0xFF9C8792),
     recording: Color(0xFFC4232F),
-    recordingSoft: Color(0xFFFBE3E5),
-    recordingBorder: Color(0xFFF2B8BE),
+    recordingSoft: Color(0xFFFBE5E7),
+    recordingBorder: Color(0xFFF0B8BE),
     recordingText: Color(0xFF8E1621),
-    warningBg: Color(0xFFFFF4D6),
+    warningBg: Color(0xFFFFF5DA),
     warningFg: Color(0xFF6B4B00),
-    warningBorder: Color(0xFFF0D58A),
-    ok: Color(0xFF2F9E77),
-    okBg: Color(0xFFE3F4EE),
-    okFg: Color(0xFF1D6B50),
-    mod: Color(0xFFE8A33D),
-    modBg: Color(0xFFFCF0DC),
+    warningBorder: Color(0xFFEFD68F),
+    ok: Color(0xFF279971),
+    okBg: Color(0xFFE4F5EE),
+    okFg: Color(0xFF1A664C),
+    mod: Color(0xFFE59D36),
+    modBg: Color(0xFFFCF1DE),
     modFg: Color(0xFF7A4E0B),
     bad: Color(0xFFD92D3A),
-    badBg: Color(0xFFFBE3E5),
+    badBg: Color(0xFFFBE5E7),
     badFg: Color(0xFF8E1621),
     snackBg: Color(0xFF24151D),
     snackFg: Color(0xFFFFFFFF),
@@ -198,17 +198,27 @@ abstract final class AppColors {
       LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_p.gradientStart, _p.gradientEnd]);
 }
 
-/// Umbrele moi, rozalii, de pe tema deschisă. Pe tema întunecată cartonașele au doar margine.
+/// Umbrele moi, aerisite, pe tema deschisă. Pe tema întunecată cartonașele au doar margine fină.
 abstract final class AppShadows {
-  static List<BoxShadow> get card => const [];
+  static List<BoxShadow> get card => AppColors.isDark
+      ? const []
+      : const [
+          BoxShadow(color: Color(0x0A24151D), blurRadius: 16, offset: Offset(0, 4)),
+          BoxShadow(color: Color(0x0524151D), blurRadius: 3, offset: Offset(0, 1)),
+        ];
 
-  static List<BoxShadow> get button => const [];
+  static List<BoxShadow> get button => AppColors.isDark
+      ? const []
+      : const [
+          BoxShadow(color: Color(0x2B941B46), blurRadius: 14, offset: Offset(0, 5)),
+          BoxShadow(color: Color(0x1224151D), blurRadius: 3, offset: Offset(0, 1)),
+        ];
 
   static List<BoxShadow> get segment => AppColors.isDark
       ? const []
       : const [
-          BoxShadow(color: Color(0x1424151D), blurRadius: 2, offset: Offset(0, 1)),
-          BoxShadow(color: Color(0x1AA3214F), blurRadius: 10, offset: Offset(0, 4)),
+          BoxShadow(color: Color(0x1224151D), blurRadius: 2, offset: Offset(0, 1)),
+          BoxShadow(color: Color(0x149C1D4A), blurRadius: 8, offset: Offset(0, 3)),
         ];
 }
 
@@ -333,11 +343,11 @@ ThemeData buildTheme(Brightness brightness) {
       hintStyle: TextStyle(color: p.textMuted),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: p.border, width: 2),
+        borderSide: BorderSide(color: p.border, width: 1.4),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: p.border, width: 2),
+        borderSide: BorderSide(color: p.border, width: 1.4),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -382,7 +392,7 @@ ThemeData buildTheme(Brightness brightness) {
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(AppSizes.touchTarget),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        side: BorderSide(color: p.border, width: 2),
+        side: BorderSide(color: p.borderStrong, width: 1.4),
         backgroundColor: p.surface,
         foregroundColor: p.accentDark,
         textStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 18, fontWeight: FontWeight.w800),

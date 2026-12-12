@@ -1,54 +1,84 @@
 {
+  "version": 2,
   "dataset": "birgermoell/Italian_Parkinsons_Voice_and_Speech",
-  "task": "sustained_vowels",
+  "task": "sustained_vowels_phone_robust",
   "samples": 495,
+  "augmented_train_samples": 1485,
   "pd_samples": 275,
   "healthy_samples": 220,
   "unique_speakers": 46,
   "feature_count": 49,
-  "best_model": "svm_rbf",
+  "best_model": "robust_ensemble",
   "cv_metrics": {
-    "roc_auc": 0.9989,
-    "accuracy": 0.9818,
-    "f1": 0.9836,
-    "sensitivity": 0.9818,
-    "specificity": 0.9818
+    "roc_auc": 0.9814,
+    "phone_roc_auc": 0.9647,
+    "accuracy": 0.9374,
+    "phone_accuracy": 0.9253,
+    "f1": 0.9433,
+    "sensitivity": 0.9382,
+    "specificity": 0.9364,
+    "phone_brier": 0.063
   },
   "all_candidates": {
+    "robust_ensemble": {
+      "roc_auc": 0.9814,
+      "phone_roc_auc": 0.9647,
+      "accuracy": 0.9374,
+      "phone_accuracy": 0.9253,
+      "f1": 0.9433,
+      "sensitivity": 0.9382,
+      "specificity": 0.9364,
+      "phone_brier": 0.063
+    },
     "extra_trees": {
-      "roc_auc": 0.9852,
-      "accuracy": 0.9354,
-      "f1": 0.9405,
-      "sensitivity": 0.92,
-      "specificity": 0.9545
+      "roc_auc": 0.9815,
+      "phone_roc_auc": 0.963,
+      "accuracy": 0.9333,
+      "phone_accuracy": 0.9131,
+      "f1": 0.9383,
+      "sensitivity": 0.9127,
+      "specificity": 0.9591,
+      "phone_brier": 0.0754
     },
     "random_forest": {
-      "roc_auc": 0.9775,
-      "accuracy": 0.9293,
-      "f1": 0.9353,
-      "sensitivity": 0.92,
-      "specificity": 0.9409
+      "roc_auc": 0.9836,
+      "phone_roc_auc": 0.9617,
+      "accuracy": 0.9414,
+      "phone_accuracy": 0.9091,
+      "f1": 0.9472,
+      "sensitivity": 0.9455,
+      "specificity": 0.9364,
+      "phone_brier": 0.0728
     },
     "gradient_boosting": {
-      "roc_auc": 0.9651,
-      "accuracy": 0.9253,
-      "f1": 0.9324,
-      "sensitivity": 0.9273,
-      "specificity": 0.9227
-    },
-    "svm_rbf": {
-      "roc_auc": 0.9989,
-      "accuracy": 0.9818,
-      "f1": 0.9836,
-      "sensitivity": 0.9818,
-      "specificity": 0.9818
+      "roc_auc": 0.9756,
+      "phone_roc_auc": 0.9573,
+      "accuracy": 0.9172,
+      "phone_accuracy": 0.9091,
+      "f1": 0.9261,
+      "sensitivity": 0.9345,
+      "specificity": 0.8955,
+      "phone_brier": 0.0739
     },
     "logreg": {
-      "roc_auc": 0.9813,
-      "accuracy": 0.9697,
-      "f1": 0.9727,
-      "sensitivity": 0.9709,
-      "specificity": 0.9682
+      "roc_auc": 0.948,
+      "phone_roc_auc": 0.9517,
+      "accuracy": 0.9111,
+      "phone_accuracy": 0.9152,
+      "f1": 0.92,
+      "sensitivity": 0.92,
+      "specificity": 0.9,
+      "phone_brier": 0.0657
+    },
+    "svm_rbf": {
+      "roc_auc": 0.9753,
+      "phone_roc_auc": 0.9584,
+      "accuracy": 0.9192,
+      "phone_accuracy": 0.9091,
+      "f1": 0.9278,
+      "sensitivity": 0.9345,
+      "specificity": 0.9,
+      "phone_brier": 0.0714
     }
   }
 }

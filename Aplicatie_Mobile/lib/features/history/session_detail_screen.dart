@@ -10,24 +10,28 @@ import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/db/models.dart';
+import '../../services/ai_progress_report.dart';
 import '../../services/export_service.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import 'charts.dart';
 
 class _Detail {
-  const _Detail(this.session, this.samples, this.events, this.results);
+  const _Detail(this.session, this.samples, this.events, this.results, this.previousSessions);
   final SessionRecord session;
   final List<SampleRecord> samples;
   final List<EventRecord> events;
   final List<TestResultRecord> results;
+  final List<SessionRecord> previousSessions;
 }
 
 final _detailProvider = FutureProvider.autoDispose.family<_Detail?, int>((ref, id) async {
   final db = ref.watch(databaseProvider);
   final s = await db.session(id);
   if (s == null) return null;
-  return _Detail(s, await db.samples(id), await db.events(id), await db.testResults(id));
+  final all = await db.sessions(simulated: s.simulated, limit: 20);
+  final previous = all.where((x) => x.id != s.id && x.startedAt.isBefore(s.startedAt)).take(7).toList();
+  return _Detail(s, await db.samples(id), await db.events(id), await db.testResults(id), previous);
 });
 
 /// Rezumatul unei sesiuni, graficul ei și trimiterea raportului.
@@ -98,6 +102,15 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
             final s = d.session;
             final duration = s.duration.inSeconds.clamp(1, 1 << 30);
             final alerts = d.events.where((e) => e.kind == EventKind.alert).toList();
+            final aiReport = AiProgressReportGenerator.generate(
+              AiSessionContext(
+                threshold: threshold,
+                session: s,
+                results: d.results,
+                previousSessions: d.previousSessions,
+                simulated: s.simulated,
+              ),
+            );
             return ListView(
               padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
               children: [
@@ -107,6 +120,8 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                   trailing: s.simulated ? _Tag(tr(S.simulatedTag)) : null,
                 ),
                 const SizedBox(height: 14),
+                AiReportCard(report: aiReport),
+                const SizedBox(height: 12),
                 MetricGrid(
                   children: [
                     MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),

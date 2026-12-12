@@ -47,6 +47,34 @@ void main() {
       await auth.signOut();
       expect(auth.restore(), isNull);
     });
+
+    test('validarea parolei, e-mailului, vârstei și limitarea încercărilor funcționează', () {
+      expect(AuthValidation.isValidEmail('ion@exemplu.ro'), isTrue);
+      expect(AuthValidation.isValidEmail('ion@exemplu'), isFalse);
+      expect(AuthValidation.isValidEmail('ion exemplu@test.ro'), isFalse);
+      expect(AuthValidation.validateNewPassword('123456'), isNotNull);
+      expect(AuthValidation.validateNewPassword('abcdefgh'), isNotNull);
+      expect(AuthValidation.validateNewPassword('12345678'), isNotNull);
+      expect(AuthValidation.validateNewPassword('Parola12'), isNull);
+      expect(AuthValidation.strengthOf(''), PasswordStrength.empty);
+      expect(AuthValidation.strengthOf('abc123'), PasswordStrength.weak);
+      expect(AuthValidation.strengthOf('parola12'), PasswordStrength.medium);
+      expect(AuthValidation.strengthOf('ParolaSigura12!'), PasswordStrength.strong);
+      expect(AuthValidation.validateAge(''), isNull);
+      expect(AuthValidation.validateAge('68'), isNull);
+      expect(AuthValidation.validateAge('0'), isNotNull);
+      expect(AuthValidation.validateAge('150'), isNotNull);
+
+      final throttle = LoginThrottle(maxAttempts: 3, lockout: const Duration(seconds: 30));
+      final t0 = DateTime(2026, 12, 12, 10, 0, 0);
+      throttle.recordFailure(t0);
+      throttle.recordFailure(t0);
+      expect(throttle.remaining(t0), Duration.zero);
+      throttle.recordFailure(t0);
+      expect(throttle.remaining(t0), const Duration(seconds: 30));
+      expect(throttle.remaining(t0.add(const Duration(seconds: 10))), const Duration(seconds: 20));
+      expect(throttle.remaining(t0.add(const Duration(seconds: 31))), Duration.zero);
+    });
   });
 
   group('ecranele', () {
@@ -89,7 +117,7 @@ void main() {
           await tester.pump(const Duration(milliseconds: 50));
         }
         expect(find.text('Ion Popescu'), findsOneWidget);
-        expect(find.text('Remindere'), findsWidgets);
+        expect(find.text('Notificări'), findsWidgets);
         expect(tester.takeException(), isNull);
         // Închide aplicația, ca mănușa simulată să-și oprească ceasurile înainte de finalul testului.
         await tester.pumpWidget(const SizedBox());
@@ -106,7 +134,7 @@ void main() {
       expect(find.text('E-mailul sau parola nu se potrivesc.'), findsOneWidget);
     });
 
-    testWidgets('„Ieși din cont” din cartonașul de profil, cu confirmare, duce la autentificare', (tester) async {
+    testWidgets('„Ieși din cont” din Setări, cu confirmare, duce la autentificare', (tester) async {
       await pump(tester, {'authUserId': 'd-pavel'});
       Future<void> settle() async {
         for (var i = 0; i < 8; i++) {
@@ -118,9 +146,10 @@ void main() {
       await settle();
       await tester.tap(find.text('Setări').last);
       await settle();
-      // Sus, în profil, și jos, la capătul listei.
-      expect(find.text('Ieși din cont'), findsWidgets);
-      await tester.tap(find.text('Ieși din cont').first);
+      final logoutBtn = find.text('Ieși din cont');
+      await tester.scrollUntilVisible(logoutBtn, 200, scrollable: find.byType(Scrollable).last);
+      expect(logoutBtn, findsOneWidget);
+      await tester.tap(logoutBtn);
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.text('Ieși din cont?'), findsOneWidget);
       await tester.tap(find.widgetWithText(FilledButton, 'Ieși din cont'));
@@ -131,28 +160,26 @@ void main() {
       await settle();
     });
 
-    for (final b in [Brightness.light, Brightness.dark]) {
-      testWidgets('medicul vede aplicația lui, cu 3 file (${b.name})', (tester) async {
-        await pump(tester, {'authUserId': 'd-pavel', 'themeMode': b == Brightness.dark ? 2 : 1});
-        expect(find.text('Pacienți'), findsWidgets);
-        Future<void> settle() async {
-          for (var i = 0; i < 8; i++) {
-            await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
-            await tester.pump(const Duration(milliseconds: 100));
-          }
+    testWidgets('medicul vede aplicația lui, cu 3 file (mereu pe tema deschisă)', (tester) async {
+      await pump(tester, {'authUserId': 'd-pavel', 'themeMode': 2});
+      expect(find.text('Pacienți'), findsWidgets);
+      Future<void> settle() async {
+        for (var i = 0; i < 8; i++) {
+          await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+          await tester.pump(const Duration(milliseconds: 100));
         }
+      }
 
+      await settle();
+      for (final tab in ['Rapoarte', 'Setări', 'Pacienți']) {
+        await tester.tap(find.text(tab).last);
+        await tester.pump(const Duration(milliseconds: 400));
         await settle();
-        for (final tab in ['Rapoarte', 'Setări', 'Pacienți']) {
-          await tester.tap(find.text(tab).last);
-          await tester.pump(const Duration(milliseconds: 400));
-          await settle();
-          expect(tester.takeException(), isNull, reason: tab);
-        }
-        expect(find.text('Live'), findsNothing);
-        await tester.pumpWidget(const SizedBox());
-        await settle();
-      });
-    }
+        expect(tester.takeException(), isNull, reason: tab);
+      }
+      expect(find.text('Live'), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+      await settle();
+    });
   });
 }

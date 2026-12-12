@@ -50,6 +50,7 @@ class SupabaseAuth extends AuthRepository {
   Future<AppUser> signIn(String email, String password, {bool remember = true}) async {
     final e = email.trim().toLowerCase();
     if (e.isEmpty || password.isEmpty) throw AuthException(tr('Scrie e-mailul și parola.'));
+    if (!AuthValidation.isValidEmail(e)) throw AuthException(tr('E-mailul nu pare corect.'));
     return _guard(() async {
       await _client.auth.signInWithPassword(email: e, password: password);
       return _loadProfile(remember: remember);
@@ -60,8 +61,10 @@ class SupabaseAuth extends AuthRepository {
   Future<AppUser> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) async {
     final e = email.trim().toLowerCase();
     if (name.trim().isEmpty) throw AuthException(tr('Scrie numele tău.'));
-    if (!e.contains('@') || !e.contains('.')) throw AuthException(tr('E-mailul nu pare corect.'));
-    if (password.length < 6) throw AuthException(tr('Parola trebuie să aibă cel puțin 6 caractere.'));
+    if (age != null && (age < 1 || age > 130)) throw AuthException(tr('Vârsta trebuie să fie între 1 și 130 de ani.'));
+    if (!AuthValidation.isValidEmail(e)) throw AuthException(tr('E-mailul nu pare corect.'));
+    final passwordError = AuthValidation.validateNewPassword(password);
+    if (passwordError != null) throw AuthException(passwordError);
     return _guard(() async {
       final res = await _client.auth.signUp(
         email: e,
@@ -82,7 +85,8 @@ class SupabaseAuth extends AuthRepository {
   @override
   Future<void> sendResetLink(String email) async {
     final e = email.trim().toLowerCase();
-    if (e.isEmpty || !e.contains('@')) throw AuthException(tr('Scrie e-mailul contului.'));
+    if (e.isEmpty) throw AuthException(tr('Scrie e-mailul contului.'));
+    if (!AuthValidation.isValidEmail(e)) throw AuthException(tr('E-mailul nu pare corect.'));
     await _guard(() => _client.auth.resetPasswordForEmail(e, redirectTo: resetRedirect));
   }
 
@@ -92,7 +96,8 @@ class SupabaseAuth extends AuthRepository {
 
   @override
   Future<AppUser> setNewPassword(String newPassword) async {
-    if (newPassword.length < 6) throw AuthException(tr('Parola trebuie să aibă cel puțin 6 caractere.'));
+    final passwordError = AuthValidation.validateNewPassword(newPassword);
+    if (passwordError != null) throw AuthException(passwordError);
     return _guard(() async {
       await _client.auth.updateUser(sb.UserAttributes(password: newPassword));
       return _loadProfile(remember: true);
@@ -159,13 +164,13 @@ String authMessage(Object e) {
   if (e is SocketException || e is TimeoutException || e is sb.AuthRetryableFetchException || '$e'.contains('SocketException')) {
     return tr('Nu e conexiune la internet. Încearcă din nou.');
   }
-  if (e is sb.AuthWeakPasswordException) return tr('Parola trebuie să aibă cel puțin 6 caractere.');
+  if (e is sb.AuthWeakPasswordException) return tr('Parola trebuie să aibă cel puțin 8 caractere.');
   if (e is sb.AuthException) {
     return switch (e.code) {
       'invalid_credentials' => tr('E-mailul sau parola nu se potrivesc.'),
       'email_not_confirmed' => tr('Confirmă întâi adresa, din e-mailul primit.'),
       'user_already_exists' || 'email_exists' => tr('Există deja un cont cu acest e-mail.'),
-      'weak_password' => tr('Parola trebuie să aibă cel puțin 6 caractere.'),
+      'weak_password' => tr('Parola trebuie să aibă cel puțin 8 caractere.'),
       'otp_expired' => tr('Codul e greșit sau a expirat. Cere altul.'),
       'over_email_send_rate_limit' || 'over_request_rate_limit' => tr('Prea multe încercări. Mai încearcă peste câteva minute.'),
       'email_address_not_authorized' => tr(
@@ -177,7 +182,7 @@ String authMessage(Object e) {
       'email_address_invalid' || 'validation_failed' => tr('E-mailul nu pare corect.'),
       'same_password' => tr('Parola nouă trebuie să fie diferită de cea veche.'),
       'signup_disabled' => tr('Crearea conturilor e oprită momentan.'),
-      _ => tr('Nu a mers: {0}', [e.message]),
+      _ => tr('Nu a mers. Încearcă din nou.'),
     };
   }
   if (e is sb.PostgrestException) return tr('Contul există, dar profilul nu s-a putut citi. Încearcă din nou.');

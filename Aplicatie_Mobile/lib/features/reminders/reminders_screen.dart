@@ -15,13 +15,55 @@ import '../../core/widgets.dart';
 import '../../data/medications.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
+import '../medications/scan_screen.dart';
 import '../tests/test_runner_screen.dart';
 import 'add_sheet.dart';
 import 'medication_form.dart';
 import 'reminder_edit_screen.dart';
 import '../../services/feedback.dart';
 
-/// Fila Remindere: dozele și testele de azi, medicamentele cu stocul lor și celelalte remindere.
+class _QuickScanBar extends StatelessWidget {
+  const _QuickScanBar({required this.onScanCode, required this.onScanPhoto});
+
+  final VoidCallback onScanCode;
+  final VoidCallback onScanPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final sideBySide = constraints.maxWidth >= 320 && textScale <= 1.25;
+        final qrBtn = OutlinedButton.icon(
+          onPressed: onScanCode,
+          icon: const Icon(Symbols.qr_code_scanner_rounded),
+          label: Text(tr('Scanează QR / cod'), textAlign: TextAlign.center),
+        );
+        final photoBtn = OutlinedButton.icon(
+          onPressed: onScanPhoto,
+          icon: const Icon(Symbols.photo_camera_rounded),
+          label: Text(tr('Poză rețetă'), textAlign: TextAlign.center),
+        );
+        if (sideBySide) {
+          return Row(
+            children: [
+              Expanded(child: qrBtn),
+              const SizedBox(width: 10),
+              Expanded(child: photoBtn),
+            ],
+          );
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [qrBtn, const SizedBox(height: 10), photoBtn],
+        );
+      },
+    );
+  }
+}
+
+/// Fila Notificări: dozele și testele de azi, medicamentele cu stocul lor și celelalte remindere.
 class RemindersScreen extends ConsumerStatefulWidget {
   const RemindersScreen({super.key});
 
@@ -76,9 +118,14 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
                 foregroundColor: AppColors.accentDark,
               ),
               icon: const Icon(Symbols.add_rounded),
-              label: Text(tr('Adaugă'), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+              label: Text(tr('Adaugă'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
             ),
           ],
+        ),
+        const SizedBox(height: 12),
+        _QuickScanBar(
+          onScanCode: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ScanScreen(target: ScanTarget.package))),
+          onScanPhoto: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ScanScreen(target: ScanTarget.prescription))),
         ),
         const SizedBox(height: 12),
         if (kIsWeb) ...[

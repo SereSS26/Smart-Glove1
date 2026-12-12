@@ -9,6 +9,7 @@ import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/db/models.dart';
+import '../../services/ai_progress_report.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import 'test_picker_screen.dart';
@@ -28,6 +29,7 @@ class TestResultScreen extends ConsumerStatefulWidget {
 
 class _TestResultScreenState extends ConsumerState<TestResultScreen> {
   Map<TestKind, double> _previous = const {};
+  Map<TestKind, double> _previousAverages = const {};
   bool? _tookMeds;
   String? _feeling;
   bool _saving = false;
@@ -42,11 +44,20 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
     final db = ref.read(databaseProvider);
     final simulated = ref.read(settingsProvider).demoMode;
     final out = <TestKind, double>{};
+    final avgs = <TestKind, double>{};
     for (final o in widget.outcomes) {
-      final r = await db.resultsOf(o.kind.id, simulated: simulated, limit: 1);
-      if (r.isNotEmpty) out[o.kind] = r.first.value;
+      final r = await db.resultsOf(o.kind.id, simulated: simulated, limit: 7);
+      if (r.isNotEmpty) {
+        out[o.kind] = r.first.value;
+        avgs[o.kind] = r.map((e) => e.value).reduce((a, b) => a + b) / r.length;
+      }
     }
-    if (mounted) setState(() => _previous = out);
+    if (mounted) {
+      setState(() {
+        _previous = out;
+        _previousAverages = avgs;
+      });
+    }
   }
 
   int? _delta(TestKind k, double v) {
@@ -97,6 +108,17 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
                   100)
               .round();
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
+    final simulated = ref.watch(settingsProvider.select((s) => s.demoMode));
+    final aiReport = AiProgressReportGenerator.generate(
+      AiSessionContext(
+        threshold: threshold,
+        results: [for (final o in widget.outcomes) o.result],
+        previousTestAverages: _previousAverages,
+        simulated: simulated,
+        tookMeds: _tookMeds,
+        feeling: _feeling,
+      ),
+    );
 
     return Scaffold(
       body: SafeArea(
@@ -169,6 +191,8 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
                 ],
               ),
             ),
+            const SizedBox(height: 12),
+            AiReportCard(report: aiReport),
             const SizedBox(height: 12),
             AppCard(
               child: Column(

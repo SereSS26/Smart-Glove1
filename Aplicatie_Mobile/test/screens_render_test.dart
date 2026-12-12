@@ -67,22 +67,20 @@ void main() {
     await settleDb(tester);
   }
 
-  for (final b in Brightness.values) {
-    testWidgets('Live se desenează pe tema ${b.name}', (tester) async {
-      await pumpApp(tester, brightness: b);
-      expect(tester.takeException(), isNull);
-      expect(find.text('Pornește o sesiune'), findsOneWidget);
-      // Tremorul și degetele stau într-un singur card, „Mâna ta acum”.
-      expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
-      expect(find.text('Degete'), findsOneWidget);
-      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, b);
-      expect(AppColors.background, b == Brightness.dark ? AppPalette.dark.background : AppPalette.light.background);
-      await tester.tap(find.text('Istoric').last);
-      await tester.pump(const Duration(milliseconds: 500));
-      await settleDb(tester);
-      expect(tester.takeException(), isNull);
-    });
-  }
+  testWidgets('Live se desenează curat pe tema deschisă (modul întunecat e dezactivat)', (tester) async {
+    await pumpApp(tester, brightness: Brightness.dark);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Pornește o sesiune'), findsOneWidget);
+    // Tremorul și degetele stau într-un singur card, „Mâna ta acum”.
+    expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
+    expect(find.text('Degete'), findsOneWidget);
+    expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.light);
+    expect(AppColors.background, AppPalette.light.background);
+    await tester.tap(find.text('Istoric').last);
+    await tester.pump(const Duration(milliseconds: 500));
+    await settleDb(tester);
+    expect(tester.takeException(), isNull);
+  });
 
   // Cerința lui Artur: pe Live se vede totul fără derulare, pe telefoanele obișnuite, cu textul la mărimea normală.
   final phones = <String, (Size, double, FakeViewPadding)>{
@@ -131,7 +129,7 @@ void main() {
     for (final scale in [1.0, 1.3]) {
       testWidgets('toate ecranele se desenează (${b.name}, text ${(scale * 100).round()} %)', (tester) async {
         await pumpApp(tester, brightness: b, textScale: scale);
-        for (final tab in ['Istoric', 'Remindere', 'Setări', 'Live']) {
+        for (final tab in ['Istoric', 'Notificări', 'Setări', 'Live']) {
           await tester.tap(find.text(tab).last);
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.takeException(), isNull, reason: tab);

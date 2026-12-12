@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
@@ -77,25 +78,42 @@ class ProfileCard extends StatelessWidget {
             ],
           ),
           if (!user.isDoctor) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             Divider(color: AppColors.divider),
             const _MyDoctors(),
             row(
               tr(S.myCode),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceRaised,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.border),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: user.code == null
+                    ? null
+                    : () async {
+                        await Clipboard.setData(ClipboardData(text: user.code!));
+                        showMessage(tr('Cod copiat: {0}', [user.code!]));
+                      },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: AppColors.accentSoft,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        user.code ?? '—',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.accentDark),
+                      ),
+                      if (user.code != null) ...[
+                        const SizedBox(width: 6),
+                        Icon(Symbols.content_copy_rounded, size: 16, color: AppColors.accentDark),
+                      ],
+                    ],
+                  ),
                 ),
-                child: Text(user.code ?? '—', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.2)),
               ),
             ),
           ],
-          const SizedBox(height: 4),
-          Divider(color: AppColors.divider),
-          const _LogoutLink(),
         ],
       ),
     );
@@ -122,25 +140,6 @@ Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
   if (ok == true) await ref.read(authProvider.notifier).signOut();
 }
 
-/// „Ieși din cont” în cartonașul de profil, sus în Setări (butonul mare rămâne și la capătul listei).
-class _LogoutLink extends ConsumerWidget {
-  const _LogoutLink();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tr = translationsOf(context);
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: TextButton.icon(
-        style: TextButton.styleFrom(foregroundColor: AppColors.recording, minimumSize: const Size(48, 48)),
-        onPressed: () => confirmLogout(context, ref),
-        icon: const Icon(Symbols.logout_rounded, size: 22),
-        label: Text(tr(S.logout), style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-      ),
-    );
-  }
-}
-
 /// Butonul „Ieși din cont”, cu confirmare.
 class LogoutButton extends ConsumerWidget {
   const LogoutButton({super.key});
@@ -151,7 +150,7 @@ class LogoutButton extends ConsumerWidget {
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
         foregroundColor: AppColors.recording,
-        side: BorderSide(color: AppColors.recordingBorder, width: 2),
+        side: BorderSide(color: AppColors.recordingBorder, width: 1.5),
         minimumSize: const Size.fromHeight(56),
       ),
       onPressed: () => confirmLogout(context, ref),

@@ -47,22 +47,46 @@ class _GradientButtonState extends State<GradientButton> {
 
   @override
   Widget build(BuildContext context) {
+    final enabled = widget.onPressed != null;
+    final gradient = widget.danger
+        ? LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: AppColors.isDark
+                ? [AppColors.recording, const Color(0xFFD03845)]
+                : [const Color(0xFFD62B38), const Color(0xFFA81B26)],
+          )
+        : AppColors.gradient;
     final style = FilledButton.styleFrom(
       minimumSize: Size.fromHeight(widget.height),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-      backgroundColor: widget.danger ? AppColors.recording : AppColors.accent,
+      backgroundColor: enabled ? Colors.transparent : AppColors.track,
+      disabledBackgroundColor: AppColors.track,
+      shadowColor: Colors.transparent,
+      surfaceTintColor: Colors.transparent,
       foregroundColor: widget.danger && !AppColors.isDark ? Colors.white : AppColors.onAccent,
       textStyle: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 20, fontWeight: FontWeight.w800),
     );
     final label = Text(widget.label, textAlign: TextAlign.center);
-    if (widget.icon != null) {
-      return FilledButton.icon(
-        onPressed: widget.onPressed == null ? null : _activate,
-        style: style,
-        icon: Icon(widget.icon, size: 28),
-        label: label,
-      );
-    }
-    return FilledButton(onPressed: widget.onPressed == null ? null : _activate, style: style, child: label);
+    final button = widget.icon != null
+        ? FilledButton.icon(
+            onPressed: enabled ? _activate : null,
+            style: style,
+            icon: Icon(widget.icon, size: 26),
+            label: label,
+          )
+        : FilledButton(onPressed: enabled ? _activate : null, style: style, child: label);
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
+        gradient: enabled ? gradient : null,
+        boxShadow: enabled
+            ? (widget.danger && !AppColors.isDark
+                  ? const [BoxShadow(color: Color(0x2EA81B26), blurRadius: 14, offset: Offset(0, 5))]
+                  : AppShadows.button)
+            : const [],
+      ),
+      child: button,
+    );
   }
 }
