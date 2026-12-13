@@ -25,6 +25,8 @@
 		<string>Camera se folosește pentru a fotografia rețeta, cutia de medicament sau codul QR/DataMatrix/de bare; citirea se face local pe telefon.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Alegi din galerie poza unei rețete, ca aplicația să citească medicamentele.</string>
+		<key>NSPhotoLibraryAddUsageDescription</key>
+		<string>Aplicația salvează temporar fotografia rețetei pentru citirea locală pe telefon.</string>
 		<key>NSMicrophoneUsageDescription</key>
 		<string>Microfonul înregistrează 5 secunde de voce pentru testul de tremor vocal.</string>
 		<key>NSFaceIDUsageDescription</key>

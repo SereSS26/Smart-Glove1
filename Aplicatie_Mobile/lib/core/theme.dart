@@ -371,7 +371,8 @@ ThemeData buildTheme(Brightness brightness) {
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => TextStyle(
           fontFamily: font,
-          fontSize: 15,
+          fontSize: 12.5,
+          overflow: TextOverflow.ellipsis,
           fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w700,
           color: states.contains(WidgetState.selected) ? p.accentDark : p.textMuted,
         ),

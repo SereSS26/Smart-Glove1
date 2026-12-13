@@ -281,8 +281,8 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       child: Scaffold(
         body: SafeArea(
           child: FillOrScroll(
-            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 12, AppSizes.pagePadding, 16),
-            minHeight: 720,
+            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 10, AppSizes.pagePadding, 14),
+            minHeight: 500,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -291,26 +291,26 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                     Expanded(
                       child: Text(
                         multi ? tr('Evaluare · pasul {0} din {1}', [_step + 1, widget.tests.length]) : tr('Test'),
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textMuted),
                       ),
                     ),
                     IconButton.outlined(
-                      iconSize: 24,
-                      constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
+                      iconSize: 22,
+                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
                       style: IconButton.styleFrom(side: BorderSide(color: AppColors.border)),
                       onPressed: _close,
                       icon: Icon(Symbols.close_rounded, semanticLabel: tr('Închide testul')),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                if (multi) ...[StepBar(count: widget.tests.length, current: _step, progress: stepProgress), const SizedBox(height: 14)],
-                Text(_kind.title, style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.15)),
                 const SizedBox(height: 6),
-                Text(_kind.instruction, style: const TextStyle(fontSize: 20, height: 1.35)),
-                const SizedBox(height: 16),
+                if (multi) ...[StepBar(count: widget.tests.length, current: _step, progress: stepProgress), const SizedBox(height: 10)],
+                Text(_kind.title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15)),
+                const SizedBox(height: 6),
+                Text(_kind.instruction, style: const TextStyle(fontSize: 18, height: 1.32)),
+                const SizedBox(height: 10),
                 Expanded(child: _body()),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
                 ..._actions(),
               ],
             ),
@@ -328,12 +328,12 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 168,
-                height: 168,
+                width: 124,
+                height: 124,
                 decoration: BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
-                child: Icon(testIcon(_kind), size: 88, color: AppColors.accentDark),
+                child: Icon(testIcon(_kind), size: 64, color: AppColors.accentDark),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
                 runSpacing: 8,

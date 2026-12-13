@@ -145,15 +145,27 @@ class _QuickScanBar extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final sideBySide = constraints.maxWidth >= 320 && textScale <= 1.25;
+        final btnStyle = OutlinedButton.styleFrom(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+        );
         final qrBtn = OutlinedButton.icon(
           onPressed: onScanCode,
-          icon: const Icon(Symbols.qr_code_scanner_rounded),
-          label: Text(tr('Scanează'), textAlign: TextAlign.center),
+          style: btnStyle,
+          icon: const Icon(Symbols.qr_code_scanner_rounded, size: 22),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(tr('Scanează'), maxLines: 1, softWrap: false),
+          ),
         );
         final photoBtn = OutlinedButton.icon(
           onPressed: onScanPhoto,
-          icon: const Icon(Symbols.photo_camera_rounded),
-          label: Text(tr('Poză rețetă'), textAlign: TextAlign.center),
+          style: btnStyle,
+          icon: const Icon(Symbols.photo_camera_rounded, size: 22),
+          label: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(tr('Poză rețetă'), maxLines: 1, softWrap: false),
+          ),
         );
         if (sideBySide) {
           return Row(

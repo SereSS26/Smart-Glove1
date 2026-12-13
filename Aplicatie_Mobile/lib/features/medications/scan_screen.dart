@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/material.dart';
@@ -46,7 +48,9 @@ class _ScanScreenState extends State<ScanScreen> {
 
   Future<void> _pick(ImageSource source) async {
     if (_reading) return;
-    if (!kIsWeb && source == ImageSource.camera) {
+    // Pe iOS, UIImagePickerController (image_picker) cere nativ permisiunea de cameră și nu
+    // depinde de macro-ul CocoaPods PERMISSION_CAMERA (care lipsește sub Swift Package Manager).
+    if (!kIsWeb && !Platform.isIOS && source == ImageSource.camera) {
       try {
         final status = await Permission.camera.request();
         if (!status.isGranted) {
@@ -72,7 +76,8 @@ class _ScanScreenState extends State<ScanScreen> {
       _error = null;
     });
     try {
-      final photo = await ImagePicker().pickImage(source: source, maxWidth: 2600, imageQuality: 95);
+      // 1600 px este suficient pentru OCR clar și coduri QR/DataMatrix și previne crash-ul OOM pe iPhone.
+      final photo = await ImagePicker().pickImage(source: source, maxWidth: 1600, maxHeight: 1600, imageQuality: 85);
       if (photo != null && mounted) await _read(photo.path);
     } catch (_) {
       if (mounted) setState(() => _error = tr('Nu am putut deschide poza. Alege alta sau introdu textul manual.'));

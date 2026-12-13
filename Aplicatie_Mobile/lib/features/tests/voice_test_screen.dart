@@ -106,9 +106,9 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
   }
 
   Future<void> _begin() async {
-    final status = await Permission.microphone.request();
+    final granted = Platform.isIOS ? await _recorder.hasPermission() : (await Permission.microphone.request()).isGranted;
     if (!mounted) return;
-    if (!status.isGranted) {
+    if (!granted) {
       showMessage(tr('Este nevoie de permisiunea pentru microfon ca să facem testul vocal.'));
       return;
     }
