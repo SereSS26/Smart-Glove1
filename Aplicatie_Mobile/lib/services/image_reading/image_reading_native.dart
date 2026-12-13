@@ -1,9 +1,20 @@
+import 'dart:io' show Platform;
+
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 import 'image_reading_types.dart';
 
+const _iosVision = MethodChannel('ro.manusa.app/ios_vision');
+
 Future<ImageTextResult> readImageText(String path) async {
+  if (Platform.isIOS) {
+    final res = await _iosVision.invokeMapMethod<String, dynamic>('recognizeText', {'path': path});
+    final text = (res?['text'] as String?) ?? '';
+    final conf = (res?['confidence'] as num?)?.toDouble();
+    return ImageTextResult(text, confidence: conf);
+  }
   final reader = TextRecognizer(script: TextRecognitionScript.latin);
   try {
     final result = await reader.processImage(InputImage.fromFilePath(path));
@@ -33,8 +44,12 @@ Future<ImageTextResult> readImageText(String path) async {
   }
 }
 
-/// Modelele ML Kit sunt locale; nu trimitem imaginea unui server.
+/// Modelele sunt locale (Apple Vision pe iOS, Google ML Kit pe Android); nu trimitem imaginea unui server.
 Future<List<String>> readImageCodes(String path) async {
+  if (Platform.isIOS) {
+    final res = await _iosVision.invokeListMethod<String>('detectBarcodes', {'path': path});
+    return res ?? const [];
+  }
   final scanner = BarcodeScanner(
     formats: [
       BarcodeFormat.qrCode,
