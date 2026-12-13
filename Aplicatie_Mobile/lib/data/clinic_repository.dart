@@ -1,3 +1,5 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../l10n/messages.dart';
 import '../core/tests.dart';
 import '../services/history_stats.dart';
@@ -5,6 +7,7 @@ import 'db/app_database.dart';
 import 'db/models.dart';
 import 'medication_repository.dart';
 import 'medications.dart';
+import 'motor_state.dart';
 
 /// Un pacient al medicului.
 class ClinicPatient {
@@ -46,6 +49,9 @@ class PatientRecord {
     required this.tapping,
     required this.meds,
     required this.intakes,
+    this.spirals = const [],
+    this.voices = const [],
+    this.motorStates = const [],
   });
   final ClinicPatient patient;
 
@@ -55,6 +61,13 @@ class PatientRecord {
 
   /// Atingeri pe secundă la testele de tapping, în ordine cronologică.
   final List<double> tapping;
+
+  /// Scorurile 0–100 de la testele de spirală și voce AI, în ordine cronologică.
+  final List<double> spirals;
+  final List<double> voices;
+
+  /// Stările ON / OFF / Mișcări involuntare raportate de pacient (cele mai noi primele).
+  final List<MotorStateEntry> motorStates;
   final List<Medication> meds;
   final List<Intake> intakes;
 
@@ -169,7 +182,13 @@ PatientSummary summarize(PatientRecord r, {required DateTime now}) {
 const localPatient = ClinicPatient(id: AppDatabase.localPatient, name: 'Ion Popescu', age: 68, diagnosis: 'boala Parkinson', local: true);
 
 /// Citește datele lui Ion din baza locală: întâi cele reale; dacă nu are, pe cele demo (simulate).
-Future<PatientRecord> localRecord(AppDatabase db, {required DateTime from, required DateTime to, int threshold = 60}) async {
+Future<PatientRecord> localRecord(
+  AppDatabase db, {
+  required DateTime from,
+  required DateTime to,
+  int threshold = 60,
+  SharedPreferences? prefs,
+}) async {
   const ion = AppDatabase.localPatient;
   var samples = await db.samplesBetween(from, to, simulated: false, userId: ion);
   var simulated = false;
@@ -184,6 +203,21 @@ Future<PatientRecord> localRecord(AppDatabase db, {required DateTime from, requi
     limit: 30,
     userId: ion,
   )).reversed.map((r) => r.value).toList();
+  final spirals = (await db.resultsOf(
+    TestKind.spiral.id,
+    simulated: simulated,
+    limit: 30,
+    userId: ion,
+  )).reversed.map((r) => r.value).toList();
+  final voices = (await db.resultsOf(
+    TestKind.voice.id,
+    simulated: simulated,
+    limit: 30,
+    userId: ion,
+  )).reversed.map((r) => r.value).toList();
+  final motorStates = prefs == null
+      ? const <MotorStateEntry>[]
+      : MotorStateStore(prefs, userId: ion).load().where((e) => !e.at.isBefore(from) && e.at.isBefore(to)).toList();
   final repo = MedicationRepository(db.raw, userId: ion);
   return PatientRecord(
     patient: ClinicPatient(
@@ -197,6 +231,9 @@ Future<PatientRecord> localRecord(AppDatabase db, {required DateTime from, requi
     samples: samples,
     sessions: sessions,
     tapping: taps,
+    spirals: spirals,
+    voices: voices,
+    motorStates: motorStates,
     meds: await repo.medications(),
     intakes: await repo.intakesBetween(from, to),
   );

@@ -7,6 +7,7 @@ import '../core/tests.dart';
 import 'clinic_repository.dart';
 import 'db/models.dart';
 import 'medications.dart';
+import 'motor_state.dart';
 
 /// Ce vede medicul, citit de pe server. Regulile din bază (RLS) îi arată doar pacienții legați de el.
 class SupabaseClinic extends ClinicRepository {
@@ -177,7 +178,7 @@ class SupabaseClinic extends ClinicRepository {
       samples = await minutes(true);
       simulated = samples.isNotEmpty;
     }
-    final (sessions, taps) = await (
+    final (sessions, tests, motorStates) = await (
       _all(
         () => _client
             .from('sessions')
@@ -192,15 +193,32 @@ class SupabaseClinic extends ClinicRepository {
       ),
       _client
           .from('test_results')
-          .select('value')
+          .select('test, value')
           .eq('user_id', patientId)
-          .eq('test', TestKind.tappingGlove.id)
+          .inFilter('test', [TestKind.tappingGlove.id, TestKind.spiral.id, TestKind.voice.id])
           .eq('simulated', simulated)
           .gte('started_at', f)
           .lt('started_at', t)
           .order('started_at', ascending: false)
-          .limit(30),
+          .limit(90),
+      _fetchMotorStates(patientId, f, t),
     ).wait;
+
+    final tapping = <double>[];
+    final spirals = <double>[];
+    final voices = <double>[];
+    for (final row in tests.reversed) {
+      final val = (row['value'] as num?)?.toDouble();
+      if (val == null) continue;
+      final testId = row['test'] as String?;
+      if (testId == null || testId == TestKind.tappingGlove.id) {
+        tapping.add(val);
+      } else if (testId == TestKind.spiral.id) {
+        spirals.add(val);
+      } else if (testId == TestKind.voice.id) {
+        voices.add(val);
+      }
+    }
 
     // Pe telefon, dozele se leagă de medicamente prin id-uri întregi; păstrăm aceeași formă.
     final medIds = <String, int>{};
@@ -214,13 +232,40 @@ class SupabaseClinic extends ClinicRepository {
       patient: patientFromProfile(profile),
       samples: samples.map(sampleFromServer).toList(),
       sessions: [for (final (i, s) in sessions.indexed) sessionFromServer(s, i + 1)],
-      tapping: taps.reversed.map((r) => (r['value'] as num).toDouble()).toList(),
+      tapping: tapping.length > 30 ? tapping.sublist(tapping.length - 30) : tapping,
+      spirals: spirals.length > 30 ? spirals.sublist(spirals.length - 30) : spirals,
+      voices: voices.length > 30 ? voices.sublist(voices.length - 30) : voices,
+      motorStates: motorStates,
       meds: medList,
       intakes: [
         for (final i in intakes)
           if (medIds[i['med_id']] case final id?) intakeFromServer(i, id),
       ],
     );
+  }
+
+  Future<List<MotorStateEntry>> _fetchMotorStates(String patientId, String fromIso, String toIso) async {
+    try {
+      final rows = await _client
+          .from('motor_states')
+          .select('recorded_at, kind')
+          .eq('user_id', patientId)
+          .gte('recorded_at', fromIso)
+          .lt('recorded_at', toIso)
+          .order('recorded_at', ascending: false)
+          .limit(200);
+      final out = <MotorStateEntry>[];
+      for (final row in rows) {
+        final kind = MotorStateKind.byId(row['kind'] as String? ?? '');
+        final rawAt = row['recorded_at'] as String?;
+        if (kind == null || rawAt == null) continue;
+        final at = DateTime.tryParse(rawAt)?.toLocal();
+        if (at != null) out.add(MotorStateEntry(at: at, kind: kind));
+      }
+      return out;
+    } catch (_) {
+      return const [];
+    }
   }
 
   Future<List<Map<String, dynamic>>> _all(sb.PostgrestTransformBuilder<sb.PostgrestList> Function() query) async {

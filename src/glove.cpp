@@ -320,7 +320,7 @@ volatile uint8_t bleCode = 0, bleValue = 0;
 
 // ---- Wi-Fi (STA + fallback automat în mod Access Point, fără cablu/laptop) ----
 char gloveName[16];
-const char *AP_PASS = "manusa1234";
+char apPass[16] = "manusa-0000";
 const uint32_t WIFI_CONNECT_TIMEOUT_MS = 12000;
 WiFiServer tcpServer(8765);
 WiFiClient tcpClient;
@@ -342,11 +342,11 @@ void ensureServers() {
 void startApMode() {
   if (apActive) return;
   WiFi.mode(wifiHasCreds ? WIFI_AP_STA : WIFI_AP);
-  WiFi.softAP(gloveName, AP_PASS);
+  WiFi.softAP(gloveName, apPass);
   apActive = true;
   ensureServers();
   Serial.printf("# Wi-Fi direct (AP) pornit: retea=%s, parola=%s, IP=%s, port=8765\n",
-                gloveName, AP_PASS, WiFi.softAPIP().toString().c_str());
+                gloveName, apPass, WiFi.softAPIP().toString().c_str());
 }
 
 void startWifi() {
@@ -401,10 +401,16 @@ void saveWifi(const char *arg) {
   startWifi();
 }
 
-void handleLine(char *line) {
+void handleLine(char *line, bool fromTcp = false) {
   unsigned code = 0, value = 0;
   if (line[0] == 'C' && sscanf(line + 1, "%u %u", &code, &value) >= 1) runCommand(code, value);
-  if (line[0] == 'W' && line[1] == ' ') saveWifi(line + 2);
+  if (line[0] == 'W' && line[1] == ' ') {
+    if (fromTcp && sessionActive) {
+      Serial.println("# Wi-Fi: schimbarea retelei este blocata in timpul unei sesiuni active");
+      return;
+    }
+    saveWifi(line + 2);
+  }
 }
 
 char tcpBuf[128];
@@ -446,7 +452,7 @@ void loopWifi() {
     if (c == '\r') continue;
     if (c == '\n') {
       tcpBuf[tcpLen] = 0;
-      handleLine(tcpBuf);
+      handleLine(tcpBuf, true);
       tcpLen = 0;
       continue;
     }
@@ -580,6 +586,7 @@ void setup() {
   calibrateGyro(true);
   uint64_t mac = ESP.getEfuseMac();
   snprintf(gloveName, sizeof(gloveName), "Manusa-%02X%02X", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
+  snprintf(apPass, sizeof(apPass), "manusa-%02x%02x", (uint8_t)(mac >> 32), (uint8_t)(mac >> 40));
 #if GLOVE_BLE
   setupBle();
 #endif

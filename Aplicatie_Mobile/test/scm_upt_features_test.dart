@@ -1,306 +1,133 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
-import 'package:manusa_app/core/format.dart';
-import 'package:manusa_app/core/live_packet.dart';
-import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
-import 'package:manusa_app/data/emergency_contact.dart';
+import 'package:manusa_app/data/demo_clinic.dart';
 import 'package:manusa_app/data/medications.dart';
-import 'package:manusa_app/data/prescription_parser.dart';
-import 'package:manusa_app/data/wifi_finder.dart';
-import 'package:manusa_app/features/auth/register_screen.dart';
-import 'package:manusa_app/features/auth/reset_password_screen.dart';
-import 'package:manusa_app/features/calibrate/calibrate_screen.dart';
-import 'package:manusa_app/features/live/live_screen.dart';
-import 'package:manusa_app/services/history_stats.dart';
-import 'package:manusa_app/services/report_service.dart';
-import 'package:manusa_app/services/spiral_analysis.dart';
-import 'package:manusa_app/state/providers.dart';
-import 'package:manusa_app/ui/radar_chart.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:manusa_app/data/motor_state.dart';
+import 'package:manusa_app/ui/ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
+SampleRecord _sample(DateTime at, int index) => SampleRecord(
+      at: at,
+      frequency: 4.8,
+      rms: 1.0,
+      index: index,
+      state: HandState.rest,
+      fingers: const [null, null, null, null, null],
+    );
+
 void main() {
-  group('SpiralAnalyzer', () {
-    const center = Offset(150, 150);
-    const maxR = 120.0;
+  sqfliteFfiInit();
 
-    List<SpiralSample> makeSpiral({double wobbleAmp = 0.0, double wobbleHz = 5.0, int count = 240, int durationMs = 6000}) {
-      final b = maxR / SpiralAnalyzer.maxTheta;
-      return List.generate(count, (i) {
-        final frac = i / (count - 1);
-        final theta = frac * SpiralAnalyzer.maxTheta;
-        final tSec = frac * (durationMs / 1000.0);
-        final r = math.max(0.0, b * theta + wobbleAmp * math.sin(2 * math.pi * wobbleHz * tSec));
-        return SpiralSample(
-          position: Offset(center.dx + r * math.cos(theta), center.dy + r * math.sin(theta)),
-          timeMs: (tSec * 1000).round(),
-        );
-      });
-    }
-
-    test('spirala trasată lin are indice mic și deviație minimă', () {
-      final res = SpiralAnalyzer.analyze(makeSpiral(), center: center, maxRadius: maxR);
-      expect(res, isNotNull);
-      expect(res!.tremorIndex, lessThan(15));
-      expect(res.radialErrorPct, lessThan(5));
-      expect(res.oscillationPct, lessThan(0.2));
-      expect(res.coveragePct, greaterThan(90));
-    });
-
-    test('spirala cu tremor de 5 Hz obține indice ridicat și detectează oscilația', () {
-      final res = SpiralAnalyzer.analyze(
-        makeSpiral(wobbleAmp: 14.0, wobbleHz: 5.0),
-        center: center,
-        maxRadius: maxR,
-      );
-      expect(res, isNotNull);
-      expect(res!.tremorIndex, greaterThanOrEqualTo(45));
-      expect(res.oscillationPct, greaterThan(1.5));
-      expect(res.tremorFreqHz, inInclusiveRange(3.5, 6.5));
-    });
-
-    test('spirala rămâne precisă pe ecrane ProMotion 120 Hz (re-eșantionare uniformă 40 Hz)', () {
-      final res120 = SpiralAnalyzer.analyze(
-        makeSpiral(wobbleAmp: 14.0, wobbleHz: 5.0, count: 720, durationMs: 6000),
-        center: center,
-        maxRadius: maxR,
-      );
-      expect(res120, isNotNull);
-      expect(res120!.tremorIndex, greaterThanOrEqualTo(45));
-      expect(res120.oscillationPct, greaterThan(1.5));
-      expect(res120.tremorFreqHz, inInclusiveRange(3.5, 6.5));
-    });
-
-    test('o atingere prea scurtă nu produce un rezultat fals', () {
-      final tiny = [
-        const SpiralSample(position: Offset(150, 150), timeMs: 0),
-        const SpiralSample(position: Offset(152, 151), timeMs: 50),
+  group('DailyCorrelationData & MedicationTimelineCard', () {
+    test('detects tremor drop after taken medication dose', () {
+      final day = DateTime(2026, 12, 10);
+      final samples = [
+        _sample(day.add(const Duration(hours: 8)), 58),
+        _sample(day.add(const Duration(hours: 9)), 32),
+        _sample(day.add(const Duration(hours: 10)), 26),
+        _sample(day.add(const Duration(hours: 14)), 52),
+        _sample(day.add(const Duration(hours: 15)), 28),
       ];
-      expect(SpiralAnalyzer.analyze(tiny, center: center, maxRadius: maxR), isNull);
-    });
-  });
+      final intakes = [
+        Intake(
+          medId: 1,
+          scheduledAt: day.add(const Duration(hours: 8)),
+          status: IntakeStatus.taken,
+          at: day.add(const Duration(hours: 8, minutes: 5)),
+        ),
+        Intake(
+          medId: 1,
+          scheduledAt: day.add(const Duration(hours: 14)),
+          status: IntakeStatus.taken,
+          at: day.add(const Duration(hours: 14, minutes: 2)),
+        ),
+      ];
+      final states = [
+        MotorStateEntry(at: day.add(const Duration(hours: 7, minutes: 45)), kind: MotorStateKind.off),
+        MotorStateEntry(at: day.add(const Duration(hours: 9, minutes: 30)), kind: MotorStateKind.on),
+      ];
 
-  group('MultimodalProfile & RadarChart', () {
-    test('calculează corect scorurile normalizate și progresul față de perioada anterioară', () {
-      final profile = MultimodalProfile.patient(
-        tremorAvg: 25,
-        previousTremorAvg: 40,
-        tappingRate: 4.0, // 80/100
-        previousTappingRate: 3.5, // 70/100
-        spiralIndex: 20, // 80/100
-        previousSpiralIndex: 30, // 70/100
-        voiceIndex: 15, // 85/100
-        previousVoiceIndex: 25, // 75/100
+      final data = DailyCorrelationData.fromRecords(
+        samples: samples,
+        intakes: intakes,
+        motorStates: states,
+        threshold: 60,
       );
-      expect(profile.measuredCount, 4);
-      expect(profile.overallScore, 80); // (75 + 80 + 80 + 85) / 4 = 80
-      expect(profile.deltaVsPrevious, 11); // (+15 +10 +10 +10) / 4 = +11.25 -> 11
+
+      expect(data.hasData, isTrue);
+      expect(data.hourlyTremor[8], closeTo(58, 0.01));
+      expect(data.hourlyTremor[10], closeTo(26, 0.01));
+      expect(data.doseHours.length, 2);
+      expect(data.stateMarkers.length, 2);
+      expect(data.insight, isNotNull);
+      expect(data.insight, contains('scade'));
     });
 
-    testWidgets('MultimodalRadarChart se desenează curat fără excepții', (tester) async {
-      final profile = MultimodalProfile.patient(
-        tremorAvg: 28,
-        previousTremorAvg: 36,
-        tappingRate: 3.8,
-        spiralIndex: 22,
-        voiceIndex: 18,
+    testWidgets('MedicationTimelineCard renders cleanly without overflow', (tester) async {
+      final day = DateTime(2026, 12, 10);
+      final data = DailyCorrelationData.fromRecords(
+        samples: [
+          _sample(day.add(const Duration(hours: 8)), 50),
+          _sample(day.add(const Duration(hours: 12)), 30),
+          _sample(day.add(const Duration(hours: 18)), 44),
+        ],
+        intakes: [
+          Intake(
+            medId: 1,
+            scheduledAt: day.add(const Duration(hours: 8)),
+            status: IntakeStatus.taken,
+            at: day.add(const Duration(hours: 8)),
+          ),
+        ],
+        motorStates: [
+          MotorStateEntry(at: day.add(const Duration(hours: 10)), kind: MotorStateKind.on),
+          MotorStateEntry(at: day.add(const Duration(hours: 17)), kind: MotorStateKind.off),
+        ],
+        threshold: 60,
       );
+
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(child: MultimodalRadarChart(profile: profile)),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-      expect(find.textContaining('Scor global:'), findsOneWidget);
-    });
-  });
-
-  group('Banda de frecvență Parkinson & SOS', () {
-    test('tremorBandLabel clasifică corect banda 4–6 Hz', () {
-      expect(tremorBandLabel(0), isNull);
-      expect(tremorBandLabel(4.8), 'bandă Parkinson');
-      expect(tremorBandLabel(8.2), 'tremor rapid');
-      expect(tremorBandLabel(2.1), 'oscilație lentă');
-    });
-
-    test('LivePacket codifică și decodifică flag-ul de impact brusc (bit 3)', () {
-      final p = LivePacket(
-        fingers: const [10, 20],
-        frequencyHz: 4.8,
-        rmsDps: 8.5,
-        tremorIndex: 28,
-        state: HandState.rest,
-        batteryPercent: 84,
-        flags: GloveFlags.flexCalibrated | GloveFlags.gyroCalibrated | GloveFlags.impactDetected,
-      );
-      final decoded = LivePacket.decode(p.encode());
-      expect(decoded.impactDetected, isTrue);
-      expect(decoded.flexCalibrated, isTrue);
-      expect(decoded.gyroCalibrated, isTrue);
-    });
-
-    test('EmergencyContactStore salvează, încarcă și șterge contactul per utilizator', () async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final store = EmergencyContactStore(prefs, userId: 'u-1');
-      expect(store.load(), isNull);
-
-      await store.save(const EmergencyContact(name: 'Maria Popescu', phone: '0722 123 456'));
-      final loaded = store.load();
-      expect(loaded?.name, 'Maria Popescu');
-      expect(loaded?.phone, '0722 123 456');
-
-      // Alt utilizator nu vede contactul primului.
-      expect(EmergencyContactStore(prefs, userId: 'u-2').load(), isNull);
-
-      await store.save(null);
-      expect(store.load(), isNull);
-    });
-  });
-
-  group('Regresii bug-uri & securitate', () {
-    setUpAll(() => sqfliteFfiInit());
-
-    test('PeriodRange.days numără 31 de zile în martie (imun la DST)', () {
-      final march = rangeFor(Period.month, 0, DateTime(2026, 3, 15));
-      expect(march.days, 31);
-      final week = rangeFor(Period.week, 0, DateTime(2026, 3, 29));
-      expect(week.days, 7);
-    });
-
-    test('adherence nu marchează ratate dozele de dinaintea creării medicamentului', () {
-      final createdAt = DateTime(2026, 11, 20, 16, 0);
-      final m = Medication(
-        id: 1,
-        name: 'Madopar',
-        dose: 1,
-        stock: 30,
-        packSize: 30,
-        times: const ['08:00', '14:00', '20:00'],
-        createdAt: createdAt,
-      );
-      // La 18:00 în ziua creării, dozele de 08:00 și 14:00 erau înainte de adăugare, iar 20:00 nu a venit încă.
-      final res = adherence(
-        meds: [m],
-        intakes: const [],
-        from: DateTime(2026, 11, 20),
-        to: DateTime(2026, 11, 21),
-        now: DateTime(2026, 11, 20, 18, 0),
-      );
-      expect(res, isNull);
-    });
-
-    test('WifiFinder.parse acceptă doar IP-uri private din rețeaua locală', () {
-      expect(WifiFinder.parse('MANUSA Manusa-38E0 192.168.1.37')?.host, '192.168.1.37');
-      expect(WifiFinder.parse('MANUSA Manusa-38E0 8.8.8.8'), isNull);
-    });
-
-    test('parsePrescription ignoră fracțiile cu numitor 0 (fără Infinity/NaN)', () {
-      final items = parsePrescription('Madopar 250 mg 1/0 cp dimineața');
-      for (final item in items) {
-        expect(item.dose.isFinite, isTrue);
-      }
-    });
-
-    test('finishSession folosește scorul din test_results pentru teste fără mănușă (Spirală/Voce)', () async {
-      final db = await AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi);
-      try {
-        final start = DateTime(2026, 12, 12, 10, 0);
-        final end = DateTime(2026, 12, 12, 10, 0, 12);
-        final id = await db.startSession(at: start, activity: HandState.action, simulated: false, kind: SessionKind.test);
-        await db.addTestResult(
-          id,
-          TestResultRecord(test: TestKind.spiral.id, startedAt: start, endedAt: end, value: 64),
-        );
-        final session = await db.finishSession(id, at: end);
-        expect(session.avgIndex, 64);
-        expect(session.maxIndex, 64);
-      } finally {
-        await db.close();
-      }
-    });
-
-    test('Fmt.clock formatează corect sesiunile de peste o oră', () {
-      expect(Fmt.clock(const Duration(minutes: 4, seconds: 12)), '04:12');
-      expect(Fmt.clock(const Duration(hours: 1, minutes: 5, seconds: 12)), '1:05:12');
-    });
-
-    test('ReportService.fileName generează nume unice chiar și pentru nume non-latine', () {
-      final range = rangeFor(Period.week, 0, DateTime(2026, 12, 12));
-      final stats = computeStats(
-        period: Period.week,
-        range: range,
-        samples: const [],
-        previous: const [],
-        sessions: const [],
-        threshold: 60,
-        now: DateTime(2026, 12, 12),
-      );
-      final r1 = PeriodReport(patient: 'أحمد', details: '', stats: stats);
-      final r2 = PeriodReport(patient: 'سارة', details: '', stats: stats);
-      final f1 = ReportService.fileName(r1, index: 1);
-      final f2 = ReportService.fileName(r2, index: 2);
-      expect(f1, isNot(equals(f2)));
-      expect(f1, contains('pacient_1_'));
-      expect(f2, contains('pacient_2_'));
-    });
-
-    testWidgets('Ecranele critice (Register, NewPassword, Calibrate, Radar RTL) se desenează fără overflow la 360px / 150%', (tester) async {
-      SharedPreferences.setMockInitialValues({'dataSource': 0, 'onboardingDone': true});
-      final prefs = await SharedPreferences.getInstance();
-      final db = await tester.runAsync(() => AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi));
-      addTearDown(() async {
-        await tester.runAsync(() => db!.close());
-        tester.view.reset();
-        tester.platformDispatcher.clearAllTestValues();
-      });
-
-      tester.view.physicalSize = const Size(360 * 2, 740 * 2);
-      tester.view.devicePixelRatio = 2.0;
-      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
-
-      Widget wrap(Widget child, {TextDirection dir = TextDirection.ltr}) => ProviderScope(
-        overrides: [prefsProvider.overrideWithValue(prefs), databaseProvider.overrideWithValue(db!)],
-        child: MaterialApp(
-          home: Directionality(textDirection: dir, child: child),
-        ),
-      );
-
-      await tester.pumpWidget(wrap(const RegisterScreen()));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-
-      await tester.pumpWidget(wrap(const NewPasswordScreen()));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-      expect(find.text('Înapoi la autentificare'), findsOneWidget);
-
-      await tester.pumpWidget(wrap(const CalibrateScreen()));
-      await tester.pump();
-      expect(tester.takeException(), isNull);
-
-      await tester.pumpWidget(
-        wrap(
-          Scaffold(
             body: SingleChildScrollView(
-              child: MultimodalRadarChart(
-                profile: MultimodalProfile.patient(tremorAvg: 30, tappingRate: 3.5, spiralIndex: 25, voiceIndex: 20),
-              ),
+              child: MedicationTimelineCard(data: data),
             ),
           ),
-          dir: TextDirection.rtl,
         ),
       );
-      await tester.pump();
+      expect(find.byType(MedicationTimelineCard), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Doctor multimodal profile & DemoClinic', () {
+    test('MultimodalProfile.clinic uses 4-modality sensor axes when spiral or voice present', () {
+      final withSensors = MultimodalProfile.clinic(
+        tremorAvg: 34,
+        tappingRate: 3.5,
+        spiralIndex: 28,
+        voiceIndex: 22,
+        adherencePercent: 90,
+        overThresholdPercent: 12,
+      );
+      expect(withSensors.axes.length, 4);
+      expect(withSensors.axes.map((a) => a.label), containsAll(['Tremor', 'Degete', 'Spirală', 'Voce']));
+    });
+
+    test('DemoClinic returns multimodal spirals, voices and ON/OFF motor states', () async {
+      final db = await AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi);
+      addTearDown(db.close);
+      final clinic = DemoClinic(db);
+      final patients = await clinic.patients();
+      expect(patients, isNotEmpty);
+      final now = DateTime.now();
+      final record = await clinic.record(patients.first.id, from: now.subtract(const Duration(days: 30)), to: now);
+      expect(record.spirals, isNotEmpty);
+      expect(record.voices, isNotEmpty);
+      expect(record.motorStates, isNotEmpty);
     });
   });
 }

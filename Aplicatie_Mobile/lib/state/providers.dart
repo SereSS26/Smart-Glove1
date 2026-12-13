@@ -22,6 +22,7 @@ import '../data/usb_glove.dart';
 import '../services/alert_monitor.dart';
 import '../services/biometric_auth.dart';
 import '../services/notification_service.dart';
+import '../services/share_origin.dart';
 
 // Furnizate din main.dart, după ce sunt deschise.
 final prefsProvider = Provider<SharedPreferences>((_) => throw UnimplementedError('Se setează în main.dart'));
@@ -81,6 +82,7 @@ class AuthNotifier extends Notifier<AppUser?> {
       await notes.cancelAll();
     }
     await _repo.signOut();
+    unawaited(cleanTempExports());
     ref.read(biometricUnlockedProvider.notifier).lock();
     state = _attach(null);
   }

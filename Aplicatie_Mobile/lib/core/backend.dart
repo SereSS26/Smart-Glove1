@@ -16,6 +16,10 @@ abstract final class Backend {
   /// Adresa HTTPS a serverului AI vocal în cloud (ex. Render/Railway), setată la build:
   /// `--dart-define=VOICE_SERVER_URL=https://smart-glove-voice-ai.onrender.com`
   static const voiceServerUrl = String.fromEnvironment('VOICE_SERVER_URL');
+
+  /// Cheie API opțională pentru serverul AI vocal (`X-API-Key`), setată la build:
+  /// `--dart-define=VOICE_API_KEY=...`
+  static const voiceApiKey = String.fromEnvironment('VOICE_API_KEY');
   static bool get hasCloudVoiceServer => voiceServerUrl.startsWith('https://');
 
   static final bool enabled = !_off && url.isNotEmpty && publishableKey.isNotEmpty && !_inTests;

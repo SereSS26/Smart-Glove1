@@ -1,8 +1,11 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../core/backend.dart';
 import '../l10n/messages.dart';
 import '../state/providers.dart';
 
@@ -116,7 +119,26 @@ class MotorStateNotifier extends Notifier<List<MotorStateEntry>> {
   }
 
   Future<void> log(MotorStateKind kind) async {
-    state = await _store.add(kind);
+    final now = DateTime.now();
+    state = await _store.add(kind, at: now);
+    final user = ref.read(authProvider);
+    if (Backend.enabled && user != null && !user.isDoctor) {
+      unawaited(_pushToCloud(user.id, kind, now));
+    }
+  }
+
+  Future<void> _pushToCloud(String userId, MotorStateKind kind, DateTime at) async {
+    try {
+      final client = sb.Supabase.instance.client;
+      if (client.auth.currentUser == null) return;
+      await client.from('motor_states').insert({
+        'user_id': userId,
+        'recorded_at': at.toUtc().toIso8601String(),
+        'kind': kind.id,
+      });
+    } catch (_) {
+      // Sincronizare best-effort: starea rămâne salvată local chiar fără internet.
+    }
   }
 }
 

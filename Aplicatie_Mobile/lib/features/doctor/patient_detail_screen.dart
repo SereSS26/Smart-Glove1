@@ -11,6 +11,7 @@ import '../../core/widgets.dart';
 import '../../data/clinic_repository.dart';
 import '../../data/db/models.dart';
 import '../../data/medications.dart';
+import '../../data/motor_state.dart';
 import '../../state/clinic_providers.dart';
 import '../../ui/ui.dart';
 import '../history/charts.dart';
@@ -165,6 +166,13 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         ),
       ];
     }
+    final timeline = DailyCorrelationData.fromRecords(
+      samples: d.record.samples,
+      intakes: d.record.intakes,
+      motorStates: d.record.motorStates,
+      threshold: threshold,
+    );
+    final motorSummary = MotorStateStore.summarize(d.record.motorStates);
     return [
       MetricGrid(
         children: [
@@ -229,6 +237,10 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                     : null,
                 tappingRate: d.record.tapping.isEmpty ? null : d.record.tapping.last,
                 previousTappingRate: d.record.tapping.length >= 2 ? d.record.tapping[d.record.tapping.length - 2] : null,
+                spiralIndex: d.record.spirals.isEmpty ? null : d.record.spirals.last,
+                previousSpiralIndex: d.record.spirals.length >= 2 ? d.record.spirals[d.record.spirals.length - 2] : null,
+                voiceIndex: d.record.voices.isEmpty ? null : d.record.voices.last,
+                previousVoiceIndex: d.record.voices.length >= 2 ? d.record.voices[d.record.voices.length - 2] : null,
                 adherencePercent: d.adherence?.toDouble(),
                 overThresholdPercent: s.overThreshold,
               ),
@@ -237,6 +249,37 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           ],
         ),
       ),
+      if (timeline.hasData) ...[
+        const SizedBox(height: 12),
+        MedicationTimelineCard(data: timeline),
+      ],
+      if (motorSummary.total > 0) ...[
+        const SizedBox(height: 12),
+        AppCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SectionLabel(tr('Stare ON / OFF raportată')),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: _MotorCountTile(label: tr('Bine (ON)'), count: motorSummary.onCount, color: AppColors.ok),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MotorCountTile(label: tr('Rigid (OFF)'), count: motorSummary.offCount, color: AppColors.bad),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _MotorCountTile(label: tr('Mișcări'), count: motorSummary.dyskinesiaCount, color: AppColors.mod),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
       if (d.insights.isNotEmpty) ...[
         const SizedBox(height: 12),
         AppCard(
@@ -475,5 +518,40 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         const SizedBox(height: 10),
       ],
     ];
+  }
+}
+
+class _MotorCountTile extends StatelessWidget {
+  const _MotorCountTile({required this.label, required this.count, required this.color});
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.25)),
+      ),
+      child: Column(
+        children: [
+          Text(
+            '$count',
+            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+          ),
+        ],
+      ),
+    );
   }
 }

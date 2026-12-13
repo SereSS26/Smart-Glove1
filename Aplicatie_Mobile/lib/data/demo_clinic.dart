@@ -1,10 +1,13 @@
 import 'dart:math';
 
+import 'package:shared_preferences/shared_preferences.dart';
+
 import '../core/contract.dart';
 import 'clinic_repository.dart';
 import 'db/app_database.dart';
 import 'db/models.dart';
 import 'medications.dart';
+import 'motor_state.dart';
 
 /// Profilul unui pacient fictiv: cum arată tremorul și aderența lui.
 class _Profile {
@@ -35,10 +38,11 @@ class _Profile {
 /// Clinica demo: 4 pacienți fictivi, generați la fel la fiecare pornire, plus Ion Popescu cu datele de pe telefon.
 /// Nu sunt date reale; dispar odată cu Supabase.
 class DemoClinic extends ClinicRepository {
-  DemoClinic(this._db, {DateTime Function()? clock, this.threshold = 60}) : _clock = clock ?? DateTime.now;
+  DemoClinic(this._db, {DateTime Function()? clock, this.threshold = 60, this.prefs}) : _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final DateTime Function() _clock;
+  final SharedPreferences? prefs;
 
   /// Pragul lui Ion (din setările telefonului).
   final int threshold;
@@ -145,17 +149,20 @@ class DemoClinic extends ClinicRepository {
 
   @override
   Future<PatientRecord> record(String patientId, {required DateTime from, required DateTime to}) async {
-    if (patientId == localPatient.id) return localRecord(_db, from: from, to: to, threshold: threshold);
+    if (patientId == localPatient.id) return localRecord(_db, from: from, to: to, threshold: threshold, prefs: prefs);
     final p = _profiles.firstWhere((x) => x.patient.id == patientId);
     return _generate(p, from: from, to: to, now: _clock());
   }
 
-  /// Datele zilnice ale pacientului: două sesiuni (dimineața, seara) și, în majoritatea zilelor, un test de tapping.
+  /// Datele zilnice ale pacientului: două sesiuni (dimineața, seara) și teste multimodale.
   PatientRecord _generate(_Profile p, {required DateTime from, required DateTime to, required DateTime now}) {
     final today = DateTime(now.year, now.month, now.day);
     final samples = <SampleRecord>[];
     final sessions = <SessionRecord>[];
     final taps = <double>[];
+    final spirals = <double>[];
+    final voices = <double>[];
+    final motorStates = <MotorStateEntry>[];
     final intakes = <Intake>[];
     var sessionId = 1;
     for (var day = DateTime(from.year, from.month, from.day); day.isBefore(to); day = DateTime(day.year, day.month, day.day + 1)) {
@@ -221,8 +228,37 @@ class DemoClinic extends ClinicRepository {
         );
       }
       if (r.nextDouble() < 0.7) taps.add(double.parse((p.tapping / rise + (r.nextDouble() - 0.5) * 0.4).toStringAsFixed(2)));
+      if (r.nextDouble() < 0.45) {
+        spirals.add(((p.base * 0.85 * rise) + (r.nextDouble() - 0.5) * 10).clamp(5, 95).roundToDouble());
+      }
+      if (r.nextDouble() < 0.4) {
+        voices.add(((p.base * 0.78 * rise) + (r.nextDouble() - 0.5) * 12).clamp(5, 95).roundToDouble());
+      }
+      if (daysAgo <= 7) {
+        final morningOn = day.add(const Duration(hours: 9, minutes: 30));
+        if (!morningOn.isAfter(now) && !morningOn.isBefore(from)) {
+          motorStates.add(MotorStateEntry(at: morningOn, kind: r.nextDouble() < 0.8 ? MotorStateKind.on : MotorStateKind.off));
+        }
+        final eveningState = day.add(const Duration(hours: 18, minutes: 45));
+        if (!eveningState.isAfter(now) && !eveningState.isBefore(from) && r.nextDouble() < 0.65) {
+          motorStates.add(
+            MotorStateEntry(at: eveningState, kind: p.evening >= 9 ? MotorStateKind.off : MotorStateKind.on),
+          );
+        }
+      }
     }
     sessions.sort((a, b) => b.startedAt.compareTo(a.startedAt));
-    return PatientRecord(patient: p.patient, samples: samples, sessions: sessions, tapping: taps, meds: p.meds, intakes: intakes);
+    motorStates.sort((a, b) => b.at.compareTo(a.at));
+    return PatientRecord(
+      patient: p.patient,
+      samples: samples,
+      sessions: sessions,
+      tapping: taps,
+      spirals: spirals,
+      voices: voices,
+      motorStates: motorStates,
+      meds: p.meds,
+      intakes: intakes,
+    );
   }
 }

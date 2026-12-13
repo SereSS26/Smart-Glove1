@@ -110,6 +110,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final taps = await db.resultsOf(TestKind.tappingGlove.id, simulated: demo, limit: 2);
     final spirals = await db.resultsOf(TestKind.spiral.id, simulated: demo, limit: 2);
     final voices = await db.resultsOf(TestKind.voice.id, simulated: demo, limit: 2);
+    final samples = await db.samplesBetween(d.stats.range.start, d.stats.range.end, simulated: demo);
+    final intakes = await ref.read(medicationRepositoryProvider).intakesBetween(d.stats.range.start, d.stats.range.end);
+    final states = ref
+        .read(motorStateProvider)
+        .where((e) => !e.at.isBefore(d.stats.range.start) && e.at.isBefore(d.stats.range.end))
+        .toList();
+    final timeline = DailyCorrelationData.fromRecords(
+      samples: samples,
+      intakes: intakes,
+      motorStates: states,
+      threshold: ref.read(settingsProvider).alertThreshold,
+    );
 
     final mean = d.stats.mean;
     final delta = d.stats.deltaPercent;
@@ -154,6 +166,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   icon: Symbols.radar_rounded,
                   text: tr('Fă câteva teste (tremor, tapping, spirală sau voce) ca să îți vezi profilul multimodal.'),
                 ),
+              if (timeline.hasData) ...[
+                const SizedBox(height: 18),
+                Divider(color: AppColors.divider),
+                const SizedBox(height: 14),
+                MedicationTimelineCard(data: timeline, embedded: true),
+              ],
             ],
           ),
         ),

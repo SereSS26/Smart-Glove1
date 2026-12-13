@@ -101,11 +101,12 @@ class VoiceApiClient {
   /// Portul pe care pornește serverul vocal (`voice_server/start_mac.sh`).
   static const port = 8000;
 
-  /// Găsește serverul vocal: întâi serverul cloud HTTPS (dacă e configurat), apoi adresa salvată,
-  /// apoi orice calculator din rețeaua Wi-Fi locală care răspunde pe portul 8000 la `/health`.
+  /// Găsește serverul vocal: dacă este configurat un server cloud HTTPS (`VOICE_SERVER_URL`),
+  /// îl folosește exclusiv pe acesta (fără scanare HTTP necriptată în rețeaua locală).
+  /// Altfel (mod dezvoltare/demo local), verifică adresa salvată și apoi rețeaua Wi-Fi locală.
   Future<String?> findServer(String current) async {
-    if (Backend.hasCloudVoiceServer && await checkHealth(Backend.voiceServerUrl)) {
-      return _normalize(Backend.voiceServerUrl);
+    if (Backend.hasCloudVoiceServer) {
+      return await checkHealth(Backend.voiceServerUrl) ? _normalize(Backend.voiceServerUrl) : null;
     }
     if (await checkHealth(current)) return _normalize(current);
     for (final own in await WifiFinder.localIPv4()) {
@@ -138,6 +139,9 @@ class VoiceApiClient {
     }
 
     final req = http.MultipartRequest('POST', Uri.parse('$url/analyze-voice'));
+    if (Backend.voiceApiKey.isNotEmpty) {
+      req.headers['X-API-Key'] = Backend.voiceApiKey;
+    }
     req.files.add(await http.MultipartFile.fromPath('file', filePath));
 
     late http.StreamedResponse streamed;

@@ -14,3 +14,4 @@ export 'tremor_ring.dart';
 export 'finger_chart.dart';
 export 'month_heatmap.dart';
 export 'med_widgets.dart';
+export 'medication_timeline.dart';

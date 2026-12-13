@@ -16,7 +16,11 @@ import 'reminder_providers.dart';
 final clinicProvider = Provider<ClinicRepository>(
   (ref) => Backend.enabled
       ? SupabaseClinic(Supabase.instance.client)
-      : DemoClinic(ref.watch(databaseProvider), threshold: ref.watch(settingsProvider.select((s) => s.alertThreshold))),
+      : DemoClinic(
+          ref.watch(databaseProvider),
+          threshold: ref.watch(settingsProvider.select((s) => s.alertThreshold)),
+          prefs: ref.watch(prefsProvider),
+        ),
 );
 
 /// Medicii pacientului (doar cu server).

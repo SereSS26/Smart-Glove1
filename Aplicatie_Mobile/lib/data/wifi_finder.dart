@@ -24,8 +24,8 @@ class WifiFinder {
   /// Adresa fixă a mănușii când pornește propria rețea Wi-Fi (Access Point, fără router).
   static const apHost = '192.168.4.1';
 
-  /// Parola implicită a rețelei proprii a mănușii (Access Point).
-  static const apPassword = r'manusa1234';
+  /// Formatul parolei unice a rețelei proprii a mănușii (Access Point, derivată din codul „Manusa-XXXX”).
+  static const apPassword = r'manusa-xxxx';
 
   /// Caută întâi prin mesajul trimis la toată rețeaua; dacă nu răspunde nimeni, verifică
   /// adresa directă AP (`192.168.4.1`) și apoi încearcă portul mănușii la fiecare adresă din

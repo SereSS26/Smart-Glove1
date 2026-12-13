@@ -64,14 +64,33 @@ class MultimodalProfile {
   }
 
   /// Construiește profilul clinic pe 4 axe pentru tabloul medicului.
+  /// Când pacientul are teste de Spirală sau Voce AI, arată toate cele 4 modalități senzoriale;
+  /// altfel combină tremorul, tapping-ul, aderența și timpul sub prag.
   factory MultimodalProfile.clinic({
     double? tremorAvg,
     double? previousTremorAvg,
     double? tappingRate,
     double? previousTappingRate,
+    double? spiralIndex,
+    double? previousSpiralIndex,
+    double? voiceIndex,
+    double? previousVoiceIndex,
     double? adherencePercent,
     double? overThresholdPercent,
   }) {
+    final hasExtraModalities = spiralIndex != null || voiceIndex != null;
+    if (hasExtraModalities) {
+      return MultimodalProfile.patient(
+        tremorAvg: tremorAvg,
+        previousTremorAvg: previousTremorAvg,
+        tappingRate: tappingRate,
+        previousTappingRate: previousTappingRate,
+        spiralIndex: spiralIndex,
+        previousSpiralIndex: previousSpiralIndex,
+        voiceIndex: voiceIndex,
+        previousVoiceIndex: previousVoiceIndex,
+      );
+    }
     return MultimodalProfile(
       axes: [
         MultimodalAxis(
