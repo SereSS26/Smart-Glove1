@@ -667,9 +667,12 @@ void loop() {
   } else {
     stillTicks = 0;
   }
-  // Economisire baterie: 80 MHz când niciun telefon nu e conectat pe Wi-Fi, 160 MHz în utilizare activă.
+  // Economisire baterie: 80 MHz când niciun telefon nu e conectat pe Wi-Fi/BLE, 160 MHz în utilizare activă.
   static bool activePower = true;
   bool hasClient = (tcpClient && tcpClient.connected());
+#if GLOVE_BLE
+  hasClient = hasClient || bleConnected;
+#endif
   if (hasClient != activePower) {
     activePower = hasClient;
     setCpuFrequencyMhz(activePower ? 160 : 80);

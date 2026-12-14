@@ -56,7 +56,9 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
   }
 
   Future<bool> _askPermissions() async {
-    if (!Platform.isAndroid) return (await Permission.bluetooth.request()).isGranted;
+    // Pe iOS, CoreBluetooth (flutter_reactive_ble) cere nativ permisiunea de Bluetooth și
+    // raportează BleStatus.unauthorized dacă a fost refuzată (nu depinde de permission_handler sub SPM).
+    if (!Platform.isAndroid) return true;
     // Android 12+ (SDK 31) are permisiuni de Bluetooth separate; locația se cere doar pe Android 11 și mai vechi.
     final sdk = (await DeviceInfoPlugin().androidInfo).version.sdkInt;
     final needed = sdk >= 31 ? [Permission.bluetoothScan, Permission.bluetoothConnect] : [Permission.locationWhenInUse];

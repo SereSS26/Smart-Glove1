@@ -21,6 +21,8 @@
 		<string>Smart Glove</string>
 		<key>NSBluetoothAlwaysUsageDescription</key>
 		<string>Aplicația folosește Bluetooth ca să primească datele de la mănușă.</string>
+		<key>NSBluetoothPeripheralUsageDescription</key>
+		<string>Aplicația folosește Bluetooth ca să primească datele de la mănușă.</string>
 		<key>NSCameraUsageDescription</key>
 		<string>Camera se folosește pentru a fotografia rețeta, cutia de medicament sau codul QR/DataMatrix/de bare; citirea se face local pe telefon.</string>
 		<key>NSPhotoLibraryUsageDescription</key>

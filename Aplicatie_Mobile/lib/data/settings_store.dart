@@ -10,16 +10,15 @@ enum DataSource {
   /// Mănușa legată prin USB la calculator, prin puntea tools/usb_bridge.py.
   usb('USB'),
 
-  /// Mănușa reală, prin Bluetooth (ascunsă din alegere: Wi-Fi în loc de Bluetooth).
+  /// Mănușa reală, prin Bluetooth Low Energy (BLE).
   ble('Bluetooth'),
 
   /// Mănușa reală, prin Wi-Fi: aplicația se leagă direct de serverul mănușii (portul 8765).
   wifi('Wi-Fi');
 
-  /// Conexiunea principală a mănușii este prin Wi-Fi. Pe iPhone nu există USB prin calculator
-  /// (puntea folosește `adb`, care e doar pentru Android), deci rămân Wi-Fi și Demo.
-  /// În browser (versiunea web) nu există legătură directă cu mănușa: rămâne doar Demo.
-  static List<DataSource> get visible => kIsWeb ? const [demo] : (isUsbAvailable ? const [wifi, demo, usb] : const [wifi, demo]);
+  /// Sursele vizibile pe fiecare platformă: Bluetooth și Wi-Fi pe mobil (+ USB pe Android), Demo în browser.
+  static List<DataSource> get visible =>
+      kIsWeb ? const [demo] : (isUsbAvailable ? const [ble, wifi, demo, usb] : const [ble, wifi, demo]);
 
   /// Legătura USB prin puntea de pe calculator merge doar pe Android (`adb reverse`).
   static bool get isUsbAvailable => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
@@ -114,8 +113,6 @@ class SettingsStore {
     var source = sourceIndex != null
         ? DataSource.values[sourceIndex.clamp(0, DataSource.values.length - 1)]
         : ((_prefs.getBool('demoMode') ?? true) ? DataSource.demo : DataSource.wifi);
-    // Bluetooth nu mai apare în alegere: cine îl avea salvat trece pe Wi-Fi.
-    if (source == DataSource.ble) source = DataSource.wifi;
     if (!DataSource.visible.contains(source)) source = DataSource.realGlove;
     return AppSettings(
       source: source,
