@@ -1,17 +1,21 @@
 #!/bin/bash
-# Pornește serverul vocal pe Mac și îl leagă de emulator / telefonul pe USB (adb reverse).
-# Prima dată instalează pachetele într-un mediu Python separat (.venv.nosync, în afara iCloud).
+# Pornește serverul vocal pe Mac, doar pentru teste locale, și îl leagă de telefonul Android
+# sau emulatorul conectat prin USB (adb reverse).
 #   ./start_mac.sh        (oprire: Ctrl+C)
+#
+# Verificarea contului e oprită aici (VOICE_DEV_NO_AUTH=1), de aceea serverul ascultă numai pe
+# 127.0.0.1 și nu poate fi folosit din rețea.
 set -e
 cd "$(dirname "$0")"
 PY=${PYTHON:-python3.12}
-if [ ! -x .venv.nosync/bin/python ]; then
+# Un mediu nou când se schimbă versiunile din requirements.txt.
+VENV=".venv.nosync/$(shasum requirements.txt | cut -c1-10)"
+if [ ! -x "$VENV/bin/python" ]; then
   echo "Instalez pachetele (o singură dată, câteva minute)…"
-  "$PY" -m venv .venv.nosync
-  .venv.nosync/bin/pip install -q --upgrade pip
-  # Pe Mac cu Intel, versiunile noi de numba/llvmlite nu au variantă precompilată.
-  printf 'numba==0.60.0\nllvmlite==0.43.0\n' > .venv.nosync/constraints.txt
-  .venv.nosync/bin/pip install -q -r requirements.txt -c .venv.nosync/constraints.txt
+  "$PY" -m venv "$VENV"
+  # Biblioteca de criptografie verifică doar conturile și nu are variantă gata compilată pentru Mac cu Intel.
+  sed -e '/^cryptography/d' -e 's/PyJWT\[crypto\]/PyJWT/' requirements.txt > "$VENV/requirements.txt"
+  "$VENV/bin/pip" install -q --disable-pip-version-check -r "$VENV/requirements.txt"
 fi
 ADB="$HOME/Library/Android/sdk/platform-tools/adb"
 if [ -x "$ADB" ]; then
@@ -20,4 +24,4 @@ if [ -x "$ADB" ]; then
   done
 fi
 echo "Serverul vocal pornește pe http://127.0.0.1:8000 (Ctrl+C oprește)"
-exec .venv.nosync/bin/python -m uvicorn app:app --host 0.0.0.0 --port 8000
+VOICE_DEV_NO_AUTH=1 exec "$VENV/bin/python" -m uvicorn app:app --host 127.0.0.1 --port 8000
