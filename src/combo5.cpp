@@ -5,7 +5,7 @@
 // Test combinat: IMU MPU-6050 (SDA=21, SCL=22) + 5 senzori flex (cate unul pe deget).
 // Fiecare flex are propriul divizor: 3V3 -> flex -> NOD -> 4 x 10k -> GND, cu pinul ESP32 in NOD.
 //   F1 = GPIO32 (deget mare)   F2 = GPIO33 (aratator)   F3 = GPIO34 (mijlociu)
-//   F4 = GPIO35 (inelar)       F5 = GPIO36 (mic)        (toti pe ADC1, merg si cu WiFi/BLE)
+//   F4 = GPIO35 (inelar)       F5 = GPIO36 (mic)        (toti pe ADC1)
 // Taste de trimis din monitorul serial:
 //   o = mana deschisa (flex 0%)    c = pumn strans (flex 100%)    z = recalibreaza giroscopul
 #define SDA_PIN 21
