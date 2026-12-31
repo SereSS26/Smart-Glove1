@@ -35,6 +35,8 @@ Versiunile publicate acceptă numai adrese `https://`.
 
 ## Publicare pe Render
 
+Serverul proiectului rulează din 31 decembrie 2026 la [smart-glove-voice-ai.onrender.com](https://smart-glove-voice-ai.onrender.com/health): planul gratuit, în Frankfurt. Se actualizează singur când se schimbă `voice_server/` în `main`. Pașii de mai jos sunt pentru un server nou.
+
 Fă pașii după ce schimbările au ajuns în `main`: Render publică ramura aleasă, iar până atunci în `main` stă serverul vechi.
 
 1. În [Render](https://dashboard.render.com): **New → Blueprint**, alege depozitul și ramura `main`, apoi **Deploy Blueprint**. Render citește `render.yaml`: planul gratuit, serverul în Frankfurt și variabilele de mai jos. Regiunea nu se mai poate schimba după creare.

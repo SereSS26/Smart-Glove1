@@ -47,7 +47,7 @@ Pe proiectul live există o astfel de copie, făcută chiar înainte de migrare.
 
 ## Conturile vechi de demonstrație
 
-Parolele conturilor `pacient@manusa.ro`, `medic@manusa.ro` și `@demo.manusa.ro` au fost publice în depozit. Aplicația nouă nu le mai folosește, deci se pot șterge după publicarea ei. Ștergerea este definitivă și ia cu ea toate datele lor.
+Conturile `pacient@manusa.ro`, `medic@manusa.ro` și `@demo.manusa.ro` au fost șterse din proiectul live pe 31 decembrie 2026, pentru că parolele lor erau publice în depozit. Aplicația nu mai are nevoie de ele: exemplele rulează pe telefon. Comenzile rămân pentru alt proiect; ștergerea este definitivă și ia cu ea toate datele conturilor.
 
 Întâi vezi toate conturile:
 

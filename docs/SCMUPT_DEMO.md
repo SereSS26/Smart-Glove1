@@ -14,7 +14,7 @@ Ghidul pentru demonstrația Smart Glove în fața juriului SCMUPT, cu mănușa e
 **În ziua prezentării**
 
 - [ ] Intră în aplicație cu un cont adevărat. Dacă nu merge, deschide proiectul în Supabase: planul gratuit îl oprește după o săptămână aproape fără activitate. Apasă **Resume project** și așteaptă câteva minute.
-- [ ] Deschide `https://ADRESA-SERVERULUI/health`. Serverul vocal gratuit pornește în aproximativ un minut.
+- [ ] Deschide [smart-glove-voice-ai.onrender.com/health](https://smart-glove-voice-ai.onrender.com/health). Serverul vocal gratuit pornește în aproximativ un minut.
 - [ ] Încarcă bateria mănușii și ambele telefoane.
 - [ ] Pornește mănușa și ține-o nemișcată 2 secunde. Verifică pe Live că se mișcă ambele degete.
 - [ ] Fă calibrarea cu mâna celui care o poartă.
