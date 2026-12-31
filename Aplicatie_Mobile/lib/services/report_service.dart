@@ -14,12 +14,38 @@ import '../data/safety_event.dart';
 import '../l10n/messages.dart';
 import 'ai_progress_report.dart';
 import 'csv.dart';
+import 'dose_curve.dart';
 import 'history_stats.dart';
 import 'period_days.dart';
 import 'share_origin.dart';
 
+/// Un document care se vede pe ecran înainte să plece: raportul unei perioade sau pagina de consultație.
+abstract interface class PrintableReport {
+  String get title;
+  String get subtitle;
+
+  /// Se poate trimite și ca tabel.
+  bool get hasCsv;
+
+  Future<Uint8List> build();
+  Future<void> share({required bool pdf});
+}
+
+/// Numele pacientului, bun de pus în numele unui fișier.
+String reportSlug(String name) {
+  final slug = name
+      .toLowerCase()
+      .replaceAll(RegExp('[ăâ]'), 'a')
+      .replaceAll('î', 'i')
+      .replaceAll(RegExp('[șş]'), 's')
+      .replaceAll(RegExp('[țţ]'), 't')
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+  return slug.isEmpty ? 'pacient' : slug;
+}
+
 /// Ce intră în raportul unei perioade, la fel pentru pacient și pentru medic.
-class PeriodReport {
+class PeriodReport implements PrintableReport {
   PeriodReport({
     required this.record,
     required this.stats,
@@ -42,22 +68,26 @@ class PeriodReport {
   late final periodSessions = record.sessions.where((s) => stats.range.contains(s.startedAt)).toList();
   late final motor = MotorStateSummary.of(record.motorStates, from: stats.range.start, to: stats.range.end);
   late final List<SafetyEvent> impacts = record.safetyEvents.where((e) => stats.range.contains(e.at)).toList();
+  late final curve = DoseCurve.of(
+    samples: record.samples,
+    intakes: record.intakes,
+    now: stats.range.end.isBefore(now) ? stats.range.end : now,
+  );
 
-  String get _slug {
-    final slug = record.patient.name
-        .toLowerCase()
-        .replaceAll(RegExp('[ăâ]'), 'a')
-        .replaceAll('î', 'i')
-        .replaceAll(RegExp('[șş]'), 's')
-        .replaceAll(RegExp('[țţ]'), 't')
-        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
-        .replaceAll(RegExp(r'^_+|_+$'), '');
-    return slug.isEmpty ? 'pacient' : slug;
-  }
+  @override
+  String get title => tr('Raport');
+  @override
+  String get subtitle => '${record.patient.name} · ${stats.range.label}';
+  @override
+  bool get hasCsv => true;
+  @override
+  Future<Uint8List> build() => ReportService.build(this);
+  @override
+  Future<void> share({required bool pdf}) => ReportService.share([this], pdf: pdf);
 
   /// Doi pacienți cu același nume primesc fișiere diferite prin [index].
   String fileName(String extension, {int? index}) =>
-      'raport_$_slug${index == null ? '' : '_$index'}_${Fmt.fileStamp(stats.range.start).split('_').first}.$extension';
+      'raport_${reportSlug(record.patient.name)}${index == null ? '' : '_$index'}_${Fmt.fileStamp(stats.range.start).split('_').first}.$extension';
 
   /// Un rând pe zi, pentru Excel.
   String toCsv() => Csv.build([
@@ -344,6 +374,7 @@ class _PdfReport {
           bars: (tr('Doze luate, %'), PdfInk.adherence, (d) => d.adherence),
           lines: [(tr('Tremor'), PdfInk.accent, (d) => d.tremor)],
         ),
+      if (r.curve.hasChart) PdfDoseCurve(r.curve),
       if (has((d) => d.thumb) || has((d) => d.indexFinger))
         PdfSeriesChart(
           title: tr('Cât au stat îndoite degetele, în medie, %'),
@@ -382,8 +413,7 @@ class _PdfReport {
     if (alerts.isEmpty && r.impacts.isEmpty) return const [];
     return _section(tr('Episoade de urmărit'), [
       for (final e in r.impacts.take(12)) _line(tr('{0}: impact detectat, {1}', [Fmt.dayAndTime(e.at, now: r.now), e.outcome.label])),
-      for (final s in alerts.take(12))
-        _line(tr('{0}: tremor peste prag de {1} ori, vârf {2}', [Fmt.dayAndTime(s.startedAt, now: r.now), s.alertCount, s.maxIndex])),
+      for (final s in alerts.take(12)) _line(alertText(s, now: r.now)),
       if (alerts.length > 12) _line(tr('și încă {0} sesiuni cu alerte', [alerts.length - 12])),
     ]);
   }
@@ -664,5 +694,68 @@ class PdfSeriesChart extends pw.StatelessWidget {
         ..strokePath()
         ..setLineDashPattern();
     }
+  }
+}
+
+/// Curba dozei, cu bare: media indicelui în fiecare oră de după doză și ce se vede din ea.
+class PdfDoseCurve extends pw.StatelessWidget {
+  PdfDoseCurve(this.curve);
+
+  final DoseCurve curve;
+
+  static const _height = 88.0;
+
+  @override
+  pw.Widget build(pw.Context context) {
+    final small = pw.TextStyle(fontSize: 8.5, color: PdfInk.muted);
+    pw.Widget bar(String label, DoseHour? hour, PdfColor color) => pw.Expanded(
+      child: pw.Column(
+        children: [
+          pw.SizedBox(
+            height: _height + 12,
+            child: hour == null
+                ? pw.SizedBox()
+                : pw.Column(
+                    mainAxisAlignment: pw.MainAxisAlignment.end,
+                    children: [
+                      pw.Text('${hour.mean.round()}', style: pw.TextStyle(fontSize: 9, fontWeight: pw.FontWeight.bold)),
+                      pw.Container(
+                        width: 24,
+                        height: _height * hour.mean.clamp(1, 100) / 100,
+                        decoration: pw.BoxDecoration(color: color, borderRadius: pw.BorderRadius.circular(2)),
+                      ),
+                    ],
+                  ),
+          ),
+          pw.Container(height: 0.8, color: PdfInk.border),
+          pw.SizedBox(height: 2),
+          pw.Text(label, style: small),
+        ],
+      ),
+    );
+    final rise = curve.rise;
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Text(
+          tr('Efectul dozei, ultimele {0} zile', [DoseCurve.window]),
+          style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold),
+        ),
+        pw.SizedBox(height: 2),
+        pw.Text(curve.finding, style: const pw.TextStyle(fontSize: 10.5)),
+        // Orele merg de la stânga la dreapta în toate limbile, ca pe celelalte grafice.
+        pw.Directionality(
+          textDirection: pw.TextDirection.ltr,
+          child: pw.Row(
+            children: [
+              bar('-1', curve.before, PdfInk.adherence),
+              for (final (h, hour) in curve.hours.indexed) bar('$h', hour, rise != null && h >= rise ? PdfInk.alert : PdfInk.accent),
+            ],
+          ),
+        ),
+        pw.SizedBox(height: 2),
+        pw.Text(tr('Media indicelui, după orele trecute de la doză (-1 = ora dinainte)'), style: small),
+      ],
+    );
   }
 }

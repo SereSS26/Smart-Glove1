@@ -13,6 +13,7 @@ import 'package:manusa_app/data/safety_event.dart';
 import 'package:manusa_app/features/doctor/add_patient_screen.dart';
 import 'package:manusa_app/features/doctor/weekly_summary.dart';
 import 'package:manusa_app/services/csv.dart';
+import 'package:manusa_app/services/dose_curve.dart';
 import 'package:manusa_app/services/history_stats.dart';
 import 'package:manusa_app/services/report_service.dart';
 import 'package:manusa_app/state/clinic_providers.dart';
@@ -110,6 +111,16 @@ void main() {
           expect(s.risks.keys.where((r) => r != RiskFlag.overThreshold), [?story[s.patient.name]], reason: '${s.patient.name}, $at');
         }
       }
+    }
+  });
+
+  test('la unul dintre pacienții demo se vede cum scade efectul dozei, oricând se face prezentarea', () async {
+    final db = await openTestDatabase();
+    addTearDown(db.close);
+    for (final now in [DateTime(2026, 12, 31, 9, 5), DateTime(2027, 1, 15, 12), DateTime(2027, 3, 9, 20)]) {
+      final record = await DemoClinic(db, clock: () => now).record('p-gheorghe', from: now.subtract(const Duration(days: 60)), to: now);
+      final curve = DoseCurve.of(samples: record.samples, intakes: record.intakes, now: now);
+      expect(curve.rise, 4, reason: '$now');
     }
   });
 

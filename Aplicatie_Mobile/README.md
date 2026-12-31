@@ -43,6 +43,8 @@ flutter test tool/accessibility_preview_test.dart   # contrast, ținte de atinge
 flutter test tool/performance_profile_test.dart     # CPU pe 90 de zile și redesenările de pe Live
 ```
 
+Cum s-a ales recunoașterea vocii pentru asistent și cum se reface proba: [ASISTENT.md](../docs/ASISTENT.md).
+
 Capturile se pot face în orice limbă, mărime și temă; comenzile sunt la începutul fișierului. Dovada că datele pacienților sunt separate și verificarea proiectului live: [DEPLOYMENT.md](../docs/DEPLOYMENT.md#dovada-că-datele-sunt-separate).
 
 ## Traduceri
@@ -64,7 +66,7 @@ APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se
 | `lib/core/` | contractul hardware, pachetul Live (14 octeți, 2 senzori + 3 sloturi rezervate), tema, textele, formatările |
 | `lib/data/` | mănușa Bluetooth și cea simulată, baza de date locală, sincronizarea, setările, exemplele fictive |
 | `lib/state/` | starea aplicației (Riverpod): conexiunea, datele live, sesiunea, alertele |
-| `lib/services/` | regula de alertă, notificările, analiza vocii și a spiralei, exportul PDF/CSV |
+| `lib/services/` | regula de alertă, notificările, asistentul vocal, efectul dozei, analiza vocii și a spiralei, exportul PDF/CSV |
 | `lib/auth/` | conturile, verificarea medicilor, exemplele fără cont |
 | `lib/ui/` | piesele de interfață folosite pe mai multe ecrane |
 | `lib/features/` | ecranele pacientului și ale medicului |

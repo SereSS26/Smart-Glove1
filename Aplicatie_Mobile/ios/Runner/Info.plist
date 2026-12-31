@@ -30,7 +30,9 @@
 		<key>NSPhotoLibraryAddUsageDescription</key>
 		<string>Aplicația salvează temporar fotografia rețetei pentru citirea locală pe telefon.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Microfonul înregistrează câteva secunde de voce pentru testul de tremor vocal.</string>
+		<string>Microfonul înregistrează câteva secunde de voce pentru testul de tremor vocal și ascultă ce îi spui asistentului.</string>
+		<key>NSSpeechRecognitionUsageDescription</key>
+		<string>Asistentul transformă în text ce spui, ca să bifezi doze, să notezi cum te simți sau să ceri ajutor fără să apeși butoane mici.</string>
 		<key>NSFaceIDUsageDescription</key>
 		<string>Folosim Face ID pentru a-ți debloca rapid și sigur contul, fără să tastezi parola.</string>
 		<key>ITSAppUsesNonExemptEncryption</key>

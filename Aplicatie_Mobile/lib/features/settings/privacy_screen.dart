@@ -6,6 +6,8 @@ import '../../core/fit_words.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../l10n/messages.dart';
+import '../../state/assistant_providers.dart';
+import '../../state/providers.dart';
 import '../../state/voice_providers.dart';
 import '../../ui/ui.dart';
 
@@ -21,7 +23,7 @@ class PrivacyScreen extends ConsumerWidget {
         Symbols.smartphone_rounded,
         tr('Rămân doar pe telefon'),
         tr(
-          'Măsurătorile secundă cu secundă, pozele rețetelor (textul se citește direct pe telefon) și contactul de urgență, care e criptat.',
+          'Măsurătorile secundă cu secundă, întrebările pentru medic, pozele rețetelor (textul se citește direct pe telefon) și contactul de urgență, care e criptat.',
         ),
       ),
       (
@@ -46,6 +48,13 @@ class PrivacyScreen extends ConsumerWidget {
         ),
       ),
       (
+        Symbols.record_voice_over_rounded,
+        tr('Ce îi spui asistentului'),
+        tr(
+          'Vocea devine text cu dictarea telefonului sau a browserului, de obicei pe serverele Apple sau Google. Aplicația primește doar textul, înțelege comanda pe telefon și nu păstrează înregistrarea.',
+        ),
+      ),
+      (
         Symbols.gavel_rounded,
         tr('Drepturile tale'),
         tr('Poți descărca datele ca PDF sau CSV din Istoric și poți șterge definitiv contul, cu toate datele lui, din Setări.'),
@@ -66,14 +75,21 @@ class PrivacyScreen extends ConsumerWidget {
               children: [
                 BackHeader(title: tr('Datele mele')),
                 const SizedBox(height: 16),
-                if (ref.watch(voiceApiProvider) != null) ...[
+                if (ref.watch(authProvider)?.isPatient ?? false) ...[
                   SettingsGroup(
                     children: [
+                      if (ref.watch(voiceApiProvider) != null)
+                        SwitchRow(
+                          title: tr('Analiza vocii pe server'),
+                          subtitle: tr('Oprită: telefonul analizează singur vocea.'),
+                          value: ref.watch(voiceUploadConsentProvider) ?? false,
+                          onChanged: (v) => ref.read(voiceUploadConsentProvider.notifier).set(v),
+                        ),
                       SwitchRow(
-                        title: tr('Analiza vocii pe server'),
-                        subtitle: tr('Oprită: telefonul analizează singur vocea.'),
-                        value: ref.watch(voiceUploadConsentProvider) ?? false,
-                        onChanged: (v) => ref.read(voiceUploadConsentProvider.notifier).set(v),
+                        title: tr('Dictarea pentru asistent'),
+                        subtitle: tr('Vocea devine text prin serviciul telefonului. Oprită: scrii sau apeși.'),
+                        value: ref.watch(dictationConsentProvider) ?? false,
+                        onChanged: (v) => ref.read(dictationConsentProvider.notifier).set(v),
                       ),
                     ],
                   ),

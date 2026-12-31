@@ -83,6 +83,19 @@ flutter run --release --dart-define-from-file=config/supabase.json
 
 Aceeași comandă instalează și pe un iPhone legat prin cablu, după semnarea din Xcode.
 
+### Fără mănușă
+
+Sari peste comanda `pio` de mai sus și instalează aplicația. Aproape totul se poate încerca doar cu telefonul:
+
+1. Pe pagina de autentificare alege **Pacient → Vezi un exemplu de pacient**. Se deschide un pacient fictiv, cu trei luni de istoric. În el vezi Live cu senzori simulați, efectul dozei, pagina **Consultația** și rapoartele.
+2. **Asistentul:** apasă **Spune ce ai nevoie** și încearcă [foaia de probă](ASISTENT.md#foaia-de-probă-cu-oameni).
+3. **Testele numai cu telefonul:** testul vocal, spirala și tapping pe ecran.
+4. **Notificările:** adaugă un medicament cu ora peste două minute și blochează telefonul.
+5. **Contul tău adevărat, cu o mănușă simulată:** Setări → Mănușa → apasă pe rândul mănușii → **Demo**. Sesiunile sunt marcate ca simulate.
+6. **Medicul:** pe alt telefon sau în browser, alege **Personal medical → Vezi un exemplu de medic**.
+
+Rămân pentru când ai mănușa: legarea prin Bluetooth, calibrarea, măsurătorile adevărate și alerta la impact.
+
 ### Versiunea pentru ceilalți
 
 ```sh
@@ -105,7 +118,7 @@ Aplicația publicată acceptă numai HTTPS. HTTP merge doar în versiunile de de
 
 ## iOS
 
-Pentru compilare sunt necesare macOS, Xcode și CocoaPods. Proiectul cere permisiuni pentru Bluetooth, microfon, cameră, galerie și Face ID. Ținta minimă a Podfile este iOS 15.5, cerută de integrarea ML Kit. Sunt activate în `permission_handler` permisiunile pentru microfon și Bluetooth.
+Pentru compilare sunt necesare macOS, Xcode și CocoaPods. Proiectul cere permisiuni pentru Bluetooth, microfon, recunoașterea vorbirii, cameră, galerie și Face ID. Ținta minimă a Podfile este iOS 15.5, cerută de integrarea ML Kit. Sunt activate în `permission_handler` permisiunile pentru microfon și Bluetooth.
 
 Dacă proiectul este în Desktop/iCloud, rulează întâi `bash tool/prepare_ios_build.sh`. Scriptul păstrează artefactele existente și mută numai outputul iOS în cache local, în afara iCloud. Metadatele Finder adăugate automat în folderele sincronizate pot face să eșueze chiar și semnarea internă a unui build de simulator.
 
@@ -127,6 +140,8 @@ Build-ul fără semnare verifică compilarea; nu este un IPA instalabil direct. 
 | Notificări la ora dozei | Nu | Da, cu permisiuni | Da, cu permisiuni |
 | Fotografie cutie, cod sau rețetă | Da | Da | Da |
 | Test vocal | Da | Da | Da |
+| Asistentul, prin scris sau butoane | Da | Da | Da |
+| Asistentul, prin voce | În Chrome, Edge și Safari | Da, cu dictarea telefonului | Da, cu dictarea telefonului |
 
 Testul vocal folosește serverul, cu acordul pacientului. Fără server, telefonul calculează singur o estimare.
 

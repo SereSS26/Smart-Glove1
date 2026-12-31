@@ -1,75 +1,35 @@
 # Ce urmează: propuneri pentru concurs
 
-Nimic din acest document nu este construit. Sunt propuneri, puse în ordinea în care merită făcute. Ce există deja este descris în [README](../README.md).
+Asistentul vocal, curba dozei și pagina de dinaintea consultației au fost primele propuneri și sunt construite, din versiunea 0.6. Restul documentului sunt propuneri, puse în ordinea în care merită făcute. Ce există deja este descris în [README](../README.md).
 
 ## Pe scurt
 
 | Când | Propunerea | Impact | Efort | Pe ce se sprijină |
 |---|---|---|---|---|
-| **Înainte de concurs** | [Asistent vocal](#1-asistentul-vocal), cu buton și șase comenzi | Foarte mare | 8–10 zile | citirea rețetei, ecranul de confirmare, vocea care ghidează testele |
-| | [Curba dozei](#efectul-dozei): cum se schimbă tremorul la 1, 2, 3 ore după medicament | Mare | 3–4 zile | mediile pe minut și dozele bifate |
-| | [Pagina de dinaintea consultației](#pagina-de-dinaintea-consultației), din reguli | Mare | 2–3 zile | raportul PDF și raportul automat |
-| | [Studiu mic](#5-validarea) cu un neurolog | Foarte mare | 3–4 săptămâni, mai ales aprobări | mănușa de acum |
-| **1–3 luni** | Asistent care înțelege fraze libere, în opt limbi | Mare | 3–4 săptămâni | serverul vocal, cu cont și acord |
+| **Construite** | [Asistentul vocal](ASISTENT.md), cu un buton și comenzi în opt limbi | Foarte mare | făcut; mai rămâne proba cu oameni | citirea rețetei, vocea care ghidează testele |
+| | [Curba dozei](#efectul-dozei): cum se schimbă tremorul în orele de după medicament | Mare | făcut | mediile pe minut și dozele bifate |
+| | [Pagina de dinaintea consultației](#pagina-de-dinaintea-consultației), din reguli | Mare | făcut | raportul PDF și raportul automat |
+| **Înainte de concurs** | [Studiu mic](#5-validarea) cu un neurolog | Foarte mare | 3–4 săptămâni, mai ales aprobări | mănușa de acum |
+| | [Proba asistentului](ASISTENT.md#foaia-de-probă-cu-oameni): 30 de fraze, 10 persoane | Mare | o zi | foaia de probă |
+| **1–3 luni** | [Asistent care înțelege fraze libere](#1-asistentul-vocal-mai-departe), în opt limbi | Mare | 3–4 săptămâni | serverul vocal, cu cont și acord |
 | | [Tapping pe cameră](#2-camera), la ambele mâini | Mare | 3–4 săptămâni | mănușa, ca etalon |
 | | [Avertizări explicate](#avertizări-explicate) pentru medic | Mare | 2–3 săptămâni | motivele din lista pacienților |
 | **3–12 luni** | Mers, blocaje la mers, expresia feței | De cercetat | luni, cu date noi | un partener clinic |
 | | Certificare ca dispozitiv medical | Necesar pentru clinici | peste un an | studiul de mai sus |
 
-Dacă timpul ajunge pentru un singur lucru, acela este asistentul vocal. Dacă ajunge pentru două, al doilea este studiul mic: un grafic cu scorul neurologului lângă indicele mănușii convinge mai mult decât orice funcție nouă.
+Dacă timpul ajunge pentru un singur lucru, acela este studiul mic: un grafic cu scorul neurologului lângă indicele mănușii convinge mai mult decât orice funcție nouă.
 
-## 1. Asistentul vocal
+## 1. Asistentul vocal, mai departe
 
-Un ecran cere mișcări fine, exact ce pierde un om cu tremor. Vocea ocolește problema, dar nu e o soluție gata făcută: boala schimbă și vocea. Într-un studiu american, un sistem care greșea 3,4 % din cuvinte la vorbitori obișnuiți greșea 36,3 % la persoane cu Parkinson și tot 23,7 % după ce a fost antrenat pe vocile lor [1]. De aceea asistentul are o listă scurtă de comenzi, repetă ce a înțeles și nu salvează nimic periculos fără confirmare.
+Un ecran cere mișcări fine, exact ce pierde un om cu tremor. Vocea ocolește problema, dar nu e o soluție gata făcută: boala schimbă și vocea. Într-un studiu american, un sistem care greșea 3,4 % din cuvinte la vorbitori obișnuiți greșea 36,3 % la persoane cu Parkinson și tot 23,7 % după ce a fost antrenat pe vocile lor [1]. De aceea asistentul are o listă scurtă de comenzi, repetă ce a înțeles și nu salvează nimic periculos fără confirmare. [Ce înțelege și ce refuză](ASISTENT.md)
 
-### Primele șase comenzi
+**Vocea devine text cu dictarea telefonului.** Am vrut un model care rulează pe telefon, fără internet, cu `sherpa_onnx` [2]. Cele trei modele încercate nu au trecut pragul de 90 % pe comenzi. [Cifrele](ASISTENT.md#de-ce-dictarea-telefonului-și-nu-un-model-fără-internet) Pentru română, un model mare ajustat greșește cam 10–11 % din cuvinte [3], iar unul mic a raportat 42 % [4]. Când apare unul mic și bun, se înlocuiește doar partea de ascultare; regulile rămân.
 
-| Omul spune | Aplicația face | Cum confirmă |
-|---|---|---|
-| „Am luat doza de dimineață” | Găsește doza programată și o bifează | „Madopar 250, ora 8. Bifez?” Da sau Nu |
-| „Adaugă Levodopa 250 miligrame, la 8 și la 20” | Completează ecranul de verificare de la rețete | Citește tot cu voce tare; se salvează numai de pe ecran |
-| „Mă simt rigid” · „Am mișcări necontrolate” | Notează starea OFF sau mișcările involuntare | O citește și așteaptă 5 secunde, cu „Anulează” |
-| „Începe testul de tremor” · „Testul vocal” | Deschide testul | Nu e nevoie |
-| „Arată-mi ziua de azi” · „Fă raportul pentru medic” | Deschide Istoricul sau previzualizarea PDF | Raportul se trimite de pe ecran |
-| „Mi-e rău, anunț-o pe fiica mea” | Deschide „Ești bine?”, cu contactul de urgență și 112 | Mesajul pleacă după „Da, trimite” sau o apăsare |
+**Numele medicamentelor (câteva ore).** Dictarea poate primi dinainte o listă de nume, ca să scrie „Madopar” și nu „mado par”. Pachetul pe care îl folosim o trimite telefonului abia din versiunea 7.6, acum în beta. Se trimite numai lista generală de nume, niciodată medicamentele omului.
 
-Exemplu, cu un nume neclar:
+**Fraze libere (1–3 luni).** Doar ce nu înțeleg regulile ajunge la un model de limbaj mic, care primește propoziția și lista acțiunilor permise, fără nume, cont sau istoric. Răspunde numai în formatul cerut (acțiune, medicament, cantitate, ore). Orice alt răspuns se aruncă. Confirmările rămân aceleași. O comandă trimisă la un model mic (de exemplu Claude Haiku 5.5, la 0,10 $ intrare și 0,50 $ ieșire pe un milion de tokeni [5]) ar costa aproximativ 0,0002 $, pentru 1.500 de tokeni trimiși și 150 primiți. La 20 de comenzi pe zi, asta înseamnă în jur de 0,14 $ pe lună pentru un pacient.
 
-> **Omul:** Adaugă Madopar două sute cincizeci, dimineața la opt și seara la opt.
-> **Aplicația:** Am înțeles: Madopar, doi-cinci-zero miligrame, câte o dată la 8:00 și la 20:00. În listă ai Madopar 250. Pe acesta îl adaug?
-> **Omul:** Da.
-> **Aplicația:** L-am pus pe ecran. Verifică-l cu rețeta și apasă Salvează.
-
-### Cum funcționează
-
-1. **Ascultare.** O singură apăsare pe un buton mare, prezent pe toate ecranele pacientului. Se oprește singur la liniște. Fără cuvânt de trezire: un microfon mereu pornit consumă bateria și ridică întrebări legitime despre intimitate.
-2. **Voce în text, pe telefon.** Pachetul `sherpa_onnx` rulează fără internet pe Android și iOS [2]. Alegerea modelului se face prin măsurare, nu din reclamă: pentru română, un model mare ajustat greșește cam 10–11 % din cuvinte [3], iar unul mic, care încape ușor pe telefon, a raportat 42 % [4]. Pentru șase comenzi cu cuvinte cunoscute poate fi de ajuns; pentru dictare liberă, nu.
-3. **Text în comandă, cu reguli.** Aplicația are deja un cititor de rețete care înțelege „Madopar 250 mg 1 cp de 3 ori pe zi”. Aceleași reguli, plus sinonimele comenzilor, merg fără internet și fără cost.
-4. **Fraze libere, după concurs.** Doar ce nu înțeleg regulile ajunge la un model de limbaj mic, care primește propoziția și lista acțiunilor permise, fără nume, cont sau istoric. Răspunde numai în formatul cerut (acțiune, medicament, cantitate, ore). Orice alt răspuns se aruncă.
-5. **Verificare, aceeași pe ambele drumuri.** Medicamentul trebuie să se potrivească cu lista omului sau cu un catalog oficial. La nume asemănătoare se arată variantele. Cantitatea și orele sunt cele rostite; dacă lipsesc, aplicația întreabă.
-6. **Citire înapoi, confirmare, execuție** prin funcțiile care există. Fiecare acțiune se poate anula.
-
-### Reguli care nu se negociază
-
-- Un medicament nu se adaugă, nu se schimbă și nu se șterge doar prin voce.
-- Aplicația nu alege doza și nu răspunde la „pot să iau încă una?”. Spune să întrebe medicul sau farmacistul.
-- La „mi-e rău” nu pune diagnostice. Arată 112 și contactul de urgență.
-- După două încercări neînțelese, trece la butoane mari, fără reproș.
-- Înregistrarea se șterge după transformarea în text. Dacă pleacă la server, cere același acord ca testul vocal.
-
-### Cost, viteză și cum știm că merge
-
-Varianta pe telefon nu costă nimic. O comandă trimisă la un model mic (de exemplu Claude Haiku 5.5, la 0,10 $ intrare și 0,50 $ ieșire pe un milion de tokeni [5]) ar costa aproximativ 0,0002 $, pentru 1.500 de tokeni trimiși și 150 primiți. La 20 de comenzi pe zi, asta înseamnă în jur de 0,14 $ pe lună pentru un pacient.
-
-Ținte, de măsurat înainte de a le spune juriului: 30 de fraze, 10 persoane, dintre care cel puțin 5 cu Parkinson; comanda corectă din cel mult două încercări în 95 % din cazuri; niciun medicament salvat greșit; sub 2 secunde până la citirea înapoi.
-
-### Zece zile
-
-Zilele 1–2, butonul și înregistrarea. Zilele 3–4, trei modele de voce comparate pe aceleași 30 de fraze. Zilele 5–6, regulile și testele lor. Ziua 7, citirea înapoi în română și engleză. Ziua 8, ecranele. Zilele 9–10, probe cu oameni și corecturi. Dacă în ziua 4 niciun model nu trece de 90 % pe comenzi, recunoașterea se mută pe serverul vocal, cu acordul omului.
-
-### De ce convinge
-
-Juriul poate încerca pe loc: cineva spune „Am luat doza”, iar bifa apare pe telefonul medicului. Partea care ne deosebește este cea despre greșeli. Mulți arată un asistent care înțelege; puțini arată ce face când nu înțelege.
+**De ce convinge.** Juriul poate încerca pe loc: cineva spune „Am luat doza”, iar bifa apare pe telefonul medicului. Partea care ne deosebește este cea despre greșeli. Mulți arată un asistent care înțelege; puțini arată ce face când nu înțelege.
 
 ## 2. Camera
 
@@ -88,11 +48,13 @@ Juriul poate încerca pe loc: cineva spune „Am luat doza”, iar bifa apare pe
 
 Când efectul medicamentului scade înainte de doza următoare, simptomele revin. Fenomenul scapă ușor la consultație: într-un studiu cu 617 pacienți, neurologii l-au găsit la 56,9 %, iar un chestionar completat de pacienți la 67,3 %. La cei cu boala sub doi ani și jumătate, 21,8 % față de 41,8 % [7].
 
-Aplicația are ambele jumătăți ale răspunsului: tremorul pe minut și ora fiecărei doze. Propunerea este un grafic cu tremorul mediu la fiecare oră de după doză și o propoziție, de forma „în 9 din ultimele 14 zile, indicele crește de la a treia oră”. Medicul interpretează; aplicația nu propune schimbarea dozei.
+Aplicația arată acum un grafic cu tremorul mediu la fiecare oră de după doză, din ultimele 14 zile, și o propoziție: „În 11 din 12 zile, indicele crește din nou la cam 4 ore după doză.” Pacientul o vede în Istoric, medicul în fișa pacientului, iar amândoi în raportul PDF. Medicul interpretează; aplicația nu propune schimbarea dozei.
+
+Propoziția apare numai dacă indicele urcă cu cel puțin 8 puncte și cu un sfert față de minimul de după doză, rămâne sus și face asta în cel puțin jumătate din zile, din minimum cinci. Ora vine din media tuturor dozelor. Regula e verificată pe pacienți simulați ([testul](../Aplicatie_Mobile/test/dose_curve_test.dart)): când nu există niciun efect, inventează unul în cel mult 2 % din cazuri; când există, spune ora corectă în cel puțin 95 %, chiar dacă mănușa a fost purtată doar la jumătate dintre ore. Pe pacienți adevărați nu a fost încă verificată. Graficul nu separă efectul dozei de ora zilei, iar aplicația spune asta sub el.
 
 ### Pagina de dinaintea consultației
 
-O pagină cu ce s-a schimbat de la vizita trecută, dozele sărite, curba dozei, episoadele și întrebările notate de pacient. Prima variantă se face din reguli, ca raportul de acum.
+O pagină cu ce s-a schimbat de la vizita trecută, dozele sărite, curba dozei, episoadele și întrebările notate de pacient. E construită din reguli, ca raportul: Istoric → **Consultația**.
 
 Mai târziu, un model de limbaj poate scrie propozițiile, cu trei condiții: fiecare propoziție are legătură spre măsurătoarea din care vine, programul compară fiecare număr cu baza de date și respinge textul care nu se potrivește, iar pagina spune că e scrisă automat.
 
@@ -106,7 +68,7 @@ Că direcția e realistă o arată ceasurile: un sistem pe Apple Watch a urmări
 
 ## 4. Demonstrația de 3 minute
 
-Scenariul, pregătirea și planul de rezervă sunt în [SCMUPT_DEMO.md](SCMUPT_DEMO.md). Dacă asistentul vocal e gata, intră în locul bifei făcute cu mâna, la minutul 1:10. Merită adăugat, oricum:
+Scenariul, pregătirea și planul de rezervă sunt în [SCMUPT_DEMO.md](SCMUPT_DEMO.md). Merită adăugat, oricum:
 
 - **Juriul încearcă singur.** Un cod QR pe masă deschide exemplul de pacient. Un membru al juriului face testul vocal pe telefonul lui și își vede propriul rezultat.
 - **Două ecrane alăturate.** Pacientul oprește accesul, iar pacientul dispare de pe telefonul medicului. Se vede în două secunde și spune totul despre date.

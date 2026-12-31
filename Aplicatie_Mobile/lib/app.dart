@@ -16,6 +16,8 @@ import 'core/glove_source.dart' show GloveIssue;
 import 'data/emergency_contact.dart';
 import 'data/safety_event.dart';
 import 'auth/auth.dart' show UserRole;
+import 'features/assistant/assistant_screen.dart';
+import 'features/assistant/assistant_widgets.dart';
 import 'features/auth/biometric_lock_screen.dart';
 import 'features/auth/doctor_verification_screen.dart';
 import 'features/auth/login_screen.dart';
@@ -402,14 +404,22 @@ class _PatientShellState extends ConsumerState<PatientShell> {
           ),
         ),
       ),
-      bottomNavigationBar: AppTabBar(
-        selected: tab,
-        onSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
-        tabs: [
-          AppTab(Symbols.ecg_heart_rounded, tr(S.tabLive)),
-          AppTab(Symbols.bar_chart_rounded, tr(S.tabHistory)),
-          AppTab(Symbols.notifications_rounded, largeText ? tr('Doze') : tr(S.tabReminders), hint: tr(S.tabReminders)),
-          AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AssistantBar(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AssistantScreen(listen: true))),
+          ),
+          AppTabBar(
+            selected: tab,
+            onSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
+            tabs: [
+              AppTab(Symbols.ecg_heart_rounded, tr(S.tabLive)),
+              AppTab(Symbols.bar_chart_rounded, tr(S.tabHistory)),
+              AppTab(Symbols.notifications_rounded, largeText ? tr('Doze') : tr(S.tabReminders), hint: tr(S.tabReminders)),
+              AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+            ],
+          ),
         ],
       ),
     );

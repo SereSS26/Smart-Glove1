@@ -19,9 +19,11 @@ import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/l10n/messages.dart';
+import 'package:manusa_app/services/assistant/speech_input.dart';
 import 'package:manusa_app/services/phone_settings.dart';
 import 'package:manusa_app/services/voice/voice_measures.dart';
 import 'package:manusa_app/services/voice/voice_recorder.dart';
+import 'package:manusa_app/state/assistant_providers.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:manusa_app/state/voice_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -209,6 +211,57 @@ class FakePhone extends PhoneSettings {
 
   @override
   Future<Access> bluetoothAccess({bool ask = false}) async => access;
+}
+
+/// O dictare care „aude” ce îi dă testul: pe rând ce e în [answers], apoi ce primește prin [hear].
+class FakeSpeech implements SpeechInput {
+  FakeSpeech([Iterable<Object> answers = const []]) : answers = [...answers];
+
+  /// Texte, liste de variante sau [SpeechIssue].
+  final List<Object> answers;
+  int listens = 0;
+  bool dictation = false;
+  String language = '';
+  Completer<Speech>? _turn;
+  ValueChanged<String>? _onText;
+
+  bool get listening => _turn != null;
+
+  Override get provider => speechInputProvider.overrideWithValue(this);
+
+  @override
+  Future<Speech> listen({
+    required String language,
+    required ValueChanged<String> onText,
+    required ValueChanged<double> onLevel,
+    bool dictation = false,
+  }) {
+    listens++;
+    this.dictation = dictation;
+    this.language = language;
+    final turn = _turn = Completer<Speech>();
+    _onText = onText;
+    if (answers.isNotEmpty) hear(answers.removeAt(0));
+    return turn.future;
+  }
+
+  void partial(String text) => _onText?.call(text);
+
+  void hear(Object answer) {
+    final turn = _turn;
+    _turn = null;
+    turn?.complete(switch (answer) {
+      final SpeechIssue issue => (heard: const <String>[], issue: issue),
+      final List<String> heard => (heard: heard, issue: null),
+      _ => (heard: ['$answer'], issue: null),
+    });
+  }
+
+  @override
+  Future<void> finish() async => hear(SpeechIssue.silence);
+
+  @override
+  Future<void> cancel() async => _turn = null;
 }
 
 /// Un microfon care aude o voce la nivelul potrivit sau care nu poate fi folosit. Închis, nu mai merge, ca cel adevărat.

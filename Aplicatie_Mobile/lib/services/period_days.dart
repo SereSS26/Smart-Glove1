@@ -1,7 +1,9 @@
+import '../core/format.dart';
 import '../data/clinic_repository.dart';
 import '../data/db/models.dart';
 import '../data/medications.dart';
 import '../data/motor_state.dart';
+import '../l10n/messages.dart';
 
 /// O zi din evoluția pacientului: ce se vede pe grafice, în PDF și în CSV. null = nemăsurat.
 class DaySummary {
@@ -121,3 +123,11 @@ int _key(DateTime t) => t.year * 10000 + t.month * 100 + t.day;
 /// Sesiunile cu alerte, cele mai noi primele: episoadele care merită discutate la consultație.
 List<SessionRecord> alertEpisodes(List<SessionRecord> sessions) =>
     sessions.where((s) => s.alertCount > 0).toList()..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+
+/// „Azi, 20:35: tremor peste prag de 2 ori, vârf 68”, la fel pe ecran și pe hârtie.
+String alertText(SessionRecord s, {required DateTime now}) {
+  final at = Fmt.dayAndTime(s.startedAt, now: now);
+  return s.alertCount == 1
+      ? tr('{0}: tremor peste prag o dată, vârf {1}', [at, s.maxIndex])
+      : tr('{0}: tremor peste prag de {1} ori, vârf {2}', [at, s.alertCount, s.maxIndex]);
+}

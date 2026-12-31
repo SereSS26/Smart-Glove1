@@ -18,6 +18,7 @@ Ghidul pentru demonstrația Smart Glove în fața juriului SCMUPT, cu mănușa e
 - [ ] Încarcă bateria mănușii și ambele telefoane.
 - [ ] Pornește mănușa și ține-o nemișcată 2 secunde. Verifică pe Live că se mișcă ambele degete.
 - [ ] Fă calibrarea cu mâna celui care o poartă.
+- [ ] În sala prezentării, apasă **Spune ce ai nevoie** și zi „Am luat doza de dimineață”. Prima dată aplicația cere acordul pentru dictare și acces la microfon. Răspunde „Nu” la „Bifez?”, ca doza să rămână pentru demonstrație.
 - [ ] Oprește notificările altor aplicații.
 
 ## Scenariul
@@ -26,9 +27,11 @@ Ghidul pentru demonstrația Smart Glove în fața juriului SCMUPT, cu mănușa e
 |---|---|---|
 | 0:00–0:30 | **Live** pe telefonul pacientului: mâna se mișcă, inelul arată tremorul și frecvența lui | „Între două consultații, medicul nu vede nimic. Mănușa măsoară acasă, prin Bluetooth, fără internet.” |
 | 0:30–1:10 | **Testul vocal**: un „Aaaa” de 6 secunde, cu nivelul sunetului în direct, apoi comparația cu nivelul obișnuit al persoanei | „Nu punem diagnostice. Arătăm ce s-a schimbat față de omul însuși și spunem cât de bună a fost înregistrarea.” |
-| 1:10–1:40 | **Notificări**: bifezi o doză, apoi scanezi o cutie | „Fotografia se citește pe telefon. Orele le alege pacientul, după rețetă.” |
-| 1:40–2:30 | **Telefonul medicului**: lista arată cine are nevoie de atenție și de ce; deschizi pacientul, 30 de zile, legătura dintre doze și tremor | „Medicul vede doar pacienții care i-au dat codul lor. Regula stă în baza de date, nu în aplicație.” |
-| 2:30–3:00 | **Raportul PDF** cu grafice, apoi pacientul oprește accesul medicului și lista se golește | „Datele rămân ale pacientului.” |
+| 1:10–1:40 | **Asistentul**: apeși microfonul și spui „Am luat doza de dimineață”, apoi „Da”. Dacă rămâne timp: „Pot să mai iau una?” | „O mână care tremură nu nimerește butoane mici. Aplicația întreabă înainte să bifeze și refuză să dea sfaturi despre doze.” |
+| 1:40–2:30 | **Telefonul medicului**: lista arată cine are nevoie de atenție și de ce; deschizi pacientul, 30 de zile, **efectul dozei** | „Aici se vede la câte ore după medicament revine tremorul. Medicul vede doar pacienții care i-au dat codul lor; regula stă în baza de date.” |
+| 2:30–3:00 | **Consultația**: o pagină PDF cu întrebările pacientului și ce s-a schimbat, apoi pacientul oprește accesul medicului și lista se golește | „O singură pagină, citită într-un minut. Datele rămân ale pacientului.” |
+
+Efectul dozei apare după cel puțin cinci zile cu măsurători la ore diferite după medicament. Cu conturi noi, arată-l pe exemple: în Istoricul exemplului de pacient sau, la exemplul de medic, în fișa lui Gheorghe Dumitru.
 
 Dacă juriul întreabă de precizie, arată [EVALUATION.md](../voice_server/EVALUATION.md). Acolo scrie și ce nu a mers: vechiul model de voce nu recunoștea vocile de pe telefoane adevărate, așa că nu îl mai folosim.
 
@@ -41,3 +44,4 @@ Dacă juriul întreabă de precizie, arată [EVALUATION.md](../voice_server/EVAL
 | Nu este internet în sală | Mănușa, testele, istoricul și rapoartele merg fără internet. Pentru medic, ieși din cont, alege **Personal medical** și **Vezi un exemplu de medic**: cinci pacienți fictivi, pe telefon. |
 | Serverul vocal nu răspunde | Apasă **Nu mai aștept: vreau estimarea telefonului**. Folosește aceeași formulă. |
 | Sala e prea zgomotoasă pentru voce | Aplicația refuză înregistrarea și explică de ce. Arată un test vocal salvat, din Istoric. |
+| Asistentul nu aude sau nu este internet | Apasă **Scriu** și scrie aceeași propoziție. Comenzile se înțeleg pe telefon; doar dictarea are nevoie de internet. |

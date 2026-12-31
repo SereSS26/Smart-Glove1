@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
     <!-- Contul, sincronizarea și serverul de analiză vocală, numai prin HTTPS -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Microfon pentru testul vocal -->
+    <!-- Microfon pentru testul vocal și pentru asistent -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Cameră pentru rețete, cutii de medicamente și codul QR al pacientului -->
     <uses-permission android:name="android.permission.CAMERA" />
@@ -102,6 +102,10 @@
         <!-- Ghidarea vocală în teste (motorul de citire cu voce al telefonului) -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE"/>
+        </intent>
+        <!-- Asistentul: dictarea telefonului -->
+        <intent>
+            <action android:name="android.speech.RecognitionService"/>
         </intent>
     </queries>
 </manifest>

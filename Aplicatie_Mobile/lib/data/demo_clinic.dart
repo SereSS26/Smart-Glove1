@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import '../core/contract.dart';
+import '../services/dose_curve.dart';
 import 'clinic_repository.dart';
 import 'db/app_database.dart';
 import 'db/models.dart';
@@ -16,6 +17,7 @@ class _Profile {
     this.recentRise = 0,
     this.adherence = 0.95,
     this.silentDays = 0,
+    this.wearsOff = false,
     required this.meds,
     this.tapping = 3.0,
   });
@@ -29,6 +31,9 @@ class _Profile {
 
   /// Câte zile la rând n-a mai trimis date (până azi).
   final int silentDays;
+
+  /// Poartă mănușa și între doze: se vede cum tremorul revine înainte de medicamentul următor.
+  final bool wearsOff;
   final List<Medication> meds;
   final double tapping;
 }
@@ -71,6 +76,7 @@ class DemoClinic extends ClinicRepository {
       base: 37,
       evening: 9,
       adherence: 0.76,
+      wearsOff: true,
       meds: [
         Medication(
           id: 102,
@@ -151,6 +157,17 @@ class DemoClinic extends ClinicRepository {
     return _generate(p, from: from, to: to, now: _clock());
   }
 
+  /// Cu cât diferă tremorul față de dimineață: scade după doză și revine după vreo patru ore.
+  static double _afterDose(DateTime at, List<Intake> intakes) {
+    final last = intakes.map((i) => i.at!).where((t) => !t.isAfter(at)).fold<DateTime?>(null, (a, b) => a == null || b.isAfter(a) ? b : a);
+    return switch (last == null ? null : at.difference(last).inHours) {
+      0 => 0,
+      1 => -7,
+      2 || 3 => -10,
+      _ => 8,
+    };
+  }
+
   /// Datele zilnice ale pacientului: două sesiuni (dimineața, seara) și teste multimodale.
   PatientRecord _generate(_Profile p, {required DateTime from, required DateTime to, required DateTime now}) {
     final todayNumber = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
@@ -189,10 +206,22 @@ class DemoClinic extends ClinicRepository {
       }
       // Mai lipsește câte o zi, dar nu în ultimele două săptămâni: acolo fiecare pacient are povestea lui.
       if (silent || (daysAgo > 14 && random(0).nextDouble() < 0.06)) continue;
-      for (final (hour, extra) in [(9, 0.0), (19, p.evening)]) {
-        final r = random(hour == 9 ? 1 : 2);
+      final hours = [
+        (9, 1),
+        // Pe rând, ca în câteva zile să fie acoperite toate orele dintre doze.
+        if (p.wearsOff && daysAgo < DoseCurve.window)
+          for (var i = 0; i < 3; i++) (10 + (dayNumber * 4 + i * 3) % 9, 5 + i),
+        (19, 2),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+      for (final (hour, kind) in hours) {
+        final r = random(kind);
         final start = day.add(Duration(hours: hour, minutes: r.nextInt(50)));
         if (start.isAfter(now) || start.isBefore(from)) continue;
+        final extra = switch (kind) {
+          1 => 0.0,
+          2 => p.evening,
+          _ => _afterDose(start, intakes),
+        };
         final level = (p.base + extra) * rise + (r.nextDouble() - 0.5) * p.base / 6;
         var alerts = 0;
         var maxI = 0;

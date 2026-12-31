@@ -79,24 +79,27 @@ Map<String, String>? pickBestHumanVoice(List<dynamic> rawVoices, String language
   return best;
 }
 
-/// Citește cu voce caldă și naturală instrucțiunile testelor (opțional, din Setări).
+const _languageTags = {
+  'zh': 'zh-CN',
+  'en': 'en-US',
+  'ar': 'ar-SA',
+  'ja': 'ja-JP',
+  'hu': 'hu-HU',
+  'fr': 'fr-FR',
+  'de': 'de-DE',
+  'ro': 'ro-RO',
+};
+
+/// Codul limbii pentru vocea telefonului și pentru dictare.
+String speechTag(String language) => _languageTags[language] ?? 'ro-RO';
+
+/// Citește cu voce caldă și naturală instrucțiunile testelor (opțional, din Setări) și răspunsurile asistentului.
 class VoiceGuide {
   VoiceGuide(this.enabled);
   final bool enabled;
   FlutterTts? _tts;
   final Map<String, Map<String, String>?> _voiceCache = {};
   String? _activeLang;
-
-  static const _languageTags = {
-    'zh': 'zh-CN',
-    'en': 'en-US',
-    'ar': 'ar-SA',
-    'ja': 'ja-JP',
-    'hu': 'hu-HU',
-    'fr': 'fr-FR',
-    'de': 'de-DE',
-    'ro': 'ro-RO',
-  };
 
   /// Adaugă pauze naturale de respirație pentru un ritm uman, mai puțin robotic.
   static String humanizeText(String text) =>
@@ -105,8 +108,7 @@ class VoiceGuide {
   Future<void> _configureLanguage(String lang) async {
     if (_activeLang == lang) return;
     final tts = _tts!;
-    final tag = _languageTags[lang] ?? 'ro-RO';
-    await tts.setLanguage(tag);
+    await tts.setLanguage(speechTag(lang));
     if (!_voiceCache.containsKey(lang)) {
       try {
         final voices = await tts.getVoices;
@@ -124,7 +126,8 @@ class VoiceGuide {
     _activeLang = lang;
   }
 
-  Future<void> say(String text) async {
+  /// Cu [wait], se termină după ultimul cuvânt, ca asistentul să nu se audă pe el însuși.
+  Future<void> say(String text, {bool wait = false}) async {
     if (!enabled) return;
     final spoken = humanizeText(text);
     if (spoken.isEmpty) return;
@@ -153,7 +156,9 @@ class VoiceGuide {
       }
       await _tts!.stop();
       await _configureLanguage(UiMessages.language);
-      await _tts!.speak(spoken);
+      await _tts!.awaitSpeakCompletion(wait);
+      // O voce care nu anunță că a terminat nu ține ecranul pe loc.
+      await _tts!.speak(spoken).timeout(Duration(milliseconds: 3000 + spoken.length * 130), onTimeout: () {});
     } catch (_) {
       // Fără voce (telefon fără limba instalată sau teste): instrucțiunile rămân pe ecran.
     }

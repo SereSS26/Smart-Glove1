@@ -1,9 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
+import 'package:manusa_app/data/doctor_question.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 void main() {
@@ -85,5 +88,39 @@ void main() {
     await db.addSamples(id, [sample(t0, 4, 40, HandState.rest)]);
     await db.deleteSession(id);
     expect(await db.samples(id), isEmpty);
+  });
+
+  test('întrebările pentru medic sunt ale contului și se șterg odată cu el', () async {
+    final at = DateTime(2026, 12, 20, 9);
+    db.userId = 'ana';
+    final first = await db.saveDoctorQuestion(DoctorQuestion(text: 'Pot să beau cafea?', createdAt: at));
+    await db.saveDoctorQuestion(first.answer(at));
+    db.userId = 'ion';
+    final other = await db.saveDoctorQuestion(DoctorQuestion(text: 'Pot să conduc?', createdAt: at));
+    await db.deleteDoctorQuestion(first.id!); // întrebarea altui cont nu se atinge
+
+    expect((await db.doctorQuestions(userId: 'ana')).single.answered, isTrue);
+    await db.deleteUserData('ana');
+    expect(await db.doctorQuestions(userId: 'ana'), isEmpty);
+    expect((await db.doctorQuestions()).single.id, other.id);
+  });
+
+  test('o bază din versiunea trecută primește întrebările și își păstrează datele', () async {
+    final folder = Directory.systemTemp.createTempSync('manusa_db');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final path = '${folder.path}/vechi.db';
+    final old = await AppDatabase.open(path, factory: databaseFactoryFfi);
+    final id = await old.startSession(at: DateTime(2026, 12, 1), activity: HandState.rest, simulated: false);
+    await old.finishSession(id, at: DateTime(2026, 12, 1, 0, 5));
+    await old.raw.execute('DROP TABLE doctor_questions');
+    await old.raw.execute('PRAGMA user_version = 4');
+    await old.close();
+
+    final now = await AppDatabase.open(path, factory: databaseFactoryFfi);
+    addTearDown(now.close);
+    expect((await now.sessions(simulated: false)).single.id, id);
+    expect(await now.doctorQuestions(), isEmpty);
+    await now.saveDoctorQuestion(DoctorQuestion(text: 'Întrebare', createdAt: DateTime(2026, 12, 20)));
+    expect(await now.doctorQuestions(), hasLength(1));
   });
 }

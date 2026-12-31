@@ -14,12 +14,12 @@ class BarDatum {
   final bool dose;
 }
 
-/// Grafic cu bare (0–100) și linia punctată a pragului de alertă.
+/// Grafic cu bare (0–100) și, unde are rost, linia punctată a pragului de alertă.
 class IndexBarChart extends StatelessWidget {
-  const IndexBarChart({super.key, required this.bars, required this.threshold, required this.semanticsLabel, this.height = 184});
+  const IndexBarChart({super.key, required this.bars, this.threshold, required this.semanticsLabel, this.height = 184});
 
   final List<BarDatum> bars;
-  final int threshold;
+  final int? threshold;
   final String semanticsLabel;
   final double height;
 
@@ -41,13 +41,14 @@ class _BarPainter extends CustomPainter {
   _BarPainter(this.bars, this.threshold);
 
   final List<BarDatum> bars;
-  final int threshold;
+  final int? threshold;
 
   static const _left = 34.0;
   static const _top = 20.0;
   static const _bottomPad = 34.0;
 
-  void _text(Canvas c, String s, Offset at, {double size = 14, Color? color, bool bold = false, TextAlign align = TextAlign.center}) {
+  /// Scrie [s] și întoarce cât loc ocupă.
+  double _text(Canvas c, String s, Offset at, {double size = 14, Color? color, bool bold = false, TextAlign align = TextAlign.center}) {
     final tp = TextPainter(
       text: TextSpan(
         text: s,
@@ -67,6 +68,7 @@ class _BarPainter extends CustomPainter {
       _ => at.dx,
     };
     tp.paint(c, Offset(dx, at.dy - tp.height / 2));
+    return tp.width;
   }
 
   @override
@@ -85,23 +87,30 @@ class _BarPainter extends CustomPainter {
     }
     canvas.drawLine(Offset(_left, bottom), Offset(size.width, bottom), grid..color = AppColors.borderStrong);
 
-    // Linia punctată a pragului.
-    final ty = y(threshold.toDouble());
-    final dash = Paint()
-      ..color = AppColors.recording
-      ..strokeWidth = 1.5;
-    for (var x = _left; x < size.width; x += 10) {
-      canvas.drawLine(Offset(x, ty), Offset((x + 5).clamp(0, size.width), ty), dash);
+    // Linia punctată a pragului. Numele ei stă sus, în dreapta: lângă linie, cifrele de pe bare l-ar acoperi.
+    if (threshold case final threshold?) {
+      final dash = Paint()
+        ..color = AppColors.recording
+        ..strokeWidth = 1.5;
+      void dashes(double from, double to, double y) {
+        for (var x = from; x < to; x += 10) {
+          canvas.drawLine(Offset(x, y), Offset((x + 5).clamp(0, to), y), dash);
+        }
+      }
+
+      const top = 8.0;
+      dashes(_left, size.width, y(threshold.toDouble()));
+      final name = _text(
+        canvas,
+        tr('prag {0}', [threshold]),
+        Offset(size.width, top),
+        size: 13,
+        color: AppColors.recording,
+        bold: true,
+        align: TextAlign.right,
+      );
+      dashes(size.width - name - 21, size.width - name - 6, top);
     }
-    _text(
-      canvas,
-      tr('prag {0}', [threshold]),
-      Offset(size.width, ty - 12),
-      size: 13,
-      color: AppColors.recording,
-      bold: true,
-      align: TextAlign.right,
-    );
 
     if (bars.isEmpty) return;
     final slot = plotW / bars.length;
@@ -121,7 +130,7 @@ class _BarPainter extends CustomPainter {
         );
       } else {
         final rect = RRect.fromRectAndRadius(Rect.fromLTRB(cx - barW / 2, y(b.value!), cx + barW / 2, bottom), const Radius.circular(6));
-        final over = b.value! > threshold;
+        final over = threshold != null && b.value! > threshold!;
         final color = over ? AppColors.bad : AppColors.accent;
         canvas.drawRRect(rect, Paint()..color = b.highlight ? color : color.withValues(alpha: 0.75));
         if (bars.length <= 12) {
