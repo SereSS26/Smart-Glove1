@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/messages.dart';
+import 'fit_words.dart';
 import 'theme.dart';
 
 /// O întrebare cu două răspunsuri. Cel sigur e primul și închide fereastra; `true` = [confirmLabel].
@@ -15,14 +16,16 @@ Future<bool> confirmDialog(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (c) => AlertDialog(
-      title: Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-      content: body == null ? null : Text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      title: FitWords.text(title),
+      content: body == null ? null : FitWords.text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
       actionsOverflowButtonSpacing: 8,
       actions: [
         TextButton(
           style: TextButton.styleFrom(minimumSize: const Size(96, AppSizes.touchTarget)),
           onPressed: () => Navigator.pop(c, false),
-          child: Text(cancelLabel ?? tr('Renunță'), style: const TextStyle(fontSize: 18)),
+          child: FitWords.text(cancelLabel ?? tr('Renunță'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
         ),
         FilledButton(
           style: FilledButton.styleFrom(
@@ -31,7 +34,7 @@ Future<bool> confirmDialog(
             foregroundColor: danger ? AppColors.onDanger : null,
           ),
           onPressed: () => Navigator.pop(c, true),
-          child: Text(confirmLabel, style: const TextStyle(fontSize: 18)),
+          child: FitWords.text(confirmLabel, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
         ),
       ],
     ),

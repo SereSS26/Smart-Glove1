@@ -332,7 +332,14 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSizes.radius)),
-      titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 22, fontWeight: FontWeight.w800, color: p.text),
+      titleTextStyle: TextStyle(
+        fontFamily: font,
+        fontFamilyFallback: fallback,
+        fontSize: 22,
+        height: 1.25,
+        fontWeight: FontWeight.w800,
+        color: p.text,
+      ),
       contentTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 18, height: 1.35, color: p.text),
     ),
     snackBarTheme: SnackBarThemeData(

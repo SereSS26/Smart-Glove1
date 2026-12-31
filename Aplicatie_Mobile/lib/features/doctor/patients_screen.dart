@@ -182,10 +182,19 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           ],
           if (all.length > 1) ...[
             const SizedBox(height: 12),
-            TextField(
-              onChanged: (v) => setState(() => _query = v),
-              style: const TextStyle(fontSize: 17),
-              decoration: InputDecoration(hintText: tr('Caută pacient…'), prefixIcon: const Icon(Symbols.search_rounded)),
+            Semantics(
+              container: true,
+              label: tr('Caută pacient…'),
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                style: const TextStyle(fontSize: 17),
+                decoration: InputDecoration(
+                  hint: ExcludeSemantics(
+                    child: FitWords.text(tr('Caută pacient…'), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
+                  ),
+                  prefixIcon: const Icon(Symbols.search_rounded),
+                ),
+              ),
             ),
             const SizedBox(height: 10),
             Wrap(

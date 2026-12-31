@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/auth/auth.dart';
 import 'package:manusa_app/auth/doctor_verification.dart';
 import 'package:manusa_app/auth/password_recovery.dart';
+import 'package:manusa_app/core/strings.dart';
 import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/care_team.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
@@ -140,6 +141,7 @@ class Walkthrough {
       await settle(tester, times: 4);
       final confirm = find.descendant(of: find.byType(AlertDialog), matching: find.byType(FilledButton));
       if (confirm.evaluate().isNotEmpty) {
+        await visit('${name}_intrebare');
         await tester.tap(confirm);
         await settle(tester, times: 4);
       }
@@ -440,6 +442,11 @@ class Walkthrough {
     await _tap(find.text(tr('Înregistrare liberă')));
     await settle(tester, times: 12);
     await visit('test_16_sesiune');
+    await _tap(find.text(tr(S.addNote)));
+    await settle(tester, times: 3);
+    await visit('test_17_nota');
+    _navigator.pop();
+    await settle(tester, times: 3);
     await tester.runAsync(_container.read(sessionProvider.notifier).stop);
     _navigator.popUntil((route) => route.isFirst);
     await settle(tester);

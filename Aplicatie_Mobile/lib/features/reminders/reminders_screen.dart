@@ -14,6 +14,7 @@ import '../../core/strings.dart';
 import '../../core/tests.dart';
 import '../../core/fit_words.dart';
 import '../../core/theme.dart';
+import '../../core/leave_guard.dart';
 import '../../core/widgets.dart';
 import '../../data/medications.dart';
 import '../../data/motor_state.dart';
@@ -391,18 +392,14 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
   }
 
   Future<void> _confirmUndo(PlanEntry e) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Anulezi bifa?')),
-        content: Text(tr('{0} de la {1} redevine nebifat, iar doza se pune înapoi în stoc.', [e.med!.title, e.time])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nu'))),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Da, anulează'))),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: tr('Anulezi bifa?'),
+      body: tr('{0} de la {1} redevine nebifat, iar doza se pune înapoi în stoc.', [e.med!.title, e.time]),
+      confirmLabel: tr('Da, anulează'),
+      cancelLabel: tr('Nu'),
     );
-    if (ok == true) await ref.read(remindersActionsProvider).undo(e.med!, e.at);
+    if (ok) await ref.read(remindersActionsProvider).undo(e.med!, e.at);
   }
 
   void _startTest() {

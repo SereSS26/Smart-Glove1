@@ -7,6 +7,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/contract.dart';
+import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/leave_guard.dart';
 import '../../core/strings.dart';
@@ -59,36 +60,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   }
 
   Future<void> _addNote() async {
-    final controller = TextEditingController();
-    final String? text;
-    try {
-      text = await showDialog<String>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(tr(S.addNote)),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-            style: const TextStyle(fontSize: 19),
-            decoration: InputDecoration(hintText: tr(S.notePlaceholder)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(tr(S.cancel), style: TextStyle(fontSize: 18)),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
-              onPressed: () => Navigator.pop(c, controller.text),
-              child: Text(tr(S.save), style: TextStyle(fontSize: 18)),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+    final text = await showDialog<String>(context: context, builder: (_) => const _NoteDialog());
     if (text == null || text.trim().isEmpty) return;
     await ref.read(sessionProvider.notifier).addNote(text);
     showMessage(tr(S.noteSaved));
@@ -282,6 +254,61 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Nota scrisă în timpul sesiunii; se închide cu textul ei sau cu `null`.
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog();
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      title: ExcludeSemantics(child: FitWords.text(tr(S.addNote))),
+      content: Semantics(
+        container: true,
+        label: tr(S.addNote),
+        child: TextField(
+          controller: _text,
+          autofocus: true,
+          maxLines: 3,
+          style: const TextStyle(fontSize: 19),
+          decoration: InputDecoration(
+            hint: ExcludeSemantics(
+              child: FitWords.text(tr(S.notePlaceholder), style: TextStyle(fontSize: 19, color: AppColors.textMuted)),
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(96, 56)),
+          onPressed: () => Navigator.pop(context),
+          child: FitWords.text(tr(S.cancel), style: const TextStyle(fontSize: 18)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
+          onPressed: () => Navigator.pop(context, _text.text),
+          child: FitWords.text(tr(S.save), style: const TextStyle(fontSize: 18)),
+        ),
+      ],
     );
   }
 }

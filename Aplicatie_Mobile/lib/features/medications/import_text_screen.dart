@@ -81,16 +81,20 @@ class _ImportTextScreenState extends State<ImportTextScreen> {
                 onPressed: _paste,
               ),
               const SizedBox(height: 12),
-              TextField(
-                controller: _text,
-                minLines: 6,
-                maxLines: 14,
-                style: const TextStyle(fontSize: 18, height: 1.4),
-                decoration: InputDecoration(
-                  hintText: tr('ex.\nMadopar 250 mg 1 cp de 3 ori pe zi\nRivotril 0,5 mg ½ cp la culcare'),
-                  hintMaxLines: 14,
+              Semantics(
+                container: true,
+                label: tr('Lipește textul rețetei: câte un medicament pe rând.'),
+                child: TextField(
+                  controller: _text,
+                  minLines: 6,
+                  maxLines: 14,
+                  style: const TextStyle(fontSize: 18, height: 1.4),
+                  decoration: InputDecoration(
+                    hintText: tr('ex.\nMadopar 250 mg 1 cp de 3 ori pe zi\nRivotril 0,5 mg ½ cp la culcare'),
+                    hintMaxLines: 14,
+                  ),
+                  onChanged: (_) => setState(() => _nothing = false),
                 ),
-                onChanged: (_) => setState(() => _nothing = false),
               ),
               if (_nothing) ...[
                 const SizedBox(height: 12),
