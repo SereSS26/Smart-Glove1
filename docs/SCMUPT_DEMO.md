@@ -6,14 +6,14 @@ Ghidul pentru demonstrația Smart Glove în fața juriului SCMUPT, cu mănușa e
 
 **Cu câteva zile înainte**
 
-1. Aplică migrarea bazei, publică serverul vocal și aplicația, apoi încarcă firmware-ul. [Ordinea pașilor](DEPLOYMENT.md#conturi-și-date)
+1. Încearcă mănușa cu aplicația nouă, apoi publică baza, site-ul și serverul vocal. [Ordinea pașilor](DEPLOYMENT.md#conturi-și-date)
 2. Creează contul medicului în aplicație. Generează o invitație și activează-l cu ea. [Comanda](../Aplicatie_Mobile/supabase/README.md#conturi-de-personal-medical)
 3. Creează contul pacientului, leagă mănușa și fă câteva sesiuni în zile diferite, ca graficele să aibă ce arăta.
 4. Leagă pacientul de medic: medicul scanează codul QR de pe telefonul pacientului.
 
 **În ziua prezentării**
 
-- [ ] Deschide o dată proiectul Supabase din Dashboard. Pe planul gratuit se oprește după 7 zile fără activitate.
+- [ ] Intră în aplicație cu un cont adevărat. Dacă nu merge, deschide proiectul în Supabase: planul gratuit îl oprește după o săptămână aproape fără activitate. Apasă **Resume project** și așteaptă câteva minute.
 - [ ] Deschide `https://ADRESA-SERVERULUI/health`. Serverul vocal gratuit pornește în aproximativ un minut.
 - [ ] Încarcă bateria mănușii și ambele telefoane.
 - [ ] Pornește mănușa și ține-o nemișcată 2 secunde. Verifică pe Live că se mișcă ambele degete.

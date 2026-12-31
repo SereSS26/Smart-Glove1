@@ -35,9 +35,13 @@ Versiunile publicate acceptă numai adrese `https://`.
 
 ## Publicare pe Render
 
-1. Pe [render.com](https://render.com): **New → Blueprint** și alege depozitul. Render citește `render.yaml` și construiește `Dockerfile`.
+Fă pașii după ce schimbările au ajuns în `main`: Render publică ramura aleasă, iar până atunci în `main` stă serverul vechi.
+
+1. În [Render](https://dashboard.render.com): **New → Blueprint**, alege depozitul și ramura `main`, apoi **Deploy Blueprint**. Render citește `render.yaml`: planul gratuit, serverul în Frankfurt și variabilele de mai jos. Regiunea nu se mai poate schimba după creare.
 2. Așteaptă până când `https://ADRESA-TA.onrender.com/health` răspunde cu `"status":"ok"` și `"auth":"supabase"`.
 3. Pune adresa în `Aplicatie_Mobile/config/supabase.json`, la `VOICE_SERVER_URL`, și publică din nou aplicația.
+
+Uneori, Render cere un card chiar și pentru planul gratuit. Încearcă atunci **New → Web Service**, cu aceleași valori ca în `render.yaml`: *Root Directory* `voice_server`, *Language* Docker, regiunea Frankfurt, planul Free. Serverul este opțional: fără el, telefonul calculează singur o estimare.
 
 | Variabilă | Ce face |
 | --- | --- |

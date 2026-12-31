@@ -32,11 +32,12 @@ La prima scanare în browser, workerul, codul WebAssembly și modelele OCR se î
 
 Aplicația se publică împreună cu migrarea bazei. **Ordinea contează**, pentru că aplicația veche nu mai poate lega pacienți după migrare, iar cea nouă are nevoie de ea:
 
-1. Fă o copie de siguranță a bazei și aplică migrarea `20261230000005`. [Pașii, comenzile pentru invitații și aprobări](../Aplicatie_Mobile/supabase/README.md)
-2. Publică serverul vocal și pune adresa lui în `Aplicatie_Mobile/config/supabase.json`, la `VOICE_SERVER_URL`. [Pașii pentru Render](../voice_server/README.md)
-3. Integrează schimbările în `main`. Workflow-ul publică site-ul singur.
-4. Publică o versiune nouă pentru Android și încarcă firmware-ul nou în mănușă. [Pașii](HARDWARE.md)
-5. În Supabase, șterge sau schimbă parolele conturilor `pacient@manusa.ro` și `medic@manusa.ro` și ale pacienților `@demo.manusa.ro`. Parolele lor au fost publice în versiunile vechi ale proiectului. Aplicația nu mai are nevoie de ele: exemplele rulează pe telefon.
+1. Încearcă întâi mănușa și aplicația nouă pe telefonul tău, cu exemplul fără cont. [Cum le instalezi](#pe-telefonul-tău-prin-cablu). Nu schimbă nimic din ce e publicat.
+2. Fă o copie de siguranță a bazei și aplică migrarea `20261230000005`. [Pașii, comenzile pentru invitații și aprobări](../Aplicatie_Mobile/supabase/README.md)
+3. Integrează schimbările în `main`. Workflow-ul publică site-ul singur, în circa 12 minute.
+4. Publică serverul vocal din `main` și pune adresa lui în `Aplicatie_Mobile/config/supabase.json`, la `VOICE_SERVER_URL`. [Pașii pentru Render](../voice_server/README.md#publicare-pe-render)
+5. Instalează din nou aplicația, acum cu adresa serverului vocal, și publică versiunea pentru Android. [Pașii](#versiunea-pentru-ceilalți)
+6. Șterge conturile vechi de demonstrație: parolele lor au fost publice în versiunile vechi ale proiectului. [Comenzile](../Aplicatie_Mobile/supabase/README.md#conturile-vechi-de-demonstrație)
 
 În Dashboard mai verifică:
 
@@ -68,11 +69,27 @@ flutter test tool/auth_live_readonly_test.dart --reporter expanded \
 
 ## Android
 
+### Pe telefonul tău, prin cablu
+
+Lucrează într-un folder din afara Desktop/iCloud. Din folderul proiectului, încarcă firmware-ul în mănușă, apoi aplicația pe telefon (pe Android, cu depanarea USB pornită):
+
+```sh
+~/.platformio/penv/bin/pio run -e glove -t upload
+cd Aplicatie_Mobile
+flutter run --release --dart-define-from-file=config/supabase.json
+```
+
+Aceeași comandă instalează și pe un iPhone legat prin cablu, după semnarea din Xcode.
+
+### Versiunea pentru ceilalți
+
 ```sh
 flutter build apk --release --dart-define-from-file=config/supabase.json
 ```
 
-APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`. Workflow-ul îl păstrează ca artifact `Manusa-Android-test`. Pe GitHub distribuim un APK de test semnat cu cheia de test a proiectului, pentru actualizare peste versiunea anterioară. Cheia unui runner CI temporar poate fi diferită.
+APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`; încarcă-l într-o versiune nouă, la Releases. Construiește-l pe calculatorul de pe care s-a publicat 0.4.0: are aceeași cheie de test, deci se instalează peste versiunea veche.
+
+Workflow-ul păstrează și el un APK, ca artifact `Manusa-Android-test`, dar semnat de fiecare dată cu altă cheie. Android nu îl instalează peste o versiune existentă: dezinstaleaz-o întâi. Datele nesincronizate de pe telefon se pierd.
 
 Pentru **Google Play**, configurează cheia ta de upload în `android/key.properties`, ignorat de Git. Câmpurile citite de Gradle sunt `storeFile` (cale absolută sau relativă la `android/`), `storePassword`, `keyAlias` și `keyPassword`. Când fișierul există, Gradle folosește această semnare. În lipsa lui se construiește varianta de test cu cheia debug.
 

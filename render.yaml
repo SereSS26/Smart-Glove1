@@ -5,6 +5,8 @@ services:
     rootDir: voice_server
     dockerfilePath: ./Dockerfile
     plan: free
+    # In the EU, near the database. It cannot be changed after the service is created.
+    region: frankfurt
     healthCheckPath: /health
     autoDeploy: true
     envVars:

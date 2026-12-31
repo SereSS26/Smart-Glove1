@@ -6,11 +6,68 @@ Migrările din `migrations/` se aplică în ordine. Nu modifica una deja aplicat
 
 Migrarea aduce conturile de medic verificate, limitele la coduri greșite, jurnalul de acces, tabelul impacturilor simțite de mănușă și ștergerea contului. Nu șterge și nu schimbă date existente despre pacienți.
 
-1. Fă o copie de siguranță din Dashboard (Database › Backups) sau cu `supabase db dump`.
-2. Aplică migrarea cu `supabase db push` ori lipește fișierul în **SQL Editor** și rulează-l o singură dată. Totul rulează ca `postgres`.
-3. Publică imediat aplicația nouă. Aplicația veche nu mai poate lega pacienți și nu mai vede lista medicilor sau a pacienților.
+Pe planul gratuit, Supabase oprește proiectul după o săptămână aproape fără activitate. Cât e oprit, nimeni nu se poate autentifica. Deschide [proiectul](https://supabase.com/dashboard/project/lalswqwzhxarjlcxkgpo) și fă pașii în ordine:
+
+1. **Copia de siguranță.** Dacă pagina spune că proiectul este oprit: **Download backups → Database backup**, apoi **Resume project** și așteaptă câteva minute. Dacă proiectul merge deja, rulează copia de mai jos.
+2. **Verificarea.** În **SQL Editor**, rulează interogarea. Înainte de migrare trebuie să apară `true` și `false`; după migrare, `true` și `true`.
+
+   ```sql
+   select to_regclass('public.motor_states') is not null as gata_de_actualizare,
+          to_regclass('public.audit_events') is not null as deja_actualizata;
+   ```
+
+3. **Migrarea.** Copiază tot conținutul [fișierului](migrations/20261230000005_doctor_verification_and_privacy.sql) într-o interogare nouă și apasă **Run**. Supabase avertizează că interogarea conține operații distructive: înlocuiește câteva reguli și funcții vechi. Alege **Run query**. Dacă apare o eroare, nu s-a schimbat nimic.
+4. **Aplicația nouă.** Public-o imediat. Aplicația veche nu mai poate lega pacienți și nu mai vede lista medicilor sau a pacienților.
 
 Conturile de medic existente rămân medici. Pacienții rămân legați de medicii lor și își păstrează codul.
+
+Nu folosi `supabase db push` pe proiectul live: primele migrări au fost aplicate prin conectorul Supabase, deci comanda ar putea încerca să le aplice din nou.
+
+### Copia de siguranță, când proiectul merge deja
+
+Planul gratuit nu face copii automate, iar `supabase db dump` fără alte opțiuni salvează doar structura, nu și datele. Copia de mai jos stă în aceeași bază, într-un loc la care aplicația nu are acces. Te apără de o greșeală, nu și de pierderea proiectului.
+
+```sql
+create schema copie_veche;
+do $$
+declare t record;
+begin
+  for t in select schemaname s, tablename n from pg_tables
+    where schemaname = 'public' or (schemaname = 'auth' and tablename in ('users', 'identities'))
+  loop
+    execute format('create table copie_veche.%I as table %I.%I', t.s || '_' || t.n, t.s, t.n);
+  end loop;
+end $$;
+select (select count(*) from copie_veche.auth_users) as conturi, (select count(*) from copie_veche.public_sessions) as sesiuni;
+```
+
+După ce ai verificat că totul merge, șterge-o, pentru că păstrează și datele conturilor șterse între timp: `drop schema copie_veche cascade;`
+
+## Conturile vechi de demonstrație
+
+Parolele conturilor `pacient@manusa.ro`, `medic@manusa.ro` și `@demo.manusa.ro` au fost publice în depozit. Aplicația nouă nu le mai folosește, deci se pot șterge după publicarea ei. Ștergerea este definitivă și ia cu ea toate datele lor.
+
+Întâi vezi toate conturile:
+
+```sql
+select email, created_at::date as creat, last_sign_in_at::date as ultima_intrare from auth.users order by created_at;
+```
+
+Apoi le ștergi pe cele vechi. Rezultatul arată ce s-a șters:
+
+```sql
+delete from auth.users
+where email in ('pacient@manusa.ro', 'medic@manusa.ro') or email like '%@demo.manusa.ro'
+returning email;
+```
+
+Dacă vrei să păstrezi datele unui cont, schimbă-i parola și închide sesiunile deschise cu cea veche:
+
+```sql
+delete from auth.sessions where user_id = (select id from auth.users where email = 'pacient@manusa.ro');
+update auth.users set encrypted_password = extensions.crypt('PAROLA_NOUĂ', extensions.gen_salt('bf'))
+where email = 'pacient@manusa.ro' returning email;
+```
 
 ## Conturi de personal medical
 
