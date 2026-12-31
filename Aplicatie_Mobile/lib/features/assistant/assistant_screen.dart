@@ -282,7 +282,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final names = await _medicineNames();
     if (!mounted || run != _run) return;
     final commands = [for (final h in heard) parseCommand(h, language: _language, medicines: names)];
-    final question = waiting?.expect == _Expect.question;
+    // O întrebare pentru medic poate conține orice cuvinte; „am nevoie de ajutor” sau „anulează”, spuse singure, rămân
+    // comenzi. În chineză și japoneză, un semn ține loc de vreo trei litere.
+    final length = heard.first.trim().length * (_language == 'zh' || _language == 'ja' ? 3 : 1);
+    final question = waiting?.expect == _Expect.question && length > 22;
     // Cererea de ajutor trece înaintea oricărei întrebări.
     if (!question && commands.any((c) => c is CallForHelp) && waiting?.expect != _Expect.help) return _help();
     final press = question ? null : heard.map((h) => _onScreen(h, waiting)).nonNulls.firstOrNull;
@@ -290,6 +293,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       _misses = 0;
       return press();
     }
+    if (length <= 14 && waiting != null && waiting.expect != _Expect.help && commands.any((c) => c is CancelCommand)) return _cancelled();
     switch (waiting?.expect) {
       case _Expect.yesNo || _Expect.countdown:
         for (final h in heard) {
@@ -634,6 +638,10 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
             final names = ref.read(remindersDataProvider).value?.meds.map((m) => m.name) ?? const <String>[];
             final more = parseMedicine(heard, language: _language, medicines: names);
             if (more.med.name.isEmpty) return false;
+            // „Arată-mi ziua de azi” nu e un medicament: omul a trecut la altceva.
+            final other = parseCommand(heard, language: _language, medicines: names);
+            final named = other is AddMedicine || other is NotUnderstood || more.med.strength.isNotEmpty || more.med.times.isNotEmpty;
+            if (!named) return false;
             if (med != null) _fill(more.med, med);
             unawaited(_guarded(() => _addMedicine(more)));
             return true;

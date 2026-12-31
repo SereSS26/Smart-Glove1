@@ -313,6 +313,15 @@ void main() {
       expect(review.found.single.toMedication().times, ['07:30']);
     });
 
+    testWidgets('în loc de numele lui se poate cere altceva sau renunța', (tester) async {
+      await open(tester, ['adaugă un medicament', 'anulează']);
+      expect(find.text('Bine, am renunțat.'), findsOneWidget);
+      await open(tester, ['adaugă un medicament', 'arată-mi ziua de azi']);
+      expect(find.byType(AssistantScreen), findsNothing);
+      expect(find.textContaining('Azi · '), findsOneWidget);
+      expect(await meds(tester), isEmpty);
+    });
+
     testWidgets('unul care e deja în listă se deschide, nu se dublează', (tester) async {
       await open(
         tester,
@@ -444,6 +453,18 @@ void main() {
       await tapText(tester, 'Vezi pagina consultației');
       expect(find.byType(ConsultationScreen), findsOneWidget);
       expect(find.text('Dacă am voie să conduc?'), findsOneWidget);
+    });
+
+    testWidgets('la „Spune întrebarea”, „anulează” și „am nevoie de ajutor” nu devin întrebări', (tester) async {
+      Future<int> questions() async => (await tester.runAsync(() => db.doctorQuestions(userId: 'p-ion')))!.length;
+      await open(tester, ['notează o întrebare pentru medic', 'anulează']);
+      expect(find.text('Bine, am renunțat.'), findsOneWidget);
+      expect(await questions(), 0);
+      await open(tester, ['notează o întrebare pentru medic', 'am nevoie de ajutor']);
+      expect(find.text('Ești bine?'), findsOneWidget);
+      await open(tester, ['notează o întrebare pentru medic', 'de ce mi-e rău după pastila de dimineață']);
+      expect(find.text('Am notat întrebarea.'), findsOneWidget);
+      expect(await questions(), 1);
     });
 
     testWidgets('fiecare rând din listă duce undeva', (tester) async {
