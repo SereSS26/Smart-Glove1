@@ -273,7 +273,7 @@ AddMedicine _medicine(String heard, String text, Lexicon l, Iterable<String> med
 
   var strength = '';
   for (final MapEntry(key: label, value: unit) in l.strength.entries) {
-    final found = RegExp('$_number(?: ?(?:/|si|cu|pe|plus|and|et|und|es|و) ?$_number)? ?(?:$unit)(?![a-z\u0621-\u064A])').firstMatch(rest);
+    final found = RegExp('$_number(?: ?$_with ?$_number)? ?(?:$unit)(?![a-z\u0621-\u064A])').firstMatch(rest);
     if (found == null) continue;
     strength = [found[1], found[2]].nonNulls.map((n) => '${n.replaceAll('.', ',')} $label').join('/');
     rest = rest.replaceRange(found.start, found.end, gap);
@@ -318,10 +318,10 @@ AddMedicine _medicine(String heard, String text, Lexicon l, Iterable<String> med
 
   final said = _nameIn(rest, l);
   if (strength.isEmpty) {
-    // „Madopar 250”: numărul de pe cutie, fără unitate. Se ia ca miligrame, dar se cere verificat.
-    final bare = RegExp(r'(?<![\d:.,])(\d{2,3}|\d[.,]\d+)(?![\d:.,])').firstMatch(rest);
+    // „Madopar 250” sau „Sinemet 25 cu 250”: numerele de pe cutie, fără unitate. Se iau ca miligrame, dar se cer verificate.
+    final bare = RegExp('(?<![\\d:.,])(\\d{2,3}|\\d[.,]\\d+)(?: ?$_with ?(\\d{2,3}))?(?![\\d:.,])').firstMatch(rest);
     if (bare != null && double.parse(bare[1]!.replaceAll(',', '.')) != 0) {
-      strength = '${bare[1]!.replaceAll('.', ',')} mg';
+      strength = '${[bare[1], bare[2]].nonNulls.map((n) => n.replaceAll('.', ',')).join('/')} mg';
       missing.add('strength');
     }
   }
@@ -337,6 +337,9 @@ AddMedicine _medicine(String heard, String text, Lexicon l, Iterable<String> med
 
 const _number = r'(\d+(?:[.,]\d+)?)';
 
+/// Ce se spune între cele două cantități ale unui medicament compus: „25 cu 250”.
+const _with = '(?:/|si|cu|pe|plus|and|et|und|es|و)';
+
 /// Primele cuvinte care nu sunt de umplutură, cel mult trei: „Madopar”, „Levodopa Carbidopa”.
 String _nameIn(String rest, Lexicon l) {
   if (l.cjk) {
@@ -348,7 +351,8 @@ String _nameIn(String rest, Lexicon l) {
   }
   final name = <String>[];
   for (final word in rest.split(RegExp(r'\s+'))) {
-    final real = word.length > 2 && !l.fillers.contains(word) && !RegExp(r'[\d|]').hasMatch(word);
+    // Literele singure țin de nume numai după el: „vitamina D”.
+    final real = (word.length > 2 || name.isNotEmpty) && word.isNotEmpty && !l.fillers.contains(word) && !RegExp(r'[\d|]').hasMatch(word);
     if (real) {
       name.add(word);
     } else if (name.isNotEmpty) {
@@ -356,7 +360,7 @@ String _nameIn(String rest, Lexicon l) {
     }
     if (name.length == 3) break;
   }
-  return _capital(name.join(' '));
+  return _capital([for (final w in name) w.length == 1 ? w.toUpperCase() : w].join(' '));
 }
 
 String _capital(String s) => s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';

@@ -51,6 +51,11 @@ void main() {
       'Pune Pramipexol zero virgulă șapte miligrame de trei ori pe zi în listă': 'adaugă Pramipexol 0,7 mg',
       'Adaugă medicamentul Stalevo 100 mg la ora 8:30 și la nouă fără un sfert seara': 'adaugă Stalevo 100 mg 08:30 și 20:45',
       'Adaugă un medicament nou': 'adaugă',
+      'Adaugă vitamina D la ora zece': 'adaugă Vitamina D 10:00',
+      'Adaugă Sinemet 25 cu 250, la opt și la douăzeci': 'adaugă Sinemet 25/250 mg 08:00 și 20:00',
+      'Mi-am pus plasturele': 'luat',
+      'Scoate Rasagilina din listă': 'schimbă',
+      'Am înghețat pe loc': 'off',
       'Mă simt rigid': 'off',
       'sunt înțepenit de tot': 'off',
       'Nu pot să mă mișc': 'off',
@@ -457,6 +462,25 @@ void main() {
       for (final MapEntry(key: language, value: all) in phrases.entries)
         for (final phrase in all)
           if (gist(said(phrase, language)) case final got when got != 'prea mult') '$language „$phrase”: $got',
+    ];
+    expect(wrong, isEmpty, reason: wrong.join('\n'));
+  });
+
+  test('omul care vrea să vorbească cu familia sau cu medicul primește butoanele de apel', () {
+    const phrases = {
+      'ro': ['Sună-l pe doctor', 'Cheamă medicul', 'Vreau să vorbesc cu fiica mea', 'Sună-mi fiul'],
+      'en': ['Call the doctor', 'Get me a doctor', 'I want to talk to my daughter'],
+      'fr': ['Appelle le médecin', 'Je veux parler à ma fille'],
+      'de': ['Ruf den Arzt', 'Ich möchte mit meiner Tochter sprechen'],
+      'hu': ['Hívj orvost', 'Szeretnék beszélni a lányommal'],
+      'zh': ['叫医生', '我想跟女儿通话'],
+      'ja': ['医者を呼んで', '娘と話したい'],
+      'ar': ['اتصل بالطبيب', 'أريد التحدث مع ابنتي'],
+    };
+    final wrong = [
+      for (final MapEntry(key: language, value: all) in phrases.entries)
+        for (final phrase in all)
+          if (gist(said(phrase, language)) case final got when got != 'ajutor') '$language „$phrase”: $got',
     ];
     expect(wrong, isEmpty, reason: wrong.join('\n'));
   });

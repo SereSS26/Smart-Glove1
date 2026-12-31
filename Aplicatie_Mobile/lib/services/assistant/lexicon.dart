@@ -188,7 +188,7 @@ Lexicon _ro() {
       Cue.help:
           'mi ?e (?:foarte |tare |cam |asa )?rau|imi (?:e|este) (?:foarte |tare )?rau|ma simt (?:foarte |tare |cam |asa )?(?:rau|prost|groaznic|ingrozitor)|'
           'nu (?:ma simt|mi ?e|imi e|sunt)(?: prea| deloc)? bine|ajut(?:or|a ma|ati ma)|am cazut|m am (?:lovit|prabusit)|'
-          '(?:cheama|chemati|sun|suna|sunati|telefoneaza)(?: la| pe| o| il| i| l| ii| te rog| repede)* (?:ambulanta|salvarea|urgent~|112|1 1 2|ajutor|$family)|'
+          '(?:cheama|chemati|sun|suna|sunati|telefoneaza)(?: la| pe| o| il| i| l| ii| mi| te rog| repede)* (?:ambulanta|salvarea|urgent~|112|1 1 2|ajutor|$family|$doctor)|vorb~ cu (?:$family)|'
           '(?:anunt~|spune~|trimite~)(?: i| o| l| le| pe| ii| il| la| un| mesaj)* (?:$family)|'
           '(?:durere|dureri) in piept|ma doare(?: tare| rau)?(?: in)? pieptul?|nu(?: mai)? pot(?: sa)? respir~|urgent~|lesin~|ametit~|ametesc',
       Cue.tooMuch:
@@ -205,7 +205,7 @@ Lexicon _ro() {
           'am uitat|am sarit(?: o| peste)? (?:doz~|pastil~)|ce fac daca',
       Cue.change:
           '(?:sterge~|scoate~|elimina~|opreste~|schimba~|modifica~|muta~|mareste~|creste~|scade~|reduce~|redu|dubleaza~|inlocui~)(?: [a-z0-9]+){0,3} '
-          '(?:medicament~|pastil~|doz~|ora|orele|reteta|tratament~)',
+          '(?:medicament~|pastil~|doz~|ora|orele|reteta|tratament~|din lista)',
       Cue.add:
           'adaug~|introdu~|(?:pune|trece)~(?=.* (?:in lista|la medicamente|la remindere))|medicament nou|pastila noua|'
           'mi (?:a|au) (?:prescris|dat) (?:medic~|doctor~|un medicament|o pastila)',
@@ -214,13 +214,13 @@ Lexicon _ro() {
       Cue.notTaken: '(?:nu|n)(?: mi| l| le| o| mai)*(?: am)?(?: mai| inca| si)* (?:luat|inghitit|baut)~',
       Cue.take:
           '(?:am|mi am|le am|l am|tocmai am|deja am)(?: si| deja| tocmai)? (?:luat|inghitit|baut)~|luat~ (?:doza|pastil~|medicament~|tableta)|'
-          'bifeaz~|bifat~|bifez|marcheaz~|noteaz~ (?:doza|pastil~|medicament~)|doza (?:e |este |a fost )?luata',
+          'am (?:facut|pus|aplicat|lipit) (?:injecti~|plasture~)|bifeaz~|bifat~|bifez|marcheaz~|noteaz~ (?:doza|pastil~|medicament~)|doza (?:e |este |a fost )?luata',
       Cue.state: 'cum (?:ma simt|imi (?:e|este)|sunt)|starea(?: mea)?',
       Cue.dyskinesia:
           'necontrola~|involuntar~|di[sc]~kine~|dis?chine~|fara sa vreau|(?:se misca|mi se misca)(?: [a-z]+)? singur~|'
           'nu (?:imi |mi |le |ma )?(?:mai )?pot (?:sa )?controle?~|miscari (?:ciudate|multe|in plus|bruste)',
       Cue.off:
-          'rigid~|intepen~|teapan~|tapan~|blocat~|blocaj~|incordat~|incremenit~|(?:stare~ |perioad~ |sunt |in )?off|'
+          'rigid~|intepen~|teapan~|tapan~|blocat~|blocaj~|incordat~|incremenit~|inghetat~|(?:stare~ |perioad~ |sunt |in )?off|'
           '(?:nu|n)(?: [a-z]+){0,2} (?:pot|putut)(?: sa)?(?: ma| m)? ?(?:misc~|ridic~|merg|mers|deschid)|ma misc (?:greu|incet|cu greu|foarte greu)|'
           '(?:a|s a)(?: mi)? (?:trecut|dus|terminat) efectul|(?:nu|n)(?: [a-z]+){0,2} (?:face|facut|are) (?:niciun )?efect',
       Cue.on:
@@ -321,7 +321,8 @@ Lexicon _en() {
       Cue.help:
           'help|i (?:feel|am feeling|m feeling)(?: very| really| so| quite)? (?:sick|unwell|ill|bad|awful|terrible|faint|dizzy)|'
           'i (?:m|am) not (?:feeling )?(?:very |so )?(?:well|good|ok|okay|alright|all right)|i don t feel (?:very |so |too )?(?:well|good|right)|'
-          'i (?:ve |have )?(?:fell|fallen|had a fall)|(?:call|phone|ring|get)(?: me)?(?: an| the| my| for)* (?:ambulance|911|112|999|emergency~|help|$family)|'
+          'i (?:ve |have )?(?:fell|fallen|had a fall)|(?:call|phone|ring|get)(?: me)?(?: an?| the| my| for)* (?:ambulance|911|112|999|emergency~|help|$family|$doctor)|'
+          '(?:talk|speak) (?:to|with)(?: my| the)* (?:$family)|'
           '(?:tell|let|text|notify|alert|warn|message)(?: my| the)* (?:$family)|emergency|chest pain~|my chest hurts|(?:can t|cannot|can not) breathe',
       Cue.tooMuch: 'i (?:ve |have )?(?:took|taken|had)(?: [a-z0-9]+){0,4} (?:too many|too much|twice|by mistake|double|extra)|many (?:pills|tablets|doses|medicines)|overdos~|double dose',
       Cue.next:
@@ -329,10 +330,10 @@ Lexicon _en() {
           '(?:what s|whats|what is)(?: my)? next(?: dose| pill| medicine| medication)?|next (?:dose|pill|tablet|medicine|medication)',
       Cue.advice:
           '(?:can|could|may|should|shall|do) i(?: also| now| just)? (?:take|have|skip|stop|double|increase|reduce|lower|raise|change|split|mix)|'
-          'is it (?:ok|okay|safe|fine|all right) (?:to|if i) (?:take|skip|stop|mix|have)~|another (?:one|pill|dose|tablet)|one more|'
+          'is it (?:ok|okay|safe|fine|all right) (?:to|if i) (?:take|skip|stop|mix|have|drink|eat)~|another (?:one|pill|dose|tablet)|one more|'
           '(?:increase|reduce|lower|raise|double) (?:my|the) dose|how (?:much|many)(?: [a-z]+){0,3} (?:should|can|do) i|'
           'i (?:ve )?(?:forgot|forgotten|missed|skipped)|what (?:do i do |happens )?if i',
-      Cue.change: '(?:delete|remove|change|edit|move|replace|stop|increase|reduce|double)(?: [a-z0-9]+){0,3} (?:medicine|medication|pill~|tablet~|dose|time~|prescription|treatment)',
+      Cue.change: '(?:delete|remove|change|edit|move|replace|stop|increase|reduce|double)(?: [a-z0-9]+){0,3} (?:medicine|medication|pill~|tablet~|dose|time~|prescription|treatment|from (?:my |the )?list)',
       Cue.add:
           'add|new (?:medicine|medication|drug|pill|tablet)|put(?=.* (?:list|medicines|reminders))|(?:my |the )?(?:$doctor) (?:prescribed|gave)',
       Cue.schedule: r'(?:once|twice|\d+ times?)(?: a day| per day| daily)?|daily|every (?:day|morning|evening|night)|(?:a|per) day|every \d+ hours|for \d+ (?:days|weeks|months)',
@@ -359,7 +360,7 @@ Lexicon _en() {
       Cue.voice: 'voice|vocal|speech|speak~',
       Cue.spiral: 'spiral~|draw~',
       Cue.tapping: 'tap~|finger~',
-      Cue.today: 'today|histor~|my day|chart|graph|progress|this week|how (?:was|am|did) i|measurements',
+      Cue.today: 'today|histor~|my day|chart|graph|progress|(?:this|my|last) week|how (?:was|am|did) i|measurements',
       Cue.medicines: 'medicine~|medication~|pill~|tablet~|reminder~|treatment|schedule|prescription',
       Cue.cancel: 'cancel~|never ?mind|stop|quit|close|nothing|go back|forget it',
       Cue.yes: 'yes|yeah|yep|yup|sure|correct|right|ok|okay|confirm~|do it|tick~|send~|exactly|go ahead|all|both|of course',
@@ -439,7 +440,7 @@ Lexicon _fr() {
       Cue.commands: 'que (?:puis je|peux tu|sais tu) (?:dire|faire|demander)|qu est ce que (?:je peux|tu peux) (?:dire|faire|te demander)|quelles commandes',
       Cue.help:
           'au secours|a l aide|aide~ moi|besoin d aide|j ai (?:des |la )?(?:vertige~|tete qui tourne)|je (?:ne )?me sens(?: tres| vraiment| pas)? (?:mal|bien mal|malade)|je (?:ne )?(?:me sens|vais) pas(?: tres)? bien|'
-          'je suis (?:tombe~|malade)|j ai fait un malaise|(?:appel~|telephone~)(?: les| une| le| l| a| ma| mon| la)* (?:secours|ambulance|112|15|samu|urgence~|$family)|'
+          'je suis (?:tombe~|malade)|j ai fait un malaise|(?:appel~|telephone~)(?: les| une| un| le| l| a| ma| mon| la)* (?:secours|ambulance|112|15|samu|urgence~|$family|$doctor)|parler (?:a|avec)(?: ma| mon| la| le)* (?:$family)|'
           '(?:previen~|avert~|dis|dites|envoi~|envoy~)(?: un message)?(?: a| ma| mon| la| le)* (?:$family)|urgence~|mal a la poitrine|douleur~ (?:a|dans) la poitrine|'
           '(?:n arrive|peux) (?:pas|plus)(?: a)?(?: bien)? respirer',
       Cue.tooMuch: 'j ai (?:pris|avale)(?: [a-z0-9]+){0,4} (?:trop|deux fois|2 fois|par erreur|en double|en trop)|j ai (?:pris|avale) trop|(?:trop|beaucoup) de (?:comprimes|medicaments|pilules|doses)|surdos~|double dose',
@@ -450,7 +451,7 @@ Lexicon _fr() {
           '(?:puis je|je peux|est ce que je peux|dois je|faut il|je dois)(?: aussi| en| encore| maintenant)* (?:prendre|reprendre|sauter|arreter|doubler|augmenter|diminuer|reduire|changer|melanger)|'
           'encore un~|un~ autre (?:dose|comprime)|(?:augmenter|diminuer|reduire|doubler) (?:la|ma) dose|combien(?: [a-z]+){0,4} prendre|'
           'j ai (?:oublie|saute|manque)|que faire si',
-      Cue.change: '(?:supprime~|efface~|enleve~|change~|modifie~|deplace~|remplace~|arrete~|augmente~|diminue~|double~)(?: [a-z0-9]+){0,3} (?:medicament~|comprime~|dose~|heure~|ordonnance|traitement)',
+      Cue.change: '(?:supprime~|efface~|enleve~|change~|modifie~|deplace~|remplace~|arrete~|augmente~|diminue~|double~)(?: [a-z0-9]+){0,3} (?:medicament~|comprime~|dose~|heure~|ordonnance|traitement|de la liste)',
       Cue.add: 'ajout~|nouveau (?:medicament|comprime|traitement)|(?:mets|mettez)(?=.* liste)|(?:$doctor) m a (?:prescrit|donne)',
       Cue.schedule: r'\d+ fois(?: par jour)?|(?:par|chaque) (?:jour|matin|soir)|tous les (?:jours|matins|soirs)|toutes les \d+ h(?:eures)?|pendant \d+ (?:jours|semaines|mois)',
       Cue.not: 'ne|n|pas|jamais|non',
@@ -557,7 +558,7 @@ Lexicon _de() {
       Cue.help:
           'hilfe|hilf mir|helfen sie mir|112 (?:anrufen|rufen|wahlen)|brauche(?: dringend| sofort| einen| eine)* (?:notarzt|$doctor)|mir (?:ist|geht es|geht s)(?: sehr| so| gar| ganz)? (?:schlecht|ubel|nicht gut|schwindelig|elend)|es geht mir(?: sehr| so| gar)? (?:schlecht|nicht gut)|'
           'ich fuhle mich(?: sehr| so| gar| ganz)? (?:schlecht|krank|elend|nicht gut|nicht wohl|unwohl)|bin(?: gerade)? (?:gefallen|gesturzt|hingefallen|umgefallen)|'
-          '(?:ruf~|hol~)(?: den| einen| die| meine~| bitte)* (?:notarzt|krankenwagen|rettung~|notruf|112|hilfe|$family)|(?:sag~|benachrichtig~|informier~|schreib~)(?: bitte| den| der| die| meine~)* (?:$family)|'
+          '(?:ruf~|hol~)(?: den| einen| die| meine~| bitte)* (?:notarzt|krankenwagen|rettung~|notruf|112|hilfe|$family|$doctor)|mit (?:meine~ |de[rmn] )?(?:$family) (?:sprechen|reden|telefonieren)|(?:sag~|benachrichtig~|informier~|schreib~)(?: bitte| den| der| die| meine~)* (?:$family)|'
           'notfall~|schmerzen in der brust|brustschmerz~|(?:kann|bekomme)(?: ich)? (?:nicht (?:mehr )?atmen|keine luft|schlecht luft)',
       Cue.tooMuch: 'habe?(?: [a-z0-9]+){0,5} (?:zu viel~?|zweimal|2 mal|doppelt|aus versehen|versehentlich)(?: [a-z0-9]+){0,3} ?(?:genommen|eingenommen|geschluckt)?|viele (?:tabletten|medikamente|pillen)|uberdos~|doppelte dosis',
       Cue.next:
@@ -566,7 +567,7 @@ Lexicon _de() {
       Cue.advice:
           '(?:kann|darf|soll|sollte|muss) ich(?: [a-z0-9]+){0,5} (?:nehmen|einnehmen|auslassen|absetzen|verdoppeln|erhohen|reduzieren|verringern|andern|mischen)|'
           'noch eine~|(?:dosis|menge) (?:erhohen|reduzieren|verdoppeln|andern)|wie viel~(?: [a-z]+){0,4} (?:nehmen|einnehmen)|(?:vergessen|verpasst|ausgelassen)|was (?:mache|tue) ich wenn',
-      Cue.change: '(?:losch~|entfern~|ander~|verschieb~|ersetz~|stopp~|erhoh~|reduzier~|verdoppel~|streich~)(?: [a-z0-9]+){0,4} (?:medikament~|tablette~|dosis|uhrzeit~|rezept|behandlung)',
+      Cue.change: '(?:losch~|entfern~|ander~|verschieb~|ersetz~|stopp~|erhoh~|reduzier~|verdoppel~|streich~)(?: [a-z0-9]+){0,4} (?:medikament~|tablette~|dosis|uhrzeit~|rezept|behandlung|aus der liste|von der liste)',
       Cue.add:
           'fug~(?=.* hinzu)|hinzufug~|trag~(?=.* ein)|eintragen|neue~ (?:medikament|arzneimittel|tablette)|(?:$doctor)(?=.* (?:verschrieben|verordnet))',
       Cue.schedule: r'(?:ein|zwei|drei|vier)mal(?: am tag| taglich| pro tag)?|\d+ mal(?: am tag| taglich| pro tag)?|taglich|(?:jeden|am|pro) tag|jeden (?:morgen|abend)|alle \d+ stunden|(?:fur )?\d+ (?:tage|wochen|monate)(?: lang)?',
@@ -672,14 +673,14 @@ Lexicon _hu() {
       Cue.commands: 'mit (?:mondhatok|kerdezhetek|tudsz|lehet mondani)|milyen parancs~',
       Cue.help:
           'segits~|rosszul (?:vagyok|erzem magam|lettem)|nem (?:vagyok|erzem magam)(?: tul| valami)? jol|nem erzem(?: tul| valami)? jol magam|elestem|eleset~|leestem|'
-          '(?:hiv~|telefonalj~)(?: fel| ki| a| az| egy)* (?:ment~|112|segitseg~|$family)|(?:szolj~|ertesit~|uzenj~|ird meg|mondd meg)(?: a| az| meg)* (?:$family)|'
+          '(?:hiv~|telefonalj~)(?: fel| ki| a| az| egy)* (?:ment~|112|segitseg~|$family|$doctor)|beszelni(?: [a-z]+){0,2} (?:$family)|(?:$family)(?: [a-z]+)? beszelni|(?:szolj~|ertesit~|uzenj~|ird meg|mondd meg)(?: a| az| meg)* (?:$family)|'
           '112(?: t)? hiv~|szedul~|veszhelyzet|surgos~|mellkasi fajdal~|faj a mellkas~|nem kapok levego~',
       Cue.tooMuch: '(?:tul sok|ketszer|dupla|veletlenul)(?: [a-z0-9]+){0,4} (?:vettem|bevettem|gyogyszer~|tablett~|adag~)|(?:be)?vettem(?: [a-z0-9]+){0,4} (?:tul sok~|ketszer|dupla~|veletlenul)|(?:be)?vettem(?: [a-z0-9]+)? sok~ (?:gyogyszer~|tablett~)|sok (?:gyogyszer~|tablett~)(?: [a-z]+)? (?:be)?vett~|tuladagol~|dupla adag~',
       Cue.next: 'mi(?:t|lyen|kor)?(?: [a-z]+){0,3} (?:kell|kellene)(?: most| ma)? ?(?:bevenn~|szedn~|beszedn~)|mikor(?: [a-z]+){0,4} (?:adag~|gyogyszer~|tablett~)|kovetkezo (?:adag~|gyogyszer~|tablett~)',
       Cue.advice:
           '(?:bevehet~|vehetek~|szabad~|lehet|kihagyhat~|abbahagyhat~|emelhet~|csokkenthet~)(?: [a-z0-9]+){0,4}(?: adag~| gyogyszer~| tablett~| egyet| be)?|meg egy(?:et| tablett~| adag~| szem~)|'
           '(?:emeljem|csokkentsem|duplazzam|kihagyjam|abbahagyjam)|mennyit (?:vegyek|szedjek)|elfelejtett~|kihagyt~|mit tegyek ha',
-      Cue.change: '(?:torol~|torold~|vedd ki|modosit~|valtoztat~|helyezd at|csereld|allitsd le|emeld|csokkentsd)(?: [a-z0-9]+){0,4} (?:gyogyszer~|tablett~|adag~|idopont~|recept~|kezeles~)',
+      Cue.change: '(?:torol~|torold~|vedd ki|modosit~|valtoztat~|helyezd at|csereld|allitsd le|emeld|csokkentsd)(?: [a-z0-9]+){0,4} (?:gyogyszer~|tablett~|adag~|idopont~|recept~|kezeles~|listarol)',
       Cue.add:
           '(?:add|adj|adja|adjuk|adjad|vedd|vegyel|vegye|ird|irj)(?=.* (?:hozza|fel))|hozzaad~|felvesz~|felvenn~|uj (?:gyogyszer~|tablett~)|(?:$doctor)(?=.* (?:felirt|irt fel))',
       Cue.schedule: r'(?:naponta|napi)(?: egyszer| ketszer| haromszor| negyszer| \d+ ?(?:szor|szer|x|alkalommal))?|minden (?:nap|reggel|este)|\d+ orankent|\d+ (?:napig|hetig|honapig)',
@@ -784,11 +785,11 @@ Lexicon _ar() {
       Cue.commands: 'ماذا (?:يمكنني|استطيع|تستطيع|يمكنك)(?: ان)? (?:اقول|افعل|تفعل|اطلب)|ما هي الاوامر|ما الاوامر',
       Cue.help:
           'النجده|ساعد~|(?:ال)?مساعده|انقذ~|(?:انا )?مريض جدا|(?:اشعر|احس)(?: ب| بال| بانني| باني)? ?(?:بتوعك|بسوء|بالسوء|بالمرض|بدوار|بالدوار|سيي~)|(?:لست|لا اشعر انني|لا اشعر باني) بخير|لا اشعر (?:بخير|جيدا)|'
-          'سقطت|وقعت|تعثرت|(?:اتصل|اتصلي) (?:بالاسعاف|بالطواري|بالنجده|(?:ب|برقم|بالرقم|علي) ?112|ب(?:$family))|(?:اخبر|بلغ|ابلغ|نبه|ارسل)(?: رساله)?(?: الي| ل)? ?(?:$family)|الاسعاف|طواري|حاله طاريه|الم في (?:الصدر|صدري)|لا استطيع التنفس',
+          'سقطت|وقعت|تعثرت|(?:اتصل|اتصلي) (?:بالاسعاف|بالطواري|بالنجده|(?:ب|برقم|بالرقم|علي) ?112|ب(?:$family)|ب(?:$doctor))|(?:اتحدث|التحدث|اتكلم)(?: مع| الي)? (?:$family)|(?:اخبر|بلغ|ابلغ|نبه|ارسل)(?: رساله)?(?: الي| ل)? ?(?:$family)|الاسعاف|طواري|حاله طاريه|الم في (?:الصدر|صدري)|لا استطيع التنفس',
       Cue.tooMuch: '(?:تناولت|اخذت|شربت)(?: [\u0621-\u064A0-9]+){0,4} (?:كثيرا|مرتين|بالخطا|زايده|مضاعفه|اكثر من اللازم)|جرعه (?:زايده|مضاعفه)|(?:جرعات|حبوبا|حبوب|ادويه) كثيره|(?:الكثير|كثيرا) من (?:الحبوب|الادويه|الجرعات)',
       Cue.next: '(?:ما|ماذا|متي|اي)(?: [\u0621-\u064A]+){0,4} (?:الجرعه|جرعتي|الدواء|دوايي|اتناول|اخذ)(?: القادمه| التاليه| الان| اليوم)?|(?:الجرعه|جرعتي|الدواء) (?:القادمه|التاليه|التالي|القادم)',
       Cue.advice: '(?:هل )?(?:يمكنني|استطيع|يجوز|اقدر|يجب|ينبغي|علي)(?: لي)?(?: ان)? (?:اتناول|اخذ|تناول|اخذ|اترك|اتخطي|اوقف|ازيد|زياده|اقلل|تقليل|اضاعف|مضاعفه)~|جرعه اخري|حبه اخري|واحده اخري|كم(?: [\u0621-\u064A]+){0,3} (?:اتناول|اخذ)|نسيت|فاتتني|فوت~|ماذا افعل اذا',
-      Cue.change: '(?:احذف|امسح|ازل|غير|عدل|انقل|استبدل|اوقف|زد|قلل|ضاعف)(?: [\u0621-\u064A0-9]+){0,3} (?:الدواء|دواء|الجرعه|جرعه|الجرعات|الموعد|الساعه|الوصفه|العلاج)',
+      Cue.change: '(?:احذف|امسح|ازل|غير|عدل|انقل|استبدل|اوقف|زد|قلل|ضاعف)(?: [\u0621-\u064A0-9]+){0,3} (?:الدواء|دواء|الجرعه|جرعه|الجرعات|الموعد|الساعه|الوصفه|العلاج|من القايمه)',
       Cue.add: 'اضف|اضيفي?|اضافه|ضيف|دواء جديد|وصف(?: لي)? (?:$doctor)|ادخل دواء',
       Cue.schedule: r'مره(?: واحده)?(?: في اليوم| يوميا)?|مرتين(?: في اليوم| يوميا)?|\d+ مرات(?: في اليوم| يوميا)?|يوميا|كل (?:يوم|صباح|مساء)|كل \d+ ساعات|لمده \d+ (?:ايام|اسابيع|يوما)',
       Cue.not: 'لم|لا|ما|لن|ليس|لست|بعد لم',
@@ -864,11 +865,11 @@ Lexicon _zh() => Lexicon._(
     Cue.greeting: '早上好|上午好|下午好|晚上好|晚安|你好|您好|请|谢谢',
     Cue.question: '(?:帮我)?(?:记(?:录|下来?|一下|住)?|写下来?|添加|保存|存)(?:一个|这个|个|一下)?(?:要)?(?:给医生的|问医生的)?问题(?:给|问|要问)?(?:我的)?(?:医生|大夫)?|(?:我)?有(?:一)?个问题(?:要|想)?(?:问|给)(?:我的)?(?:医生|大夫)|(?:提醒我|我想|我要|想|要)(?:问|咨询)(?:一下)?(?:我的)?(?:医生|大夫)|问(?:一下|问)?(?:我的)?(?:医生|大夫)|^ *(?:一个|新的)?(?:给|问)(?:医生|大夫)的(?:新)?问题 *\$',
     Cue.commands: '(?:我)?(?:可以|能|该)(?:对你)?(?:说|问)(?:些)?什么|你(?:会|能)(?:做)?(?:什么|些什么)|有(?:什么|哪些)命令',
-    Cue.help: '救命|救救我|帮帮我|求助|(?:需要|要)(?:人)?(?:帮助|帮忙|救助)|(?:我|感觉|觉得|身体)(?:很|非常|有点|有些|好|身体|觉得|感觉)*(?:不舒服|难受|不太好|不好|头晕|要晕)|我(?:摔倒|跌倒|摔|跌)了?|(?:打|拨打|叫|拨)(?:一下|个)?(?:电话)?(?:给)?(?:120|112|110|救护车|急救|我女儿|我儿子|女儿|儿子|我老婆|我妻子|我丈夫|我老公|家人|家里)|(?:通知|告诉|联系|发消息给|发短信给)(?:一下)?(?:我的?)?(?:女儿|儿子|老婆|妻子|丈夫|老公|家人|家里人?|妈妈|爸爸|联系人)|给(?:我的?)?(?:女儿|儿子|老婆|妻子|丈夫|老公|家人|家里人?|妈妈|爸爸|联系人)(?:打|发)|急救|紧急|胸口?(?:痛|疼)|喘不(?:过|上)气|不能呼吸|无法呼吸',
+    Cue.help: '救命|救救我|帮帮我|求助|(?:需要|要)(?:人)?(?:帮助|帮忙|救助)|(?:我|感觉|觉得|身体)(?:很|非常|有点|有些|好|身体|觉得|感觉)*(?:不舒服|难受|不太好|不好|头晕|要晕)|我(?:摔倒|跌倒|摔|跌)了?|(?:打|拨打|叫|拨)(?:一下|个)?(?:电话)?(?:给)?(?:120|112|110|救护车|急救|我女儿|我儿子|女儿|儿子|我老婆|我妻子|我丈夫|我老公|家人|家里)|(?:通知|告诉|联系|发消息给|发短信给)(?:一下)?(?:我的?)?(?:女儿|儿子|老婆|妻子|丈夫|老公|家人|家里人?|妈妈|爸爸|联系人)|给(?:我的?)?(?:女儿|儿子|老婆|妻子|丈夫|老公|家人|家里人?|妈妈|爸爸|联系人)(?:打|发)|(?:跟|和|与)(?:我的?)?(?:女儿|儿子|老婆|妻子|丈夫|老公|家人|妈妈|爸爸)(?:说|通|讲|聊)|(?:叫|找|打电话给)(?:一下)?(?:我的)?(?:医生|大夫)|急救|紧急|胸口?(?:痛|疼)|喘不(?:过|上)气|不能呼吸|无法呼吸',
     Cue.tooMuch: '(?:吃|服|用)(?:了)?(?:太多|很多|好多|多了|两次|2次|两遍|重复)|(?:多|重复|误)(?:吃|服)(?:了)?|过量|双倍',
     Cue.next: '(?:下一?(?:次|个|顿|剂)|接下来)(?:的)?(?:药|剂量|吃什么|该吃)?|(?:现在|今天|还)(?:要|该|有)(?:吃|服)?(?:什么|哪些|哪种)药|什么时候(?:该|要)?(?:吃|服)(?:药|下一)?|几点(?:该|要)?(?:吃|服)药',
     Cue.advice: '(?:能不能|可不可以|可以|能|应该|该不该|要不要|是否)(?:再|多|少|停|不|继续|现在)*(?:吃|服|加|减|停|跳过|换)(?!了)|(?:再|多)(?:吃|服)(?:一|1)(?:片|粒|次|颗)|(?:增加|减少|加大|降低|加倍|停掉?)(?:剂量|用药|药)|(?:吃|服)多少|忘(?:了|记)(?:吃|服)?|漏(?:吃|服)|怎么办',
-    Cue.change: '(?:删除|删掉|去掉|修改|更改|改|换|移动|停止)(?:一下)?.{0,8}(?:药|剂量|时间|处方|治疗)',
+    Cue.change: '(?:删除|删掉|去掉|修改|更改|改|换|移动|停止)(?:一下)?.{0,8}(?:药|剂量|时间|处方|治疗)|从(?:列表|清单)(?:中|里)?(?:删|去|移)',
     Cue.add: '添加|新增|加上|增加|加入|录入|新药|开了(?:新)?(?:药)?',
     Cue.schedule: r'(?:每天|每日|1天)(?:\d+次)?|每(?:隔)?\d+个?小时(?:1次)?|(?:连续|吃|服)?\d+(?:天|周|个月)(?!\d)',
     Cue.not: '没有?|不|未|别',
@@ -925,12 +926,12 @@ Lexicon _ja() => Lexicon._(
     Cue.greeting: 'おはようございます|おはよう|こんにちは|こんばんは|おやすみ|すみません|ありがとう',
     Cue.question: '(?:医師|医者|先生|主治医|担当医|お医者さん)(?:への?|に)(?:の)?(?:質問|聞きたい(?:こと)?|尋ねたい(?:こと)?)(?:を|が)?(?:メモ|記録|追加|ある|あります)?(?:して(?:ください)?)?|質問を(?:メモ|記録|追加|保存)(?:して(?:ください)?)?|(?:医師|医者|先生|主治医)に(?:聞いて|質問)',
     Cue.commands: '何(?:が|を)(?:できる|言える|言えば|話せ)|(?:どんな|使える)(?:コマンド|言葉)|使い方',
-    Cue.help: '助けて|たすけて|助けが(?:必要|いる|ほしい|欲しい)|大丈夫(?:では|じゃ)(?:ない|ありません)|(?:具合|気分|体調|調子)が(?:とても|すごく)?(?:悪|わる)|苦しい|(?:転|ころ)(?:んだ|びました|んで)|倒れ(?:た|ました)|めまい|救急車|(?:119|112|110)(?:番)?(?:に|へ|を)?(?:電話|かけ|呼)?|(?:娘|息子|妻|夫|母|父|家族|連絡先|誰か)(?:に|を|へ)(?:知らせ|連絡|電話|伝え|呼)|緊急|胸が(?:痛|苦)|息が(?:でき|苦|吸え)|体調不良',
+    Cue.help: '助けて|たすけて|助けが(?:必要|いる|ほしい|欲しい)|大丈夫(?:では|じゃ)(?:ない|ありません)|(?:具合|気分|体調|調子)が(?:とても|すごく)?(?:悪|わる)|苦しい|(?:転|ころ)(?:んだ|びました|んで)|倒れ(?:た|ました)|めまい|救急車|(?:119|112|110)(?:番)?(?:に|へ|を)?(?:電話|かけ|呼)?|(?:娘|息子|妻|夫|母|父|家族|連絡先|誰か)(?:に|を|へ)(?:知らせ|連絡|電話|伝え|呼)|(?:娘|息子|妻|夫|母|父|家族)と(?:話|はな)|(?:医師|医者|先生|お医者さん)(?:を呼|に電話)|緊急|胸が(?:痛|苦)|息が(?:でき|苦|吸え)|体調不良',
     Cue.tooMuch:
         '(?:飲み|のみ)(?:過ぎ|すぎ)|(?:たくさん|いっぱい)(?:飲|の)(?:んだ|んで|みました)|(?:2回|二回|二度|2度|多く|余分に|間違えて|まちがえて|倍)(?:も)?(?:飲|の)(?:んだ|んで|みました)|過剰|飲みすぎ',
     Cue.next: '次(?:の)?(?:薬|くすり|服用|分)|(?:今|今日)(?:は)?(?:何|どの薬|どれ)を?(?:飲|の)(?:む|め|み)|(?:いつ|何時に)(?:薬を)?(?:飲|の)(?:む|め|み)|何を飲めば',
     Cue.advice: '(?:飲|の)んで(?:も)?(?:いい|良い|大丈夫|よい)|もう(?:一|1)(?:錠|回|つ|度)|(?:増や|減ら|やめ|止め|飛ばし?|抜い?)(?:して|て|し)?(?:も)?(?:いい|良い|大丈夫|たい)|(?:どのくらい|どれくらい|何錠)(?:飲|の)|(?:飲|の)み忘れ|忘れ(?:た|ました)|どうすれば',
-    Cue.change: '(?:薬|用量|時間|時刻|処方|量)(?:を|の.{0,6}を)(?:削除|消|変更|変え|修正|移動|増や|減ら|やめ|止め)',
+    Cue.change: '(?:薬|用量|時間|時刻|処方|量)(?:を|の.{0,6}を)(?:削除|消|変更|変え|修正|移動|増や|減ら|やめ|止め)|(?:リスト|一覧)から(?:削除|消|外)',
     Cue.add: '追加|登録|新しい(?:薬|くすり)|(?:処方|もらい?)(?:され|まし)',
     Cue.schedule: r'(?:1日|毎日)(?:\d+回)?|毎(?:朝|晩|食後)|\d+時間(?:おき|ごと|毎)(?:に)?|\d+(?:日間|週間)',
     Cue.not: 'ない|ません|なかった|まだ',
