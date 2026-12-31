@@ -4,6 +4,8 @@ Migrările din `migrations/` se aplică în ordine. Nu modifica una deja aplicat
 
 ## Aplicarea migrării `20261230000005`
 
+Migrarea aduce conturile de medic verificate, limitele la coduri greșite, jurnalul de acces, tabelul impacturilor simțite de mănușă și ștergerea contului. Nu șterge și nu schimbă date existente despre pacienți.
+
 1. Fă o copie de siguranță din Dashboard (Database › Backups) sau cu `supabase db dump`.
 2. Aplică migrarea cu `supabase db push` ori lipește fișierul în **SQL Editor** și rulează-l o singură dată. Totul rulează ca `postgres`.
 3. Publică imediat aplicația nouă. Aplicația veche nu mai poate lega pacienți și nu mai vede lista medicilor sau a pacienților.
@@ -43,3 +45,5 @@ cd Aplicatie_Mobile
 supabase start
 supabase test db
 ```
+
+`tool/rls_check_test.dart` face aceeași dovadă prin codul aplicației: conturi noi, un medic neverificat, unul verificat, coduri, retragerea accesului, ștergerea contului. Comanda completă e la începutul fișierului și merge tot numai pe baza locală.

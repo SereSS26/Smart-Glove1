@@ -327,6 +327,27 @@ create view private.pending_doctors with (security_invoker = true) as
 
 -- 6. Legarea medic–pacient --------------------------------------------------------------------
 
+-- Impacturile semnalate de mănușă și ce a răspuns pacientul la „Ești bine?”, ca medicul să le vadă.
+create table public.safety_events (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  recorded_at timestamptz not null,
+  outcome text not null check (outcome in ('ok', 'help', 'no_answer')),
+  simulated boolean not null default false
+);
+create index safety_events_user_time on public.safety_events (user_id, recorded_at desc);
+alter table public.safety_events enable row level security;
+revoke all on public.safety_events from anon, authenticated;
+grant select, insert, update, delete on public.safety_events to authenticated;
+create policy safety_events_select on public.safety_events for select to authenticated
+  using (user_id = (select auth.uid()));
+create policy safety_events_insert on public.safety_events for insert to authenticated
+  with check (user_id = (select auth.uid()));
+create policy safety_events_update on public.safety_events for update to authenticated
+  using (user_id = (select auth.uid())) with check (user_id = (select auth.uid()));
+create policy safety_events_delete on public.safety_events for delete to authenticated
+  using (user_id = (select auth.uid()));
+
 -- Un medic retras sau neverificat nu vede nimic, chiar dacă ar rămâne o legătură. Lista se
 -- calculează o dată pe interogare; vechea funcție rula pentru fiecare rând citit.
 create function private.my_patients() returns setof uuid
@@ -341,7 +362,7 @@ do $$
 declare
   t text;
 begin
-  foreach t in array array['sessions', 'minute_samples', 'test_results', 'medications', 'intakes', 'motor_states'] loop
+  foreach t in array array['sessions', 'minute_samples', 'test_results', 'medications', 'intakes', 'motor_states', 'safety_events'] loop
     execute format(
       'alter policy %I on public.%I using (user_id = (select auth.uid()) or user_id in (select private.my_patients()))',
       t || '_select', t);

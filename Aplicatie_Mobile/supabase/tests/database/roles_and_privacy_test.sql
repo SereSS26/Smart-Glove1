@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
-select plan(94);
+select plan(96);
 
 -- Persoanele din test: a, b = pacienți; d, e = medici; n = medic neverificat.
 create temp table who (k text primary key, id uuid not null);
@@ -27,7 +27,7 @@ $$;
 create function pg_temp.rows_of(target uuid) returns int language plpgsql as $$
 declare t text; n int; total int := 0;
 begin
-  foreach t in array array['sessions', 'minute_samples', 'test_results', 'medications', 'intakes', 'motor_states'] loop
+  foreach t in array array['sessions', 'minute_samples', 'test_results', 'medications', 'intakes', 'motor_states', 'safety_events'] loop
     execute format('select count(*) from public.%I where user_id = $1', t) into n using target;
     total := total + n;
   end loop;
@@ -138,8 +138,10 @@ insert into test_results (id, session_id, user_id, test, started_at, ended_at, v
 insert into medications (id, user_id, name, color, created_at) values ('00000000-0000-4000-8000-00000000a003', auth.uid(), 'Madopar', 1, now());
 insert into intakes (med_id, user_id, scheduled_at, status) values ('00000000-0000-4000-8000-00000000a003', auth.uid(), now(), 'taken');
 insert into motor_states (user_id, recorded_at, kind) values (auth.uid(), now(), 'off');
+insert into safety_events (user_id, recorded_at, outcome) values (auth.uid(), now(), 'help');
 
-select is(pg_temp.rows_of((select id from who where k = 'a')), 7, 'pacientul își vede datele din toate cele 7 tabele');
+select is(pg_temp.rows_of((select id from who where k = 'a')), 8, 'pacientul își vede datele din toate cele 8 tabele');
+select throws_ok($$ insert into safety_events (user_id, recorded_at, outcome) values (auth.uid(), now(), 'altceva') $$, '23514', null, 'răspunsul la impact e unul dintre cele trei');
 
 select pg_temp.login('b');
 select is(pg_temp.rows_of((select id from who where k = 'a')), 0, 'alt pacient nu vede nimic');
@@ -147,6 +149,7 @@ select throws_ok($$ insert into sessions (id, user_id, started_at, activity) val
 select throws_ok($$ insert into minute_samples (session_id, user_id, minute, freq, rms, idx, idx_max, state) values ('00000000-0000-4000-8000-00000000a001', auth.uid(), now() + interval '1 minute', 5, .1, 40, 50, 0) $$, '42501', null, 'nu se pot lega măsurători de sesiunea altcuiva');
 select throws_ok($$ insert into test_results (id, session_id, user_id, test, started_at, ended_at, value) values (gen_random_uuid(), '00000000-0000-4000-8000-00000000a001', auth.uid(), 'spiral', now(), now(), 1) $$, '42501', null, 'nu se pot lega teste de sesiunea altcuiva');
 select throws_ok($$ insert into intakes (med_id, user_id, scheduled_at, status) values ('00000000-0000-4000-8000-00000000a003', auth.uid(), now(), 'taken') $$, '42501', null, 'nu se pot lega doze de medicamentul altcuiva');
+select throws_ok($$ insert into safety_events (user_id, recorded_at, outcome) values ((select id from who where k = 'a'), now(), 'ok') $$, '42501', null, 'nu se pot scrie impacturi în contul altcuiva');
 update sessions set note = 'x' where user_id = (select id from who where k = 'a');
 delete from motor_states where user_id = (select id from who where k = 'a');
 select pg_temp.login('a');
@@ -184,7 +187,7 @@ alter table care_links enable trigger on_care_link_deleted;
 select pg_temp.login('d');
 select is(link_patient(lower(replace((select patient_code from code), '-', ''))) ->> 'status', 'linked', 'codul merge și scris fără liniuță');
 select is(link_patient((select patient_code from code)) ->> 'status', 'already_linked', 'a doua legare e recunoscută');
-select is(pg_temp.rows_of((select id from who where k = 'a')), 6, 'medicul legat citește datele, dar nu și rândul de profil');
+select is(pg_temp.rows_of((select id from who where k = 'a')), 7, 'medicul legat citește datele, dar nu și rândul de profil');
 select results_eq($$ select full_name, age, diagnosis, threshold from linked_patients() $$, $$ values ('Ana Alexandru', 71, 'Parkinson', 55) $$, 'medicul vede numele, vârsta, diagnosticul și pragul');
 select throws_ok($$ insert into medications (id, user_id, name, color, created_at) values (gen_random_uuid(), (select id from who where k = 'a'), 'X', 1, now()) $$, '42501', null, 'medicul nu scrie în datele pacientului');
 update sessions set note = 'modificat de medic';
