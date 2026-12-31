@@ -38,6 +38,7 @@ class AppTabBar extends StatelessWidget {
   static TextStyle _style(bool on) => TextStyle(
     fontSize: 12.5,
     height: 1.2,
+    letterSpacing: 0,
     fontWeight: on ? FontWeight.w800 : FontWeight.w700,
     color: on ? AppColors.accentDark : AppColors.text,
   );
@@ -60,9 +61,9 @@ class AppTabBar extends StatelessWidget {
           constraints: const BoxConstraints(maxWidth: 520),
           child: LayoutBuilder(
             builder: (context, constraints) {
-              double shrink(double width) => _shrink(context, (width - 8) / tabs.length - 6);
+              double shrink(double width) => _shrink(context, (width - 8) / tabs.length - 2);
               final beside = constraints.maxWidth - actionSize - _gap;
-              if (action case final action? when shrink(beside) >= 0.86) {
+              if (action case final action? when shrink(beside) >= 0.83) {
                 return IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
