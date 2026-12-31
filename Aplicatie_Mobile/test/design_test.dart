@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:manusa_app/core/strings.dart';
 import 'package:manusa_app/core/theme.dart';
 import 'package:manusa_app/core/widgets.dart';
 import 'package:manusa_app/data/demo_seed.dart';
 import 'package:manusa_app/features/assistant/assistant_widgets.dart';
 import 'package:manusa_app/features/history/charts.dart';
 import 'package:manusa_app/features/live/live_topics.dart';
+import 'package:manusa_app/l10n/messages.dart';
 import 'package:manusa_app/services/feedback.dart';
 import 'package:manusa_app/services/insight.dart';
 import 'package:manusa_app/state/providers.dart';
@@ -240,6 +242,32 @@ void main() {
       );
       expect(find.text(text), findsOneWidget);
       expect(tester.getSize(find.byType(AssistantButton)).height, 60);
+    }
+  });
+
+  testWidgets('pe un telefon de 390 px, butonul asistentului stă lângă file în orice limbă', (tester) async {
+    addTearDown(() => UiMessages.load('ro'));
+    for (final language in ['en', 'fr', 'de', 'zh', 'ja', 'ar', 'hu', 'ro']) {
+      await tester.runAsync(() => UiMessages.load(language));
+      late bool beside;
+      await show(
+        tester,
+        AppTabBar(
+          tabs: [
+            for (final name in [S.tabLive, S.tabHistory, S.tabReminders, S.tabSettings]) AppTab(Icons.circle, tr(name)),
+          ],
+          selected: 0,
+          onSelected: (_) {},
+          action: ({required round}) {
+            beside = round;
+            return const SizedBox(height: 60);
+          },
+        ),
+        size: const Size(390, 844),
+      );
+      expect(beside, isTrue, reason: language);
+      final label = tester.widget<RichText>(find.descendant(of: find.text(tr(S.tabSettings)), matching: find.byType(RichText)));
+      expect(label.text.style!.fontSize, greaterThan(10), reason: language);
     }
   });
 
