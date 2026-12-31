@@ -98,7 +98,8 @@ class PhoneSpeech implements SpeechInput {
           onSoundLevelChange: (level) => onLevel(_relative(level)),
           listenOptions: SpeechListenOptions(
             localeId: speechTag(language),
-            listenMode: dictation ? ListenMode.dictation : ListenMode.confirmation,
+            // Pe iPhone, modul „confirmation” așteaptă doar „da” sau „nu”; o comandă e o propoziție întreagă.
+            listenMode: ListenMode.dictation,
             autoPunctuation: dictation,
             cancelOnError: true,
             pauseFor: _firstWord,

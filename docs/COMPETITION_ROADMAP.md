@@ -25,6 +25,8 @@ Un ecran cere mișcări fine, exact ce pierde un om cu tremor. Vocea ocolește p
 
 **Vocea devine text cu dictarea telefonului.** Am vrut un model care rulează pe telefon, fără internet, cu `sherpa_onnx` [2]. Cele trei modele încercate nu au trecut pragul de 90 % pe comenzi. [Cifrele](ASISTENT.md#de-ce-dictarea-telefonului-și-nu-un-model-fără-internet) Pentru română, un model mare ajustat greșește cam 10–11 % din cuvinte [3], iar unul mic a raportat 42 % [4]. Când apare unul mic și bun, se înlocuiește doar partea de ascultare; regulile rămân.
 
+**Numele medicamentelor (câteva ore).** Dictarea poate primi dinainte o listă de nume, ca să scrie „Madopar” și nu „mado par”. Pachetul pe care îl folosim o trimite telefonului abia din versiunea 7.6, acum în beta. Se trimite numai lista generală de nume, niciodată medicamentele omului.
+
 **Fraze libere (1–3 luni).** Doar ce nu înțeleg regulile ajunge la un model de limbaj mic, care primește propoziția și lista acțiunilor permise, fără nume, cont sau istoric. Răspunde numai în formatul cerut (acțiune, medicament, cantitate, ore). Orice alt răspuns se aruncă. Confirmările rămân aceleași. O comandă trimisă la un model mic (de exemplu Claude Haiku 5.5, la 0,10 $ intrare și 0,50 $ ieșire pe un milion de tokeni [5]) ar costa aproximativ 0,0002 $, pentru 1.500 de tokeni trimiși și 150 primiți. La 20 de comenzi pe zi, asta înseamnă în jur de 0,14 $ pe lună pentru un pacient.
 
 **De ce convinge.** Juriul poate încerca pe loc: cineva spune „Am luat doza”, iar bifa apare pe telefonul medicului. Partea care ne deosebește este cea despre greșeli. Mulți arată un asistent care înțelege; puțini arată ce face când nu înțelege.
