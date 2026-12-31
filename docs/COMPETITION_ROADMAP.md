@@ -48,7 +48,7 @@ Când efectul medicamentului scade înainte de doza următoare, simptomele revin
 
 Aplicația arată acum un grafic cu tremorul mediu la fiecare oră de după doză, din ultimele 14 zile, și o propoziție: „În 11 din 12 zile, indicele crește din nou la cam 4 ore după doză.” Pacientul o vede în Istoric, medicul în fișa pacientului, iar amândoi în raportul PDF. Medicul interpretează; aplicația nu propune schimbarea dozei.
 
-Propoziția apare numai dacă indicele urcă cu cel puțin 8 puncte și cu un sfert față de minimul de după doză, rămâne sus și face asta în cel puțin jumătate din zile, din minimum cinci. Regula e verificată pe pacienți simulați ([testul](../Aplicatie_Mobile/test/dose_curve_test.dart)): când nu există niciun efect, inventează unul în cel mult 2 % din cazuri, iar când există, îl găsește în cel puțin 95 %. Pe pacienți adevărați nu a fost încă verificată. Graficul nu separă efectul dozei de ora zilei, iar aplicația spune asta sub el.
+Propoziția apare numai dacă indicele urcă cu cel puțin 8 puncte și cu un sfert față de minimul de după doză, rămâne sus și face asta în cel puțin jumătate din zile, din minimum cinci. Ora vine din media tuturor dozelor. Regula e verificată pe pacienți simulați ([testul](../Aplicatie_Mobile/test/dose_curve_test.dart)): când nu există niciun efect, inventează unul în cel mult 2 % din cazuri; când există, spune ora corectă în cel puțin 95 %, chiar dacă mănușa a fost purtată doar la jumătate dintre ore. Pe pacienți adevărați nu a fost încă verificată. Graficul nu separă efectul dozei de ora zilei, iar aplicația spune asta sub el.
 
 ### Pagina de dinaintea consultației
 

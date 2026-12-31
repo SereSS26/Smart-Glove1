@@ -101,29 +101,31 @@ class DoseCurve {
       hours.removeLast();
     }
 
-    final rises = <int?>[];
+    var measured = 0, rising = 0;
     final byDay = <DateTime, Map<int, List<double>>>{};
     for (final MapEntry(key: (dose, hour), value: mean) in after.entries) {
       ((byDay[dayOf(doses[dose])] ??= {})[hour] ??= []).add(mean.value);
     }
     for (final day in byDay.values) {
       final means = {for (final h in day.keys.toList()..sort()) h: day[h]!.reduce((a, b) => a + b) / day[h]!.length};
-      if (means.length >= 3) rises.add(_riseIn(means));
+      if (means.length < 3) continue;
+      measured++;
+      if (_riseIn(means) != null) rising++;
     }
-    final found = rises.nonNulls.toList()..sort();
-    final overall = _riseIn({
+    // Ora se citește din media tuturor dozelor: într-o singură zi lipsesc mereu câteva ore, iar creșterea ar părea târzie.
+    final rise = _riseIn({
       for (final (h, hour) in hours.indexed)
         if (hour != null) h: hour.mean,
     });
     // Se spune doar ce se repetă: în cel puțin jumătate din zile și în media tuturor dozelor.
-    final repeats = rises.length >= _minDays && found.length * 2 >= rises.length && overall != null;
+    final repeats = measured >= _minDays && rising * 2 >= measured;
     return DoseCurve._(
       hours: hours,
       before: average(ahead.values),
       doses: {for (final (dose, _) in after.keys) dose}.length,
-      days: rises.length,
-      rising: found.length,
-      rise: repeats ? found[found.length ~/ 2] : null,
+      days: measured,
+      rising: rising,
+      rise: repeats ? rise : null,
     );
   }
 

@@ -31,7 +31,7 @@ Ghidul pentru demonstrația Smart Glove în fața juriului SCMUPT, cu mănușa e
 | 1:40–2:30 | **Telefonul medicului**: lista arată cine are nevoie de atenție și de ce; deschizi pacientul, 30 de zile, **efectul dozei** | „Aici se vede la câte ore după medicament revine tremorul. Medicul vede doar pacienții care i-au dat codul lor; regula stă în baza de date.” |
 | 2:30–3:00 | **Consultația**: o pagină PDF cu întrebările pacientului și ce s-a schimbat, apoi pacientul oprește accesul medicului și lista se golește | „O singură pagină, citită într-un minut. Datele rămân ale pacientului.” |
 
-Efectul dozei apare după cel puțin cinci zile cu măsurători la ore diferite după medicament. Cu un cont nou, arată-l pe exemplul de pacient.
+Efectul dozei apare după cel puțin cinci zile cu măsurători la ore diferite după medicament. Cu conturi noi, arată-l pe exemple: în Istoricul exemplului de pacient sau, la exemplul de medic, în fișa lui Gheorghe Dumitru.
 
 Dacă juriul întreabă de precizie, arată [EVALUATION.md](../voice_server/EVALUATION.md). Acolo scrie și ce nu a mers: vechiul model de voce nu recunoștea vocile de pe telefoane adevărate, așa că nu îl mai folosim.
 

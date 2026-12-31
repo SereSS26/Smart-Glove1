@@ -8,7 +8,8 @@ import 'package:manusa_app/services/dose_curve.dart';
 
 final now = DateTime(2026, 12, 20, 22);
 
-/// Câteva minute cu mănușa pe mână, la [hours] ore după fiecare doză de la 8 și 14.
+/// Câteva minute cu mănușa pe mână, la [hours] ore după fiecare doză de la 8 și 14. [worn] = cât de des e purtată la
+/// orele acelea (1 = de fiecare dată).
 ({List<SampleRecord> samples, List<Intake> intakes}) weeks({
   required double Function(double hours) level,
   List<double> hours = const [0.3, 1.4, 2.4, 3.4, 4.4, 5.3],
@@ -17,6 +18,7 @@ final now = DateTime(2026, 12, 20, 22);
   int seed = 1,
   Duration every = const Duration(seconds: 10),
   bool taken = true,
+  double worn = 1,
 }) {
   final random = Random(seed);
   double gauss() => sqrt(-2 * log(1 - random.nextDouble())) * cos(2 * pi * random.nextDouble());
@@ -26,6 +28,7 @@ final now = DateTime(2026, 12, 20, 22);
       final dose = DateTime(now.year, now.month, now.day - d, hour);
       intakes.add(Intake(medId: 1, scheduledAt: dose, status: taken ? IntakeStatus.taken : IntakeStatus.skipped, at: dose));
       for (final h in hours) {
+        if (worn < 1 && random.nextDouble() > worn) continue;
         final start = dose.add(Duration(seconds: (h * 3600).round()));
         final value = level(h) + noise * gauss();
         for (var s = Duration.zero; s < const Duration(minutes: 4); s += every) {
@@ -92,6 +95,14 @@ void main() {
       if (rise == 3 || rise == 4) found++;
     }
     expect(found, greaterThanOrEqualTo(95), reason: '$found din 100');
+  });
+
+  test('ora rămâne cea bună și când mănușa e purtată doar o dată din două', () {
+    var exact = 0;
+    for (var seed = 0; seed < 100; seed++) {
+      if (curve(weeks(level: wearsOff, noise: 6, seed: seed, worn: 0.5)).rise == 3) exact++;
+    }
+    expect(exact, greaterThanOrEqualTo(95), reason: '$exact din 100');
   });
 
   test('cu puține măsurători cere altele, fără concluzii', () {
