@@ -1,13 +1,14 @@
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../l10n/messages.dart';
+import '../core/format.dart';
 import '../core/tests.dart';
 import '../services/history_stats.dart';
+import '../services/voice/voice_analysis.dart';
 import 'db/app_database.dart';
 import 'db/models.dart';
 import 'medication_repository.dart';
 import 'medications.dart';
 import 'motor_state.dart';
+import 'safety_event.dart';
 
 /// Un pacient al medicului.
 class ClinicPatient {
@@ -33,12 +34,15 @@ class ClinicPatient {
   /// „68 ani · boala Parkinson”; vârsta 0 înseamnă necunoscută.
   String get details => [
     if (age > 0) tr('{0} ani', [age]),
-    if (diagnosis.isNotEmpty) diagnosis,
+    if (diagnosis.isNotEmpty) tr(diagnosis),
   ].join(' · ');
 
   /// „Ion Popescu, 68 ani” sau doar numele, dacă vârsta nu e cunoscută.
-  String get nameAndAge => age > 0 ? tr('{0}, {1} ani', [name, age]) : name;
+  String get nameAndAge => age > 0 ? tr('{0}, {1} ani', [latin(name), age]) : name;
 }
+
+/// Rezultatul unui test, cu data lui.
+typedef TestPoint = ({DateTime at, double value});
 
 /// Tot ce are medicul despre un pacient într-un interval.
 class PatientRecord {
@@ -52,22 +56,30 @@ class PatientRecord {
     this.spirals = const [],
     this.voices = const [],
     this.motorStates = const [],
+    this.safetyEvents = const [],
+    this.simulated = false,
   });
   final ClinicPatient patient;
+
+  /// Nu există date reale în interval: se arată cele din modul demonstrativ, marcate ca atare.
+  final bool simulated;
 
   /// Eșantioanele intervalului (nu neapărat câte unul pe secundă la pacienții demo).
   final List<SampleRecord> samples;
   final List<SessionRecord> sessions;
 
   /// Atingeri pe secundă la testele de tapping, în ordine cronologică.
-  final List<double> tapping;
+  final List<TestPoint> tapping;
 
-  /// Scorurile 0–100 de la testele de spirală și voce AI, în ordine cronologică.
-  final List<double> spirals;
-  final List<double> voices;
+  /// Scorurile 0–100 de la testele de spirală și voce, în ordine cronologică.
+  final List<TestPoint> spirals;
+  final List<TestPoint> voices;
 
   /// Stările ON / OFF / Mișcări involuntare raportate de pacient (cele mai noi primele).
   final List<MotorStateEntry> motorStates;
+
+  /// Impacturile semnalate de mănușă, cele mai noi primele.
+  final List<SafetyEvent> safetyEvents;
   final List<Medication> meds;
   final List<Intake> intakes;
 
@@ -92,11 +104,17 @@ abstract class ClinicRepository {
     ]);
   }
 
+  /// Rezultatele testelor dintr-o sesiune de pe server (vezi [SessionRecord.remoteId]).
+  Future<List<TestResultRecord>> sessionResults(String sessionId) async => const [];
+
   /// Medicul își poate adăuga pacienți după cod (doar cu serverul).
   bool get canLink => false;
 
   /// Adaugă pacientul cu [code] (ex. „K7P-3QX”); eroare cu mesaj în română dacă nu merge.
   Future<void> linkPatient(String code) => throw ClinicException(tr('Pacienții se adaugă doar cu serverul pornit.'));
+
+  /// Notează în jurnalul de acces că s-a făcut un raport despre pacient.
+  Future<void> logExport(String patientId) async {}
 }
 
 /// Eroare cu mesaj gata de afișat.
@@ -106,6 +124,9 @@ class ClinicException implements Exception {
   @override
   String toString() => message;
 }
+
+/// De ce merită un pacient atenție, de la cel mai important la cel mai puțin.
+enum RiskFlag { impact, overThreshold, worsening, lowAdherence, silent }
 
 /// Rezumatul de pe cardul pacientului: tendința pe 7 zile și de ce trebuie urmărit.
 class PatientSummary {
@@ -117,7 +138,7 @@ class PatientSummary {
     required this.alertsToday,
     required this.adherence7,
     required this.lastData,
-    required this.reasons,
+    required this.risks,
   });
   final ClinicPatient patient;
 
@@ -128,12 +149,18 @@ class PatientSummary {
   final int alertsToday;
   final int? adherence7;
   final DateTime? lastData;
-  final List<String> reasons;
 
-  bool get needsAttention => reasons.isNotEmpty;
+  /// Fiecare motiv, cu explicația lui gata de afișat.
+  final Map<RiskFlag, String> risks;
+
+  Iterable<String> get reasons => risks.values;
+  bool get needsAttention => risks.isNotEmpty;
+
+  /// Pentru ordonare: întâi cei cu motivul cel mai important, apoi cei cu mai multe motive.
+  int get priority => risks.isEmpty ? 1000 : risks.keys.map((r) => r.index).reduce((a, b) => a < b ? a : b) * 10 - risks.length;
 }
 
-/// De ce e un pacient „de urmărit”: peste prag azi, tremor în creștere, aderență mică, fără date.
+/// De ce e un pacient „de urmărit”: impact, peste prag azi, tremor în creștere, aderență mică, fără date.
 PatientSummary summarize(PatientRecord r, {required DateTime now}) {
   final today = DateTime(now.year, now.month, now.day);
   final weekAgo = DateTime(today.year, today.month, today.day - 6);
@@ -150,22 +177,15 @@ PatientSummary summarize(PatientRecord r, {required DateTime now}) {
   final todaySessions = r.sessions.where((s) => !s.startedAt.isBefore(today));
   final alertsToday = todaySessions.fold<int>(0, (a, s) => a + s.alertCount);
   final adh = adherence(meds: r.meds, intakes: r.intakes, from: weekAgo, to: now, now: now);
+  // Testele cu telefonul (voce, spirală) nu au eșantioane, dar arată și ele că pacientul se măsoară.
   DateTime? last;
-  for (final s in r.samples) {
-    if (last == null || s.at.isAfter(last)) last = s.at;
+  for (final at in r.samples.map((s) => s.at).followedBy(r.sessions.map((s) => s.startedAt))) {
+    if (last == null || at.isAfter(last)) last = at;
   }
   final silentDays = last == null
       ? 0
       : DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(last.year, last.month, last.day)).inDays;
-  final reasons = <String>[
-    if (alertsToday >= 2) tr('peste prag de {0} ori azi', [alertsToday]),
-    if ((stats.deltaPercent ?? 0) >= 10) tr('tremor în creștere: +{0} % în 7 zile', [stats.deltaPercent]),
-    if (adh != null && adh < 85) tr('aderență {0} %', [adh]),
-    if (last == null)
-      tr('fără date încă')
-    else if (silentDays >= 3)
-      tr('fără date de {0} zile', [silentDays]),
-  ];
+  final impact = r.safetyEvents.where((e) => !e.at.isBefore(weekAgo)).firstOrNull;
   return PatientSummary(
     patient: r.patient,
     daily: dailyMeans(r.samples, days: 14, now: now),
@@ -174,66 +194,62 @@ PatientSummary summarize(PatientRecord r, {required DateTime now}) {
     alertsToday: alertsToday,
     adherence7: adh,
     lastData: last,
-    reasons: reasons,
+    risks: {
+      if (impact != null) RiskFlag.impact: tr('impact {0}: {1}', [Fmt.dayAndTime(impact.at, now: now), impact.outcome.label]),
+      if (alertsToday >= 2) RiskFlag.overThreshold: tr('peste prag de {0} ori azi', [alertsToday]),
+      if ((stats.deltaPercent ?? 0) >= 10) RiskFlag.worsening: tr('tremor în creștere: +{0} % în 7 zile', [stats.deltaPercent]),
+      if (adh != null && adh < 85) RiskFlag.lowAdherence: tr('aderență {0} %', [adh]),
+      if (last == null)
+        RiskFlag.silent: tr('fără date încă')
+      else if (silentDays >= 3)
+        RiskFlag.silent: tr('fără date de {0} zile', [silentDays]),
+    },
   );
 }
 
-/// Pacientul de pe acest telefon: sesiunile, testele și medicamentele lui Ion Popescu.
+/// Pacientul modului demonstrativ: sesiunile, testele și medicamentele lui Ion Popescu, de pe acest telefon.
 const localPatient = ClinicPatient(id: AppDatabase.localPatient, name: 'Ion Popescu', age: 68, diagnosis: 'boala Parkinson', local: true);
 
-/// Citește datele lui Ion din baza locală: întâi cele reale; dacă nu are, pe cele demo (simulate).
+/// Datele de pe acest telefon ale contului [patient], în forma pe care o vede și medicul.
+/// Fără [simulated], întâi cele reale; dacă nu are, cele demonstrative.
 Future<PatientRecord> localRecord(
   AppDatabase db, {
+  ClinicPatient patient = localPatient,
   required DateTime from,
   required DateTime to,
   int threshold = 60,
-  SharedPreferences? prefs,
+  bool? simulated,
 }) async {
-  const ion = AppDatabase.localPatient;
-  var samples = await db.samplesBetween(from, to, simulated: false, userId: ion);
-  var simulated = false;
-  if (samples.isEmpty) {
-    samples = await db.samplesBetween(from, to, simulated: true, userId: ion);
-    simulated = samples.isNotEmpty;
+  final id = patient.id;
+  var demo = simulated ?? false;
+  var samples = await db.samplesBetween(from, to, simulated: demo, userId: id);
+  if (simulated == null && samples.isEmpty) {
+    samples = await db.samplesBetween(from, to, simulated: true, userId: id);
+    demo = samples.isNotEmpty;
   }
-  final sessions = (await db.sessions(simulated: simulated, since: from, userId: ion)).where((s) => s.startedAt.isBefore(to)).toList();
-  final taps = (await db.resultsOf(
-    TestKind.tappingGlove.id,
-    simulated: simulated,
-    limit: 30,
-    userId: ion,
-  )).reversed.map((r) => r.value).toList();
-  final spirals = (await db.resultsOf(
-    TestKind.spiral.id,
-    simulated: simulated,
-    limit: 30,
-    userId: ion,
-  )).reversed.map((r) => r.value).toList();
-  final voices = (await db.resultsOf(
-    TestKind.voice.id,
-    simulated: simulated,
-    limit: 30,
-    userId: ion,
-  )).reversed.map((r) => r.value).toList();
-  final motorStates = prefs == null
-      ? const <MotorStateEntry>[]
-      : MotorStateStore(prefs, userId: ion).load().where((e) => !e.at.isBefore(from) && e.at.isBefore(to)).toList();
-  final repo = MedicationRepository(db.raw, userId: ion);
+  Future<List<TestPoint>> points(TestKind test) async => [
+    for (final r in (await db.resultsOf(test.id, simulated: demo, limit: 400, userId: id)).reversed)
+      if (!r.startedAt.isBefore(from) && r.startedAt.isBefore(to) && (!test.isVoice || VoiceAnalysis.isComparable(r.metrics)))
+        (at: r.startedAt, value: r.value),
+  ];
+  final repo = MedicationRepository(db.raw, userId: id);
+  final sessions = (await db.sessions(
+    simulated: demo,
+    since: from,
+    limit: 1000,
+    userId: id,
+  )).where((s) => s.startedAt.isBefore(to)).toList();
   return PatientRecord(
-    patient: ClinicPatient(
-      id: localPatient.id,
-      name: localPatient.name,
-      age: localPatient.age,
-      diagnosis: localPatient.diagnosis,
-      threshold: threshold,
-      local: true,
-    ),
+    patient: ClinicPatient(id: id, name: patient.name, age: patient.age, diagnosis: patient.diagnosis, threshold: threshold, local: true),
+    // Doar teste făcute cu telefonul: date adevărate, chiar dacă mănușa nu e conectată.
+    simulated: demo && (sessions.isEmpty || sessions.any((s) => s.simulated)),
     samples: samples,
     sessions: sessions,
-    tapping: taps,
-    spirals: spirals,
-    voices: voices,
-    motorStates: motorStates,
+    tapping: await points(TestKind.tappingGlove),
+    spirals: await points(TestKind.spiral),
+    voices: await points(TestKind.voice),
+    motorStates: await db.motorStates(from: from, to: to, limit: 1000, userId: id),
+    safetyEvents: await db.safetyEvents(simulated: demo, from: from, to: to, userId: id),
     meds: await repo.medications(),
     intakes: await repo.intakesBetween(from, to),
   );

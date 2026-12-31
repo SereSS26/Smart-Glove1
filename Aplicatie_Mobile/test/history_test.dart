@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
@@ -23,6 +24,7 @@ SampleRecord _s(DateTime at, int index) => SampleRecord(
 
 void main() {
   sqfliteFfiInit();
+  setUpAll(() => initializeDateFormatting('ro'));
   final now = DateTime(2026, 11, 21, 15, 30); // sâmbătă
 
   group('perioadele', () {
@@ -100,7 +102,7 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final db = await tester.runAsync(() async {
       final db = await AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi);
-      final n = await addDemoMonths(db, threshold: 60, days: 40);
+      final n = await fillDemoHistory(db, days: 40);
       expect(n, greaterThan(60));
       return db;
     });

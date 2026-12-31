@@ -12,8 +12,12 @@ import 'core/strings.dart';
 import 'l10n/language_picker.dart';
 import 'core/tests.dart';
 import 'core/theme.dart';
+import 'core/glove_source.dart' show GloveIssue;
 import 'data/emergency_contact.dart';
+import 'data/safety_event.dart';
+import 'auth/auth.dart' show UserRole;
 import 'features/auth/biometric_lock_screen.dart';
+import 'features/auth/doctor_verification_screen.dart';
 import 'features/auth/login_screen.dart';
 import 'features/auth/reset_password_screen.dart';
 import 'features/doctor/doctor_settings_screen.dart';
@@ -32,11 +36,14 @@ import 'features/tests/test_runner_screen.dart';
 import 'services/biometric_auth.dart';
 import 'services/feedback.dart';
 import 'services/notification_service.dart';
+import 'services/phone_settings.dart';
 import 'services/share_inbox.dart';
 import 'state/providers.dart';
 import 'state/clinic_providers.dart';
 import 'state/reminder_providers.dart';
 import 'state/sync_providers.dart';
+import 'ui/app_tab_bar.dart';
+import 'ui/logo.dart';
 
 final _messengerKey = GlobalKey<ScaffoldMessengerState>();
 final _navigatorKey = GlobalKey<NavigatorState>();
@@ -49,31 +56,39 @@ class ManusaApp extends ConsumerStatefulWidget {
 }
 
 class _ManusaAppState extends ConsumerState<ManusaApp> {
-  static const _biometricGrace = Duration(seconds: 20);
+  /// O ieșire scurtă (un apel, o altă aplicație) nu cere deblocare din nou.
+  static const _grace = Duration(seconds: 20);
+
+  /// Medicul are pe ecran datele altor oameni: sesiunea lui se blochează și fără Face ID pornit.
+  static const _doctorTimeout = Duration(minutes: 15);
+
   AppLifecycleListener? _lifecycle;
-  DateTime? _backgroundedAt;
+  DateTime? _awaySince;
+  bool _covered = false;
 
   @override
   void initState() {
     super.initState();
     _lifecycle = AppLifecycleListener(
-      onPause: _markBackground,
-      onHide: _markBackground,
-      onResume: _checkRelockOnResume,
+      // La ieșire, telefonul face o poză a ecranului pentru lista de aplicații.
+      onInactive: () => setState(() => _covered = true),
+      onHide: () => _awaySince ??= DateTime.now(),
+      onResume: _onResume,
     );
   }
 
-  void _markBackground() {
-    _backgroundedAt ??= DateTime.now();
-  }
-
-  void _checkRelockOnResume() {
-    final awaySince = _backgroundedAt;
-    _backgroundedAt = null;
-    if (awaySince == null) return;
-    if (DateTime.now().difference(awaySince) < _biometricGrace) return;
-    if (ref.read(authProvider) != null && ref.read(biometricEnabledProvider)) {
-      ref.read(biometricUnlockedProvider.notifier).lock();
+  Future<void> _onResume() async {
+    setState(() => _covered = false);
+    final since = _awaySince;
+    _awaySince = null;
+    final user = ref.read(authProvider);
+    if (since == null || user == null) return;
+    final away = DateTime.now().difference(since);
+    final lock = ref.read(biometricUnlockedProvider.notifier);
+    if (ref.read(biometricEnabledProvider)) {
+      if (away >= _grace) lock.lock();
+    } else if (user.isDoctor && !user.isDemo && away >= _doctorTimeout && await ref.read(biometricServiceProvider).isSupported()) {
+      ref.read(sessionTimedOutProvider.notifier).expire();
     }
   }
 
@@ -81,6 +96,19 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
   void dispose() {
     _lifecycle?.dispose();
     super.dispose();
+  }
+
+  /// Culorile vin din [AppColors], deci la schimbarea temei se redesenează tot ce e pe ecran.
+  void _applyTheme(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    if (AppColors.isDark == (brightness == Brightness.dark)) return;
+    AppColors.use(brightness);
+    void redraw(Element element) {
+      element.markNeedsBuild();
+      element.visitChildren(redraw);
+    }
+
+    (context as Element).visitChildren(redraw);
   }
 
   @override
@@ -91,9 +119,15 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
         _navigatorKey.currentState?.popUntil((r) => r.isFirst);
       }
     });
+    // Ieșirea din cont, din orice ecran, închide și ecranele deschise deasupra.
+    ref.listen(authProvider.select((user) => user?.id), (prev, next) {
+      if (prev != null && prev != next) _navigatorKey.currentState?.popUntil((r) => r.isFirst);
+    });
     final user = ref.watch(authProvider);
     final recovering = ref.watch(passwordRecoveryProvider);
-    final locked = user != null && !recovering && ref.watch(biometricEnabledProvider) && !ref.watch(biometricUnlockedProvider);
+    final lockOn = user != null && ref.watch(biometricEnabledProvider);
+    final locked = user != null && !recovering && (lockOn && !ref.watch(biometricUnlockedProvider) || ref.watch(sessionTimedOutProvider));
+    unawaited(ref.read(phoneSettingsProvider).hideInRecents(lockOn));
     return MaterialApp(
       title: S.appTitle,
       navigatorKey: _navigatorKey,
@@ -102,18 +136,21 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
       theme: buildTheme(Brightness.light),
-      themeMode: ThemeMode.light,
+      darkTheme: buildTheme(Brightness.dark),
+      themeMode: ref.watch(settingsProvider.select((s) => s.themeMode)),
       themeAnimationDuration: Duration.zero,
       scaffoldMessengerKey: _messengerKey,
       builder: (context, child) {
-        AppColors.use(Brightness.light);
+        _applyTheme(context);
         return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: SystemUiOverlayStyle.dark,
+          value: AppColors.isDark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
           child: Stack(
             fit: StackFit.expand,
             children: [
-              child!,
+              // Sub ecranul de blocare nu se citește nimic, nici cu cititorul de ecran.
+              ExcludeSemantics(excluding: locked, child: child!),
               if (locked) const BiometricLockScreen(),
+              if (_covered && lockOn) const _PrivacyCover(),
             ],
           ),
         );
@@ -121,6 +158,17 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
       home: const AuthGate(),
     );
   }
+}
+
+/// Acoperă datele în lista de aplicații deschise, când blocarea e pornită.
+class _PrivacyCover extends StatelessWidget {
+  const _PrivacyCover();
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: AppColors.background,
+    child: const Center(child: AppMark(size: 92)),
+  );
 }
 
 /// Alege ce se vede: autentificarea, prima pornire a pacientului sau aplicația rolului.
@@ -134,8 +182,11 @@ class AuthGate extends ConsumerWidget {
     // Deschisă din linkul „Parolă nouă” din e-mail: întâi parola, apoi aplicația.
     if (ref.watch(passwordRecoveryProvider)) return const NewPasswordScreen();
     if (user == null) return const LoginScreen();
-    if (user.isDoctor) return const DoctorShell();
-    return onboardingDone ? const PatientShell() : const OnboardingScreen();
+    return switch (user.role) {
+      UserRole.doctor => const DoctorShell(),
+      UserRole.pendingDoctor => const DoctorVerificationScreen(),
+      UserRole.patient => onboardingDone ? const PatientShell() : const OnboardingScreen(),
+    };
   }
 }
 
@@ -177,7 +228,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     super.initState();
     // Sincronizarea cu serverul: pornește acum și la fiecare revenire în aplicație.
     ref.read(syncProvider);
-    _lifecycle = AppLifecycleListener(onResume: () => ref.read(syncProvider.notifier).syncNow());
+    _lifecycle = AppLifecycleListener(onResume: _onResume);
     // Pornește urmărirea alertelor cât timp aplicația e deschisă.
     _alerts = ref.read(alertServiceProvider).alerts.listen(_showAlert);
     final service = ref.read(notificationsProvider);
@@ -201,6 +252,13 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     _shared?.cancel();
     _lifecycle?.dispose();
     super.dispose();
+  }
+
+  void _onResume() {
+    ref.read(syncProvider.notifier).syncNow();
+    // Omul s-a întors în aplicație: poate și mănușa e din nou lângă telefon.
+    final glove = ref.read(gloveSourceProvider);
+    if (glove.link.issue == GloveIssue.notFound) unawaited(glove.retry());
   }
 
   Future<void> _openPendingShares(ShareInbox inbox) async {
@@ -252,7 +310,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   }
 
   void _showAlert(int index) {
-    final fg = AppColors.isDark ? AppPalette.dark.onAccent : Colors.white;
+    final fg = AppColors.onDanger;
     _messengerKey.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(
@@ -281,12 +339,25 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     if (_lastSosAt != null && now.difference(_lastSosAt!) < const Duration(seconds: 60)) return;
     _sosOpen = true;
     _lastSosAt = now;
+    final db = ref.read(databaseProvider), sync = ref.read(syncProvider.notifier);
+    // Se notează din prima „fără răspuns”: așa rămâne dacă nu atinge nimeni ecranul sau se închide telefonul.
+    final saved = db
+        .addSafetyEvent(
+          SafetyEvent(at: now, outcome: SafetyOutcome.noAnswer),
+          simulated: ref.read(settingsProvider).demoMode,
+        )
+        .then<int?>((id) => id, onError: (_) => null);
+    sync.schedule();
     try {
-      await showSosCheckDialog(
+      final outcome = await showSosCheckDialog(
         context,
         contact: ref.read(emergencyContactProvider),
         patientName: ref.read(authProvider)?.name,
       );
+      final id = await saved;
+      if (id == null || outcome == SafetyOutcome.noAnswer) return;
+      await db.answerSafetyEvent(id, outcome);
+      if (mounted) sync.schedule();
     } finally {
       _sosOpen = false;
     }
@@ -306,8 +377,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     ref.watch(alertServiceProvider);
     final tab = ref.watch(patientTabProvider);
     _visitedTabs.add(tab);
-    final textScale = MediaQuery.textScalerOf(context).scale(15) / 15;
-    final largeText = textScale > 1.3;
+    final largeText = MediaQuery.textScalerOf(context).scale(15) > 15 * 1.3;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -316,6 +386,8 @@ class _PatientShellState extends ConsumerState<PatientShell> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: IndexedStack(
+              // Fiecare filă primește tot ecranul: altfel Live ar sta la mijloc până se deschide altă filă.
+              sizing: StackFit.expand,
               index: tab,
               children: [
                 TickerMode(
@@ -330,45 +402,15 @@ class _PatientShellState extends ConsumerState<PatientShell> {
           ),
         ),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.divider)),
-        ),
-        child: Center(
-          heightFactor: 1,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: NavigationBar(
-              height: 80 + 64 * (textScale - 1).clamp(0, 1.5),
-              selectedIndex: tab,
-              onDestinationSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
-              destinations: [
-                NavigationDestination(
-                  icon: Icon(Symbols.ecg_heart_rounded),
-                  selectedIcon: Icon(Symbols.ecg_heart_rounded, fill: 1),
-                  label: tr(S.tabLive),
-                ),
-                NavigationDestination(
-                  icon: Icon(Symbols.bar_chart_rounded),
-                  selectedIcon: Icon(Symbols.bar_chart_rounded, fill: 1),
-                  label: tr(S.tabHistory),
-                ),
-                NavigationDestination(
-                  icon: Icon(Symbols.notifications_rounded),
-                  selectedIcon: Icon(Symbols.notifications_rounded, fill: 1),
-                  label: largeText ? tr('Doze') : tr(S.tabReminders),
-                  tooltip: tr(S.tabReminders),
-                ),
-                NavigationDestination(
-                  icon: Icon(Symbols.tune_rounded),
-                  selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
-                  label: tr(S.tabSettings),
-                ),
-              ],
-            ),
-          ),
-        ),
+      bottomNavigationBar: AppTabBar(
+        selected: tab,
+        onSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
+        tabs: [
+          AppTab(Symbols.ecg_heart_rounded, tr(S.tabLive)),
+          AppTab(Symbols.bar_chart_rounded, tr(S.tabHistory)),
+          AppTab(Symbols.notifications_rounded, largeText ? tr('Doze') : tr(S.tabReminders), hint: tr(S.tabReminders)),
+          AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+        ],
       ),
     );
   }
@@ -415,32 +457,14 @@ class _DoctorShellState extends ConsumerState<DoctorShell> {
           ],
         ),
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          border: Border(top: BorderSide(color: AppColors.divider)),
-        ),
-        child: NavigationBar(
-          selectedIndex: _tab,
-          onDestinationSelected: (i) => setState(() => _tab = i),
-          destinations: [
-            NavigationDestination(
-              icon: Icon(Symbols.group_rounded),
-              selectedIcon: Icon(Symbols.group_rounded, fill: 1),
-              label: tr(S.tabPatients),
-            ),
-            NavigationDestination(
-              icon: Icon(Symbols.description_rounded),
-              selectedIcon: Icon(Symbols.description_rounded, fill: 1),
-              label: tr(S.tabReports),
-            ),
-            NavigationDestination(
-              icon: Icon(Symbols.tune_rounded),
-              selectedIcon: Icon(Symbols.tune_rounded, fill: 1),
-              label: tr(S.tabSettings),
-            ),
-          ],
-        ),
+      bottomNavigationBar: AppTabBar(
+        selected: _tab,
+        onSelected: (i) => setState(() => _tab = i),
+        tabs: [
+          AppTab(Symbols.group_rounded, tr(S.tabPatients)),
+          AppTab(Symbols.description_rounded, tr(S.tabReports)),
+          AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+        ],
       ),
     );
   }

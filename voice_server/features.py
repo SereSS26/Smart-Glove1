@@ -1,341 +1,304 @@
-"""Clinical & microphone-robust acoustic feature extraction for Parkinson's voice tremor."""
+"""Acoustic measures of a held "Aaaa", chosen to depend on the voice and as little as possible on the phone.
+
+Pipeline: decode and check the file, find the longest continuous phonation with a two-pass pitch
+tracker, drop its unstable edges, then measure tremor (3-8 Hz modulation of pitch and loudness) and
+cycle-to-cycle stability. Recordings that cannot be measured honestly are refused with a code that the
+app turns into advice.
+"""
+
 from __future__ import annotations
 
 import io
-from typing import Any
+from dataclasses import asdict, dataclass
+from math import gcd
 
-import librosa
 import numpy as np
 import parselmouth
-from parselmouth.praat import call
-from scipy.signal import butter, sosfiltfilt
 import soundfile as sf
+from parselmouth.praat import call
+from scipy.fft import dct
+from scipy.ndimage import median_filter, uniform_filter1d
+from scipy.signal import butter, fftconvolve, resample_poly, sosfiltfilt
 
-TARGET_SR = 16000
-N_MFCC = 13
+SR = 16_000
+CONTOUR_HZ = 100  # pitch and loudness are followed 100 times a second
+MIN_FILE_S = 1.0
+MAX_FILE_S = 15.0
+MIN_CORE_S = 2.0
+EDGE_S = 0.2  # everyone's voice is unstable while it starts and stops
 
-
-def _bandpass(y: np.ndarray, sr: int, low_hz: float = 70.0, high_hz: float = 4000.0) -> np.ndarray:
-    """Zero-phase vocal bandpass filter to remove mains hum, breath rumble, and mic hiss."""
-    nyq = 0.5 * sr
-    low = max(low_hz / nyq, 1e-4)
-    high = min(high_hz / nyq, 0.99)
-    if low >= high or len(y) < 32:
-        return y
-    sos = butter(4, [low, high], btype="bandpass", output="sos")
-    return sosfiltfilt(sos, y).astype(np.float32)
-
-
-def _estimate_snr_db(y: np.ndarray, sr: int) -> float:
-    """Estimate recording SNR (dB) comparing active speech energy against quiet floor frames."""
-    frame_len = max(int(0.025 * sr), 64)
-    hop = max(int(0.010 * sr), 32)
-    rms = librosa.feature.rms(y=y, frame_length=frame_len, hop_length=hop)[0]
-    if len(rms) < 4:
-        return 20.0
-    noise_floor = float(np.percentile(rms, 15))
-    speech_level = float(np.percentile(rms, 85))
-    if speech_level <= 1e-6:
-        return 0.0
-    return float(np.clip(20.0 * np.log10(speech_level / max(noise_floor, 1e-6)), 0.0, 60.0))
+# Limits checked against 495 held vowels (clean and phone-like), 336 recordings of speech and 400
+# household sounds; see EVALUATION.md.
+MAX_MOVEMENT = 7.5
+MIN_VOICED = 0.85
+MIN_CPPS_DB = 7.5
+MIN_HNR_DB = 5.0
+TREMOR_BAND_HZ = (3.0, 8.0)
 
 
-def _load_audio(source: str | bytes | tuple[np.ndarray, int]) -> tuple[np.ndarray, int, dict[str, float]]:
-    """Load audio, convert to 16 kHz mono float32, bandpass filter, and extract stable core."""
-    if isinstance(source, tuple):
-        data, sr = np.asarray(source[0], dtype=np.float32), int(source[1])
-    elif isinstance(source, (bytes, bytearray)):
-        data, sr = sf.read(io.BytesIO(source), dtype="float32", always_2d=False)
-    else:
-        data, sr = sf.read(source, dtype="float32", always_2d=False)
+class RecordingError(ValueError):
+    """A recording that cannot be measured. `code` is stable: the app translates it."""
 
-    if data.ndim > 1:
-        data = np.mean(data, axis=1)
-
-    if sr != TARGET_SR:
-        data = librosa.resample(data, orig_sr=sr, target_sr=TARGET_SR)
-        sr = TARGET_SR
-
-    data = np.nan_to_num(data, nan=0.0, posinf=0.0, neginf=0.0).astype(np.float32)
-    clipping_ratio = float(np.mean(np.abs(data) >= 0.985)) if len(data) else 0.0
-    snr_db = _estimate_snr_db(data, sr)
-
-    filtered = _bandpass(data, sr)
-    trimmed, _ = librosa.effects.trim(filtered, top_db=25)
-    if len(trimmed) >= int(0.4 * sr):
-        filtered = trimmed
-
-    # Trim unstable vocal onset/offset (first & last 8%) when enough sustained vowel exists.
-    if len(filtered) >= int(1.2 * sr):
-        cut = int(0.08 * len(filtered))
-        filtered = filtered[cut:-cut]
-
-    peak = float(np.max(np.abs(filtered))) if len(filtered) else 0.0
-    if peak > 1e-6:
-        filtered = filtered / peak
-
-    quality = {"snr_db": snr_db, "clipping_ratio": clipping_ratio}
-    return filtered, sr, quality
+    def __init__(self, code: str, message: str) -> None:
+        super().__init__(message)
+        self.code = code
 
 
-def _safe_float(val: Any, default: float = np.nan) -> float:
+@dataclass(frozen=True)
+class Measures:
+    core_seconds: float
+    f0_hz: float
+    f0_tremor_pct: float
+    f0_tremor_hz: float
+    f0_tremor_regularity: float
+    amp_tremor_pct: float
+    amp_tremor_hz: float
+    amp_tremor_regularity: float
+    jitter_pct: float
+    shimmer_pct: float
+    hnr_db: float
+    cpps_db: float
+    ppe: float
+    voiced_fraction: float
+    snr_db: float | None
+    level_dbfs: float
+    clipping_pct: float
+    spectral_movement: float
+
+    def as_dict(self) -> dict[str, float | None]:
+        return {k: None if v is None else round(float(v), 3) for k, v in asdict(self).items()}
+
+
+# ------------------------------------------------------------------------------------------ the file
+
+
+def decode(raw: bytes) -> np.ndarray:
+    """WAV, FLAC or OGG bytes to mono 16 kHz. The content decides, never the file name or type header."""
+    if not raw:
+        raise RecordingError("empty", "The recording is empty.")
+    is_wav = raw[:4] == b"RIFF" and raw[8:12] == b"WAVE"
+    if not (is_wav or raw[:4] in (b"fLaC", b"OggS")):
+        raise RecordingError("unsupported_format", "Send a WAV, FLAC or OGG recording.")
     try:
-        f = float(val)
-        return f if np.isfinite(f) else default
-    except (TypeError, ValueError):
-        return default
+        with sf.SoundFile(io.BytesIO(raw)) as f:
+            sr = f.samplerate
+            if not 8_000 <= sr <= 96_000 or f.channels > 2:
+                raise RecordingError("unsupported_format", "Unsupported sample rate or channel count.")
+            # Bounded read: a small compressed file can hold hours of audio.
+            x = f.read(int((MAX_FILE_S + 0.5) * sr), dtype="float64", always_2d=True).mean(axis=1)
+    except RecordingError:
+        raise
+    except Exception as exc:
+        raise RecordingError("corrupt", "The recording could not be read.") from exc
+
+    seconds = len(x) / sr
+    if seconds < MIN_FILE_S:
+        raise RecordingError("too_short", "The recording is shorter than 1 second.")
+    if seconds > MAX_FILE_S:
+        raise RecordingError("too_long", "The recording is longer than 15 seconds.")
+    if sr != SR:
+        g = gcd(SR, sr)
+        x = resample_poly(x, SR // g, sr // g)
+    x = np.nan_to_num(x)
+    return x - x.mean()
 
 
-def _modulation_tremor_3_8_hz(signal: np.ndarray, fs: float) -> tuple[float, float, float]:
-    """Measure 3–8 Hz tremor modulation ratio, relative depth (%), and dominant frequency (Hz)."""
-    if len(signal) < int(fs * 0.5):
-        return 0.0, 0.0, 0.0
-    mean_val = float(np.mean(signal))
-    if abs(mean_val) < 1e-6:
-        return 0.0, 0.0, 0.0
-
-    # Detrend linear drift and apply Hann window.
-    t = np.arange(len(signal), dtype=np.float64)
-    slope, intercept = np.polyfit(t, signal, 1)
-    detrended = signal - (slope * t + intercept)
-    windowed = detrended * np.hanning(len(detrended))
-
-    freqs = np.fft.rfftfreq(len(windowed), d=1.0 / fs)
-    power = np.abs(np.fft.rfft(windowed)) ** 2
-
-    total_mask = (freqs >= 1.5) & (freqs <= 15.0)
-    tremor_mask = (freqs >= 3.0) & (freqs <= 8.0)
-
-    total_power = float(np.sum(power[total_mask]))
-    tremor_power = float(np.sum(power[tremor_mask]))
-    if total_power <= 1e-12 or tremor_power <= 1e-12:
-        return 0.0, 0.0, 0.0
-
-    ratio = float(np.clip(tremor_power / total_power, 0.0, 1.0))
-
-    # Bandpass-equivalent RMS modulation depth in 3–8 Hz via Parseval's theorem.
-    # Compensate for Hann window coherent power factor (3/8).
-    n = len(windowed)
-    tremor_var = (2.0 * tremor_power) / (n * n * 0.375)
-    depth_pct = float(np.clip(np.sqrt(max(tremor_var, 0.0)) / abs(mean_val) * 100.0, 0.0, 50.0))
-
-    peak_idx = int(np.argmax(power[tremor_mask]))
-    dom_hz = float(freqs[tremor_mask][peak_idx]) if depth_pct >= 0.35 else 0.0
-    return ratio, depth_pct, dom_hz
+def _clipping(x: np.ndarray) -> float:
+    """Share of samples stuck at full scale, or on a flat top if the clipping happened earlier."""
+    peak = np.abs(x).max()
+    if peak <= 0:
+        return 0.0
+    flat = (np.abs(x[1:]) > 0.9 * peak) & (np.abs(np.diff(x)) < 1e-4 * peak)
+    return float(max(np.mean(np.abs(x) >= 0.985), np.mean(flat)))
 
 
-def _pitch_period_entropy(voiced_f0: np.ndarray) -> float:
-    """Pitch Period Entropy (PPE): entropy of semitone deviations around median F0."""
-    if len(voiced_f0) < 5:
-        return np.nan
-    median_f0 = float(np.median(voiced_f0))
-    if median_f0 <= 1.0:
-        return np.nan
-    semitones = 12.0 * np.log2(np.clip(voiced_f0, 1.0, None) / median_f0)
-    hist, _ = np.histogram(semitones, bins=24, range=(-4.0, 4.0))
-    probs = hist[hist > 0].astype(np.float64)
-    probs /= probs.sum()
-    return float(-np.sum(probs * np.log2(probs)))
+# ------------------------------------------------------------------------------------------ the voice
 
 
-def _cepstral_peak_prominence(y: np.ndarray, sr: int) -> tuple[float, float]:
-    """Frame-wise Cepstral Peak Prominence (CPP, dB) in pitch quefrency range (65–500 Hz)."""
-    frame_len = int(0.040 * sr)  # 40 ms
-    hop = int(0.010 * sr)  # 10 ms
-    if len(y) < frame_len:
-        return np.nan, np.nan
-
-    q_min = max(int(sr / 500.0), 2)
-    q_max = min(int(sr / 65.0), frame_len // 2 - 1)
-    if q_max <= q_min + 4:
-        return np.nan, np.nan
-
-    window = np.hanning(frame_len)
-    quefrencies = np.arange(q_min, q_max + 1, dtype=np.float64)
-    cpps: list[float] = []
-
-    for start in range(0, len(y) - frame_len + 1, hop):
-        frame = y[start : start + frame_len] * window
-        energy = float(np.mean(frame * frame))
-        if energy < 1e-5:
-            continue
-        spec = np.abs(np.fft.rfft(frame)) ** 2
-        log_spec = 10.0 * np.log10(np.maximum(spec, 1e-12))
-        cepstrum = np.fft.irfft(log_spec)
-        region = cepstrum[q_min : q_max + 1]
-        if len(region) < 5:
-            continue
-        slope, intercept = np.polyfit(quefrencies, region, 1)
-        peak_idx = int(np.argmax(region))
-        peak_val = float(region[peak_idx])
-        trend_val = float(slope * quefrencies[peak_idx] + intercept)
-        cpps.append(peak_val - trend_val)
-
-    if len(cpps) < 3:
-        return np.nan, np.nan
-    arr = np.array(cpps, dtype=np.float64)
-    return float(np.mean(arr)), float(np.std(arr))
+def _pitch(sound: parselmouth.Sound, floor: float, ceiling: float) -> np.ndarray:
+    pitch = sound.to_pitch_ac(time_step=1 / CONTOUR_HZ, pitch_floor=floor, pitch_ceiling=ceiling)
+    return pitch.xs(), pitch.selected_array["frequency"]
 
 
-def augment_phone_audio(y: np.ndarray, sr: int, rng: np.random.Generator, mild: bool = True) -> np.ndarray:
-    """Simulate realistic smartphone microphone & room acoustics for robust training."""
-    out = y.astype(np.float32).copy()
-
-    # Phone microphone frequency response variation.
-    low_hz = float(rng.uniform(80.0, 140.0 if mild else 220.0))
-    high_hz = float(rng.uniform(3200.0 if mild else 2800.0, 3900.0))
-    out = _bandpass(out, sr, low_hz=low_hz, high_hz=high_hz)
-
-    # Slight room noise (pink-ish + white mix).
-    snr_db = float(rng.uniform(18.0, 28.0) if mild else rng.uniform(13.0, 20.0))
-    sig_rms = float(np.sqrt(np.mean(out * out))) + 1e-8
-    white = rng.standard_normal(len(out)).astype(np.float32)
-    # Simple 1-pole low-pass for pink-ish room ambient noise.
-    ambient = _bandpass(white, sr, low_hz=80.0, high_hz=1800.0)
-    noise = 0.65 * ambient + 0.35 * white
-    noise_rms = float(np.sqrt(np.mean(noise * noise))) + 1e-8
-    target_noise_rms = sig_rms / (10.0 ** (snr_db / 20.0))
-    out = out + noise * (target_noise_rms / noise_rms)
-
-    # Gain variation.
-    gain = float(rng.uniform(0.65, 1.15))
-    out = np.clip(out * gain, -1.0, 1.0)
-    return out.astype(np.float32)
+def _runs(mask: np.ndarray) -> list[tuple[int, int]]:
+    edges = np.diff(np.r_[0, mask.astype(np.int8), 0])
+    return list(zip(np.flatnonzero(edges == 1), np.flatnonzero(edges == -1)))
 
 
-def extract_features(source: str | bytes | tuple[np.ndarray, int]) -> tuple[np.ndarray, dict[str, Any]]:
-    """Extract microphone-robust clinical Praat + modulation + spectral dynamics features.
+def _phonation(sound: parselmouth.Sound) -> tuple[np.ndarray, np.ndarray, int, int, tuple[float, float]] | None:
+    """Longest stretch of voice. The second pass searches only around this person's own pitch, which
+    prevents octave errors for low and high voices alike."""
+    _, f0 = _pitch(sound, 60, 500)
+    voiced = f0[f0 > 0]
+    if len(voiced) < 0.3 * CONTOUR_HZ:
+        return None
+    q1, q3 = np.percentile(voiced, [25, 75])
+    floor = max(50.0, 0.75 * q1)
+    ceiling = max(min(600.0, 1.5 * q3), 1.6 * floor)
+    times, f0 = _pitch(sound, floor, ceiling)
+    joined = f0 > 0
+    for a, b in _runs(~joined):
+        if a > 0 and b < len(f0) and b - a <= 0.15 * CONTOUR_HZ:  # a short voice break
+            joined[a:b] = True
+    runs = _runs(joined)
+    if not runs:
+        return None
+    a, b = max(runs, key=lambda r: r[1] - r[0])
+    return times, f0, a, b, (floor, ceiling)
 
-    Returns (feature_vector, summary_metrics).
+
+def _semitones(f0: np.ndarray) -> tuple[np.ndarray, float]:
+    """Pitch contour in semitones around its median, with octave jumps and voice breaks bridged."""
+    voiced = f0 > 0
+    median = float(np.median(f0[voiced]))
+    index = np.arange(len(f0))
+    st = np.interp(index, index[voiced], 12 * np.log2(f0[voiced] / median))
+    # Half an octave away from the one-second median is a tracking error, not a tremor.
+    good = voiced & (np.abs(st - median_filter(st, CONTOUR_HZ + 1, mode="nearest")) <= 5)
+    if good.sum() < CONTOUR_HZ / 2:
+        raise RecordingError("not_sustained", "The voice was not steady enough to measure.")
+    return np.interp(index, index[good], st[good]), median
+
+
+def tremor(contour_pct: np.ndarray) -> tuple[float, float, float]:
+    """Swing (peak, in % of the mean), rate and regularity of the 3-8 Hz modulation of a contour.
+
+    The noise level seen at 12-20 Hz, where voices do not tremble, is subtracted. Regularity is the
+    share of the swing that sits at one rate: near 1 for a rhythmic tremor, about 0.5 for random wobble.
     """
-    y, sr, quality = _load_audio(source)
-    duration_sec = len(y) / float(sr)
-    if duration_sec < 0.35:
-        raise ValueError("Înregistrarea este prea scurtă. Ține vocala „Aaaa” cel puțin 2–3 secunde.")
+    n = len(contour_pct)
+    size = min(n, 256)
+    window = np.hanning(size)
+    t = np.arange(size)
+    power, count = 0.0, 0
+    for start in range(0, n - size + 1, max(1, size // 2)):
+        piece = contour_pct[start : start + size]
+        piece = piece - np.polyval(np.polyfit(t, piece, 1), t)
+        power = power + np.abs(np.fft.rfft(piece * window, 1024)) ** 2
+        count += 1
+    freqs = np.fft.rfftfreq(1024, 1 / CONTOUR_HZ)
+    psd = 2 * power / count / (CONTOUR_HZ * (window**2).sum())
+    psd = psd - np.median(psd[(freqs >= 12) & (freqs <= 20)])
+    band = (freqs >= TREMOR_BAND_HZ[0]) & (freqs <= TREMOR_BAND_HZ[1])
+    energy = float(psd[band].sum())
+    if energy <= 0:
+        return 0.0, 0.0, 0.0
+    peak = freqs[band][np.argmax(psd[band])]
+    at_peak = float(psd[np.abs(freqs - peak) <= max(0.8, 2 * CONTOUR_HZ / size)].sum())
+    return float(np.sqrt(2 * energy * freqs[1])), float(peak), min(at_peak / energy, 1.0)
 
-    snd = parselmouth.Sound(y, sampling_frequency=sr)
-    pitch = call(snd, "To Pitch", 0.01, 65.0, 500.0)
-    f0_values = pitch.selected_array["frequency"]
-    voiced_mask = f0_values > 0
-    voiced_f0 = f0_values[voiced_mask]
-    voiced_fraction = float(len(voiced_f0) / max(len(f0_values), 1))
 
-    if len(voiced_f0) >= 5:
-        f0_mean = float(np.mean(voiced_f0))
-        f0_std = float(np.std(voiced_f0))
-        f0_cv = float(f0_std / f0_mean) if f0_mean > 1.0 else np.nan
-        f0_iqr = float(np.percentile(voiced_f0, 75) - np.percentile(voiced_f0, 25))
-        f0_iqr_rel = float(f0_iqr / f0_mean) if f0_mean > 1.0 else np.nan
-        ppe = _pitch_period_entropy(voiced_f0)
+def _loudness(x: np.ndarray, f0: float) -> np.ndarray:
+    """Loudness contour in % around its own slow trend. The window covers at least 2.5 vocal cycles."""
+    size = int(max(0.032, 2.5 / f0) * SR)
+    window = np.hanning(size)
+    power = fftconvolve(x**2, window / window.sum(), mode="same")
+    envelope = np.sqrt(np.maximum(power, 1e-14))[:: SR // CONTOUR_HZ][4:-4]
+    trend = np.maximum(uniform_filter1d(envelope, CONTOUR_HZ + 1, mode="nearest"), 1e-9)
+    return (envelope / trend - 1) * 100
 
-        # Interpolate unvoiced gaps inside the voiced span for 3–8 Hz F0 tremor spectrum.
-        idx = np.arange(len(f0_values))
-        v_idx = idx[voiced_mask]
-        span_idx = np.arange(v_idx[0], v_idx[-1] + 1)
-        f0_interp = np.interp(span_idx, v_idx, voiced_f0)
-        f0_tr_ratio, f0_tr_depth, f0_tr_hz = _modulation_tremor_3_8_hz(f0_interp, fs=100.0)
-    else:
-        f0_mean = f0_std = f0_cv = f0_iqr_rel = ppe = np.nan
-        f0_tr_ratio = f0_tr_depth = f0_tr_hz = 0.0
 
-    point_process = call(snd, "To PointProcess (periodic, cc)", 65.0, 500.0)
-    jitter_local = _safe_float(call(point_process, "Get jitter (local)", 0, 0, 0.0001, 0.02, 1.3))
-    jitter_rap = _safe_float(call(point_process, "Get jitter (rap)", 0, 0, 0.0001, 0.02, 1.3))
-    jitter_ppq5 = _safe_float(call(point_process, "Get jitter (ppq5)", 0, 0, 0.0001, 0.02, 1.3))
-    jitter_ddp = _safe_float(call(point_process, "Get jitter (ddp)", 0, 0, 0.0001, 0.02, 1.3))
-
-    shimmer_local = _safe_float(call([snd, point_process], "Get shimmer (local)", 0, 0, 0.0001, 0.02, 1.3, 1.6))
-    shimmer_apq3 = _safe_float(call([snd, point_process], "Get shimmer (apq3)", 0, 0, 0.0001, 0.02, 1.3, 1.6))
-    shimmer_apq5 = _safe_float(call([snd, point_process], "Get shimmer (apq5)", 0, 0, 0.0001, 0.02, 1.3, 1.6))
-    shimmer_dda = _safe_float(call([snd, point_process], "Get shimmer (dda)", 0, 0, 0.0001, 0.02, 1.3, 1.6))
-
-    harmonicity = call(snd, "To Harmonicity (cc)", 0.01, 65.0, 0.1, 1.0)
-    hnr_mean = _safe_float(call(harmonicity, "Get mean", 0, 0))
-    hnr_std = _safe_float(call(harmonicity, "Get standard deviation", 0, 0))
-
-    cpp_mean, cpp_std = _cepstral_peak_prominence(y, sr)
-
-    # Amplitude envelope at 100 Hz (hop=160) for 3–8 Hz amplitude tremor modulation.
-    rms = librosa.feature.rms(y=y, frame_length=400, hop_length=160)[0]
-    rms_mean = float(np.mean(rms))
-    rms_std = float(np.std(rms))
-    rms_cv = float(rms_std / rms_mean) if rms_mean > 1e-6 else 0.0
-    amp_tr_ratio, amp_tr_depth, amp_tr_hz = _modulation_tremor_3_8_hz(rms, fs=100.0)
-
-    # Microphone-invariant spectral dynamics (CMVN-normalized MFCC stds + delta-MFCC stds).
-    mfcc = librosa.feature.mfcc(y=y, sr=sr, n_mfcc=N_MFCC, hop_length=160)
-    mfcc_cmvn = mfcc - np.mean(mfcc, axis=1, keepdims=True)
-    mfcc_stds = np.std(mfcc_cmvn, axis=1)
-    delta_width = min(9, max(3, (mfcc.shape[1] // 2) * 2 - 1))
-    delta_mfcc = librosa.feature.delta(mfcc_cmvn, width=delta_width) if mfcc.shape[1] >= 5 else np.zeros_like(mfcc_cmvn)
-    delta_stds = np.std(delta_mfcc, axis=1)
-
-    spec_flux = np.sqrt(np.mean(np.diff(mfcc_cmvn, axis=1) ** 2, axis=0)) if mfcc.shape[1] >= 2 else np.array([0.0])
-    flux_mean = float(np.mean(spec_flux))
-    flux_std = float(np.std(spec_flux))
-
-    feats = np.concatenate(
-        [
-            np.array(
-                [
-                    f0_cv,
-                    f0_iqr_rel,
-                    ppe,
-                    voiced_fraction,
-                    jitter_local,
-                    jitter_rap,
-                    jitter_ppq5,
-                    jitter_ddp,
-                    shimmer_local,
-                    shimmer_apq3,
-                    shimmer_apq5,
-                    shimmer_dda,
-                    hnr_mean,
-                    hnr_std,
-                    cpp_mean,
-                    cpp_std,
-                    f0_tr_ratio,
-                    f0_tr_depth,
-                    amp_tr_ratio,
-                    amp_tr_depth,
-                    rms_cv,
-                    flux_mean,
-                    flux_std,
-                ],
-                dtype=np.float32,
-            ),
-            mfcc_stds.astype(np.float32),
-            delta_stds.astype(np.float32),
-        ]
+def cepstrum(x: np.ndarray) -> np.ndarray:
+    """The vowel's colour over time: 12 mel cepstral coefficients (up to 4 kHz), 100 times a second."""
+    size, hop = 512, SR // CONTOUR_HZ
+    frames = np.lib.stride_tricks.sliding_window_view(x, size)[::hop] * np.hanning(size)
+    spectrum = np.abs(np.fft.rfft(frames)) ** 2
+    mel = np.linspace(0, 2595 * np.log10(1 + 4000 / 700), 28)
+    edges = 700 * (10 ** (mel / 2595) - 1)
+    freqs = np.fft.rfftfreq(size, 1 / SR)
+    bank = np.maximum(
+        0,
+        np.minimum((freqs - edges[:-2, None]) / (edges[1:-1] - edges[:-2])[:, None], (edges[2:, None] - freqs) / (edges[2:] - edges[1:-1])[:, None]),
     )
+    log_mel = 10 * np.log10(spectrum @ bank.T + 1e-12)
+    return uniform_filter1d(dct(log_mel, axis=1, norm="ortho")[:, 1:13], 7, axis=0)
 
-    # Dominant vocal tremor frequency: prefer F0 tremor if clearly present, else amplitude tremor.
-    vocal_tremor_hz = f0_tr_hz if f0_tr_hz > 0 else amp_tr_hz
 
-    snr_db = quality["snr_db"]
-    # Pe o vocală susținută continuu fără pauze de liniște, HNR reflectă mai fidel raportul semnal/zgomot.
-    if voiced_fraction >= 0.85 and np.isfinite(hnr_mean) and hnr_mean > snr_db:
-        snr_db = float(hnr_mean)
-    clipping = quality["clipping_ratio"]
-    if voiced_fraction >= 0.65 and snr_db >= 14.0 and clipping < 0.02 and duration_sec >= 1.5:
-        rec_quality = "good"
-    elif voiced_fraction >= 0.35 and snr_db >= 8.0 and clipping < 0.08:
-        rec_quality = "fair"
-    else:
-        rec_quality = "poor"
+def _movement(colour: np.ndarray) -> float:
+    """How much the colour changes within 250 ms. Speech moves, a held vowel does not."""
+    lag = CONTOUR_HZ // 4
+    return float(np.median(np.sqrt(np.mean((colour[lag:] - colour[:-lag]) ** 2, axis=1))))
 
-    summary: dict[str, Any] = {
-        "duration_sec": round(duration_sec, 2),
-        "f0_hz": round(f0_mean, 1) if np.isfinite(f0_mean) else 0.0,
-        "jitter_pct": round(jitter_local * 100.0, 3) if np.isfinite(jitter_local) else 0.0,
-        "shimmer_pct": round(shimmer_local * 100.0, 3) if np.isfinite(shimmer_local) else 0.0,
-        "hnr_db": round(hnr_mean, 2) if np.isfinite(hnr_mean) else 0.0,
-        "cpp_db": round(cpp_mean, 2) if np.isfinite(cpp_mean) else 0.0,
-        "f0_tremor_pct": round(f0_tr_depth, 2),
-        "amp_tremor_pct": round(amp_tr_depth, 2),
-        "vocal_tremor_hz": round(vocal_tremor_hz, 2),
-        "voiced_fraction": round(voiced_fraction, 3),
-        "snr_db": round(snr_db, 1),
-        "recording_quality": rec_quality,
-    }
-    return feats, summary
+
+# ------------------------------------------------------------------------------------------ everything
+
+
+def measure(x: np.ndarray, min_core_s: float = MIN_CORE_S) -> Measures:
+    """Measures of a mono 16 kHz recording, or a RecordingError that says what went wrong."""
+    peak = float(np.abs(x).max())
+    if peak < 0.003:
+        raise RecordingError("silence", "Nothing was heard.")
+    x_hp = sosfiltfilt(butter(2, 55 / (SR / 2), "high", output="sos"), x)
+    found = _phonation(parselmouth.Sound(x_hp, SR))
+    if found is None:
+        raise RecordingError("no_voice", "No voice was found in the recording.")
+    times, f0, a, b, (floor, ceiling) = found
+    voiced = f0 > 0
+    spans = [r for r in _runs(voiced) if r[1] - r[0] >= 0.1 * CONTOUR_HZ]
+
+    edge = int(EDGE_S * CONTOUR_HZ)
+    first, last = a + edge, b - edge
+    core_s = (last - first) / CONTOUR_HZ
+    if core_s < min_core_s:
+        if voiced.sum() >= min_core_s * CONTOUR_HZ and len(spans) >= 3:
+            raise RecordingError("not_sustained", "The voice stopped and started again.")
+        raise RecordingError("voice_too_short", "Less than 2 seconds of steady voice.")
+
+    core_f0 = f0[first:last]
+    voiced_fraction = float(np.mean(core_f0 > 0))
+    core = x_hp[int(times[first] * SR) : int(times[last - 1] * SR)]
+    movement = _movement(cepstrum(core))
+    if voiced_fraction < MIN_VOICED or movement > MAX_MOVEMENT:
+        raise RecordingError("not_sustained", "This sounds like speech, not one held vowel.")
+
+    clipping = _clipping(x[int(times[first] * SR) : int(times[last - 1] * SR)])
+    if clipping > 0.01:
+        raise RecordingError("clipped", "The recording is distorted because it is too loud.")
+
+    semitones, median = _semitones(core_f0)
+    pitch_pct = (2 ** (semitones / 12) - 1) * 100
+    f0_swing, f0_rate, f0_regularity = tremor(pitch_pct)
+    amp_swing, amp_rate, amp_regularity = tremor(_loudness(core, median))
+
+    sound = parselmouth.Sound(core / np.abs(core).max(), SR)
+    pulses = call(sound, "To PointProcess (periodic, cc)", floor, ceiling)
+    harmonicity = call(sound, "To Harmonicity (cc)", 0.01, floor, 0.1, 1.0).values[0]
+    harmonicity = harmonicity[harmonicity > -100]
+    cepstrogram = call(sound, "To PowerCepstrogram", 60, 0.01, 5000, 50)
+    residual = semitones - uniform_filter1d(semitones, CONTOUR_HZ // 2 + 1)
+    histogram = np.histogram(residual, bins=30, range=(-1.5, 1.5))[0].astype(float)
+    p = histogram[histogram > 0] / max(histogram.sum(), 1)
+
+    # Loudness of the room before and after the voice, when the recording contains any.
+    frame = SR // 50
+    levels = 10 * np.log10(np.mean(x_hp[: len(x_hp) // frame * frame].reshape(-1, frame) ** 2, axis=1) + 1e-12)
+    at = (np.arange(len(levels)) + 0.5) / 50
+    inside = levels[(at >= times[first]) & (at <= times[last - 1])]
+    outside = levels[(at < times[a] - 0.1) | (at > times[b - 1] + 0.15)]
+    snr = float(np.median(inside) - np.median(outside)) if len(outside) >= 15 else None
+
+    result = Measures(
+        core_seconds=core_s,
+        f0_hz=float(median * 2 ** (np.median(semitones) / 12)),
+        f0_tremor_pct=f0_swing,
+        f0_tremor_hz=f0_rate,
+        f0_tremor_regularity=f0_regularity,
+        amp_tremor_pct=amp_swing,
+        amp_tremor_hz=amp_rate,
+        amp_tremor_regularity=amp_regularity,
+        jitter_pct=call(pulses, "Get jitter (local)", 0, 0, 0.0001, 0.02, 1.3) * 100,
+        shimmer_pct=call([sound, pulses], "Get shimmer (local)", 0, 0, 0.0001, 0.02, 1.3, 1.6) * 100,
+        hnr_db=float(np.median(harmonicity)) if len(harmonicity) else 0.0,
+        cpps_db=call(cepstrogram, "Get CPPS", "no", 0.02, 0.0005, 60, 330, 0.05, "parabolic", 0.001, 0.05, "Straight", "Robust"),
+        ppe=float(-(p * np.log(p)).sum() / np.log(30)),
+        voiced_fraction=voiced_fraction,
+        snr_db=snr,
+        level_dbfs=float(np.median(inside)),
+        clipping_pct=clipping * 100,
+        spectral_movement=movement,
+    )
+    if not np.all(np.isfinite([v for v in asdict(result).values() if v is not None])):
+        raise RecordingError("not_sustained", "The voice was not steady enough to measure.")
+    if result.cpps_db < MIN_CPPS_DB or result.hnr_db < MIN_HNR_DB:
+        raise RecordingError("noisy", "The voice is buried in background noise.")
+    return result

@@ -52,3 +52,7 @@ app.*.map.json
 
 # Chei secrete Supabase (dacă vor fi vreodată): doar pe calculator, niciodată în git.
 config/*secret*.json
+
+# Baza locală pornită cu „supabase start”
+supabase/.temp/
+supabase/.branches/

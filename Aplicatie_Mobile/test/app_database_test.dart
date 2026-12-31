@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
+import 'package:manusa_app/core/tests.dart';
+import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -45,6 +47,36 @@ void main() {
 
     expect((await db.sessions(simulated: false)).map((s) => s.id), [real]);
     expect((await db.sessions(simulated: true)).map((s) => s.id), [demo]);
+  });
+
+  test('testele făcute cu telefonul apar și lângă datele simulate ale mănușii, și lângă cele reale', () async {
+    final t0 = DateTime(2026, 11, 19, 9);
+    Future<int> test(TestKind kind, {required bool simulated}) async {
+      final id = await db.startSession(at: t0, activity: kind.state, simulated: simulated, kind: SessionKind.test);
+      await db.addTestResult(id, TestResultRecord(test: kind.id, startedAt: t0, endedAt: t0, value: 40));
+      await db.finishSession(id, at: t0);
+      return id;
+    }
+
+    final voice = await test(TestKind.voice, simulated: false);
+    final spiral = await test(TestKind.spiral, simulated: false);
+    final tapping = await test(TestKind.tappingGlove, simulated: true);
+
+    expect((await db.sessions(simulated: true)).map((s) => s.id), unorderedEquals([voice, spiral, tapping]));
+    expect((await db.sessions(simulated: false)).map((s) => s.id), unorderedEquals([voice, spiral]));
+    for (final simulated in [true, false]) {
+      expect(await db.resultsOf(TestKind.voice.id, simulated: simulated), hasLength(1));
+      expect(await db.resultsOf(TestKind.spiral.id, simulated: simulated), hasLength(1));
+      expect(await db.resultsOf(TestKind.tappingGlove.id, simulated: simulated), hasLength(simulated ? 1 : 0));
+    }
+
+    // Raportul nu numește simulate niște măsurători adevărate.
+    final from = DateTime(2026, 11, 19), to = DateTime(2026, 11, 20);
+    expect((await localRecord(db, from: from, to: to, simulated: true)).simulated, isTrue);
+    await db.deleteSession(tapping);
+    final record = await localRecord(db, from: from, to: to, simulated: true);
+    expect(record.simulated, isFalse);
+    expect(record.sessions, hasLength(2));
   });
 
   test('ștergerea unei sesiuni șterge și eșantioanele', () async {

@@ -99,27 +99,26 @@ class _Server {
     final q = req.url.queryParameters;
     final table = req.url.pathSegments.last;
     var rows = switch (table) {
-      'profiles' => profiles,
+      'linked_patients' => profiles,
       'minute_samples' => minutes,
       'sessions' => sessions,
       'medications' => medications,
       'intakes' => intakes,
       _ => <Map<String, dynamic>>[],
     };
-    final filter = q[table == 'profiles' ? 'id' : 'user_id'];
-    if (filter != null) {
-      final key = table == 'profiles' ? 'id' : 'user_id';
+    final key = table == 'linked_patients' ? 'id' : 'user_id';
+    if (q[key] case final filter?) {
       final ids = filter.startsWith('eq.')
           ? {filter.substring(3)}
           : filter.substring(4, filter.length - 1).replaceAll('"', '').split(',').toSet();
       rows = rows.where((row) => ids.contains(row[key])).toList();
     }
     if (q['simulated'] case final String simulated) {
-      rows = rows.where((row) => row['simulated'] == (simulated == 'eq.true')).toList();
+      rows = rows.where((row) => simulated.contains('${row['simulated']}')).toList();
     }
     final offset = int.parse(q['offset'] ?? '0');
     final limit = int.parse(q['limit'] ?? '1000');
-    final Object body = table == 'profiles' && q['id'] != null ? rows.single : rows.skip(offset).take(limit).toList();
+    final body = rows.skip(offset).take(limit).toList();
     return http.Response.bytes(
       utf8.encode(jsonEncode(body)),
       200,
@@ -155,11 +154,18 @@ void main() {
     expect(batched[1].mean7, 85); // fallback demo, dacă nu există date reale
     expect(batched[2].mean7, isNull);
     expect(server.requests.where((uri) => uri.path.endsWith('test_results')), isEmpty);
-    expect(server.requests.where((uri) => uri.path.endsWith('profiles')), hasLength(1));
+    expect(server.requests.where((uri) => uri.path.endsWith('linked_patients')), hasLength(1));
     expect(server.requests.where((uri) => uri.path.endsWith('minute_samples')), hasLength(2));
-    expect(server.requests.length, 6);
+    expect(server.requests.length, 7);
     expect(server.requests.length, lessThan(oldRequests ~/ 3));
     print('PROFILE doctor_5_patients old_requests=$oldRequests grouped_requests=${server.requests.length}');
+  });
+
+  test('lista pacienților nu se oprește la limita primei pagini', () async {
+    final server = _Server(patientCount: 1500);
+    addTearDown(server.client.dispose);
+    expect(await server.clinic.patients(), hasLength(1500));
+    expect(server.requests.map((uri) => uri.queryParameters['offset']), ['0', '1000']);
   });
 
   test('grupurile sunt limitate la 50 de pacienți și nu interoghează alte conturi', () async {

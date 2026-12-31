@@ -11,6 +11,7 @@ import 'package:manusa_app/features/history/history_screen.dart';
 import 'package:manusa_app/features/live/live_screen.dart';
 import 'package:manusa_app/features/settings/info_screens.dart';
 import 'package:manusa_app/state/providers.dart';
+import 'package:manusa_app/ui/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
@@ -42,12 +43,7 @@ void main() {
     double pixelRatio = 2.625,
     FakeViewPadding padding = FakeViewPadding.zero,
   }) async {
-    SharedPreferences.setMockInitialValues({
-      'dataSource': 0,
-      'onboardingDone': true,
-      'authUserId': 'p-ion',
-      'themeMode': brightness == Brightness.dark ? 2 : 1,
-    });
+    SharedPreferences.setMockInitialValues({'source': 'demo', 'onboardingDone': true, 'authUserId': 'p-ion', 'theme': brightness.name});
     final prefs = await SharedPreferences.getInstance();
     final db = await tester.runAsync(() => AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi));
     tester.view.physicalSize = physicalSize;
@@ -67,18 +63,50 @@ void main() {
     await settleDb(tester);
   }
 
-  testWidgets('Live se desenează curat pe tema deschisă (modul întunecat e dezactivat)', (tester) async {
-    await pumpApp(tester, brightness: Brightness.dark);
-    expect(tester.takeException(), isNull);
-    expect(find.text('Pornește o sesiune'), findsOneWidget);
-    // Tremorul și degetele stau într-un singur card, „Mâna ta acum”.
-    expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
-    expect(find.text('Degete'), findsOneWidget);
-    expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, Brightness.light);
-    expect(AppColors.background, AppPalette.light.background);
-    await tester.tap(find.text('Istoric').last);
-    await tester.pump(const Duration(milliseconds: 500));
-    await settleDb(tester);
+  for (final brightness in Brightness.values) {
+    testWidgets('Live se desenează curat pe tema ${brightness.name}', (tester) async {
+      await pumpApp(tester, brightness: brightness);
+      expect(tester.takeException(), isNull);
+      expect(find.text('Pornește o sesiune'), findsOneWidget);
+      // Tremorul și degetele stau într-un singur card, „Mâna ta acum”.
+      expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
+      expect(find.text('Degete'), findsOneWidget);
+      expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, brightness);
+      expect(AppColors.background, (brightness == Brightness.dark ? AppPalette.dark : AppPalette.light).background);
+      await tester.tap(find.text('Istoric').last);
+      await tester.pump(const Duration(milliseconds: 500));
+      await settleDb(tester);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('tema se schimbă pe loc, pe toate filele deja deschise, și urmează telefonul la „Sistem”', (tester) async {
+    await pumpApp(tester, brightness: Brightness.light);
+    for (final tab in ['Istoric', 'Setări']) {
+      await tester.tap(find.text(tab).last);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    Color title() =>
+        tester.widget<RichText>(find.descendant(of: find.text('Setări').first, matching: find.byType(RichText)).first).text.style!.color!;
+    expect(title(), AppPalette.light.text);
+    await tester.scrollUntilVisible(find.text('Întunecată'), 300, scrollable: find.byType(Scrollable).last);
+    await tester.ensureVisible(find.text('Întunecată'));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tap(find.text('Întunecată'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(AppColors.isDark, isTrue);
+    // Cardurile iau culorile direct din paletă, deci trebuie redesenate și ele.
+    final cards = tester.widgetList<Material>(find.descendant(of: find.byType(SettingsGroup), matching: find.byType(Material)));
+    expect(cards.map((m) => m.color), contains(AppPalette.dark.surface));
+    expect(cards.map((m) => m.color), isNot(contains(AppPalette.light.surface)));
+
+    await tester.tap(find.text('Sistem'));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(AppColors.isDark, isFalse);
+    tester.platformDispatcher.platformBrightnessTestValue = Brightness.dark;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(AppColors.isDark, isTrue);
     expect(tester.takeException(), isNull);
   });
 
@@ -107,7 +135,9 @@ void main() {
       }
       expect(find.text('MEDIA SĂPTĂMÂNII'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      final scroll = tester.state<ScrollableState>(find.descendant(of: find.byType(HistoryScreen), matching: find.byType(Scrollable)).first);
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: find.byType(HistoryScreen), matching: find.byType(Scrollable)).first,
+      );
       expect(scroll.position.maxScrollExtent, 0, reason: 'Pe $phone, Istoricul trebuie să încapă pe ecran.');
     });
   }

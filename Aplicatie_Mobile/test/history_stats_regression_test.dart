@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/services/history_stats.dart';
@@ -13,6 +14,7 @@ double? _mean(Iterable<SampleRecord> samples) {
 bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
 void main() {
+  setUpAll(() => initializeDateFormatting('ro'));
   final now = DateTime(2026, 12, 5, 12);
   final samples = [
     for (var day = -200; day <= 2; day++)

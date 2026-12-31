@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -29,6 +30,59 @@ void main() {
         expect(entry.value.trim(), isNotEmpty, reason: '$code / ${entry.key}');
         expect(slots(entry.value), slots(entry.key), reason: '$code / ${entry.key}');
       }
+    }
+  });
+
+  test('fiecare text din cod are traducere în toate limbile', () {
+    final catalog = (jsonDecode(File('assets/l10n/en.json').readAsStringSync()) as Map).keys.toSet();
+    final literal = RegExp(r"'((?:[^'\\]|\\.)*)'");
+    String joined(String literals) =>
+        literal.allMatches(literals).map((m) => m[1]!.replaceAll(r'\n', '\n').replaceAllMapped(RegExp(r'\\(.)'), (e) => e[1]!)).join();
+    // Constantele din strings.dart se traduc la afișare: tr(S.nume).
+    final constants = {
+      for (final m in RegExp(
+        r"static const (\w+) =\s*((?:'(?:[^'\\]|\\.)*'\s*)+);",
+      ).allMatches(File('lib/core/strings.dart').readAsStringSync()))
+        m[1]!: joined(m[2]!),
+    };
+    final missing = <String>{};
+    for (final file in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart'))) {
+      final source = file.readAsStringSync();
+      final texts = [
+        for (final m in RegExp(r"(?:\btr|translationsOf\(context\))\(\s*((?:'(?:[^'\\$]|\\.)*'\s*)+)").allMatches(source)) joined(m[1]!),
+        for (final m in RegExp(r'\btr\(S\.(\w+)').allMatches(source)) ?constants[m[1]],
+      ];
+      missing.addAll([
+        for (final text in texts)
+          if (text.contains(RegExp('[a-zA-Z]')) && !catalog.contains(text)) '${file.path}: $text',
+      ]);
+    }
+    expect(missing, isEmpty);
+  });
+
+  test('fontul arab are singur și literele latine: în PDF, un al doilea font ar dezlega literele', () {
+    final needed = {
+      ..._characters('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'),
+      ...(jsonDecode(File('assets/l10n/ar.json').readAsStringSync()) as Map).values.join().runes.where((c) => c > 0x20),
+      for (var linked = 0xFE80; linked <= 0xFEFC; linked++) linked,
+    };
+    for (final name in ['NotoSansArabic', 'NotoSansArabic-Bold']) {
+      final missing = needed.difference(_characters('assets/fonts/scripts/$name.ttf'));
+      expect(missing.map(String.fromCharCode), isEmpty, reason: '$name: rulează tool/subset_fonts.py');
+    }
+  });
+
+  test('fonturile aplicației conțin fiecare caracter din traduceri', () {
+    final latin = _characters('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf');
+    for (final code in UiMessages.names.keys.where((v) => v != 'ro')) {
+      final script = UiMessages.scriptFonts[code];
+      final known = {...latin, if (script != null) ..._characters('assets/fonts/scripts/$script.ttf')};
+      final texts = (jsonDecode(File('assets/l10n/$code.json').readAsStringSync()) as Map).values.join();
+      final missing = {
+        for (final rune in texts.runes)
+          if (rune > 0x20 && !known.contains(rune)) String.fromCharCode(rune),
+      };
+      expect(missing, isEmpty, reason: '$code: rulează tool/subset_fonts.py');
     }
   });
 
@@ -92,4 +146,36 @@ void main() {
     addTearDown(() => UiMessages.load('ro'));
     expect(tr('Intră'), 'Sign in');
   });
+}
+
+/// Caracterele pe care le poate desena un font TrueType (tabelul „cmap”, formatele 4 și 12).
+Set<int> _characters(String path) {
+  final data = ByteData.sublistView(File(path).readAsBytesSync());
+  int tableOffset(String tag) {
+    for (var i = 0; i < data.getUint16(4); i++) {
+      final record = 12 + i * 16;
+      if (String.fromCharCodes([for (var c = 0; c < 4; c++) data.getUint8(record + c)]) == tag) return data.getUint32(record + 8);
+    }
+    throw StateError('$path: fără tabelul $tag');
+  }
+
+  final cmap = tableOffset('cmap');
+  final characters = <int>{};
+  for (var i = 0; i < data.getUint16(cmap + 2); i++) {
+    final sub = cmap + data.getUint32(cmap + 4 + i * 8 + 4);
+    switch (data.getUint16(sub)) {
+      case 4:
+        final segments = data.getUint16(sub + 6);
+        for (var s = 0; s < segments; s += 2) {
+          final end = data.getUint16(sub + 14 + s), start = data.getUint16(sub + 16 + segments + s);
+          if (end != 0xFFFF) characters.addAll([for (var c = start; c <= end; c++) c]);
+        }
+      case 12:
+        for (var g = 0; g < data.getUint32(sub + 12); g++) {
+          final group = sub + 16 + g * 12;
+          characters.addAll([for (var c = data.getUint32(group); c <= data.getUint32(group + 4); c++) c]);
+        }
+    }
+  }
+  return characters;
 }

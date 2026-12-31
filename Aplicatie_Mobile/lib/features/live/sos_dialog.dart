@@ -4,25 +4,24 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/emergency_contact.dart';
+import '../../data/safety_event.dart';
 import '../../l10n/messages.dart';
 import '../../services/share_origin.dart';
 
 /// Afișează dialogul „Ești bine?” cu numărătoare inversă (15 s) atunci când accelerometrul
 /// mănușii detectează un șoc brusc urmat de imobilitate (sau la testul din Setări).
-Future<void> showSosCheckDialog(
-  BuildContext context, {
-  EmergencyContact? contact,
-  String? patientName,
-}) async {
-  await showDialog<void>(
-    context: context,
-    barrierDismissible: false,
-    builder: (_) => _SosCheckDialog(contact: contact, patientName: patientName),
-  );
-}
+/// Întoarce ce a răspuns omul.
+Future<SafetyOutcome> showSosCheckDialog(BuildContext context, {EmergencyContact? contact, String? patientName}) async =>
+    await showDialog<SafetyOutcome>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _SosCheckDialog(contact: contact, patientName: patientName),
+    ) ??
+    SafetyOutcome.noAnswer;
 
 class _SosCheckDialog extends StatefulWidget {
   const _SosCheckDialog({this.contact, this.patientName});
@@ -88,8 +87,17 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
     } catch (_) {
       // Pe simulatoare fără aplicații de partajare, dialogul se închide curat.
     }
-    if (mounted) Navigator.of(context).pop();
+    if (mounted) Navigator.of(context).pop(SafetyOutcome.help);
   }
+
+  static Widget _label(String text) => FitWords(
+    child: Text(
+      text,
+      textAlign: TextAlign.center,
+      textWidthBasis: TextWidthBasis.longestLine,
+      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -97,6 +105,9 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
     final c = widget.contact;
     return AlertDialog(
       scrollable: true,
+      insetPadding: const EdgeInsets.all(20),
+      titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+      contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
       backgroundColor: AppColors.surface,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       title: Row(
@@ -109,7 +120,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
+            child: FitWords.text(
               tr('Ești bine?'),
               style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.badFg),
             ),
@@ -120,9 +131,9 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
+          FitWords.text(
             tr('Mănușa a detectat o mișcare sau un impact brusc urmat de repaus.'),
-            style: const TextStyle(fontSize: 16, height: 1.35),
+            style: const TextStyle(fontSize: 18, height: 1.35),
           ),
           const SizedBox(height: 12),
           ClipRRect(
@@ -139,7 +150,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
             _expired
                 ? tr('Timpul de confirmare a expirat. Apasă mai jos pentru a trimite mesajul de ajutor.')
                 : tr('Confirmă în {0} s dacă totul este în regulă.', [_left]),
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: _expired ? AppColors.badFg : AppColors.textMuted),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _expired ? AppColors.badFg : AppColors.textMuted),
           ),
           if (c != null && c.isValid) ...[
             const SizedBox(height: 12),
@@ -158,8 +169,8 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (c.name.isNotEmpty) Text(c.name, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
-                        if (c.phone.isNotEmpty) Text(c.phone, style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                        if (c.name.isNotEmpty) Text(c.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        if (c.phone.isNotEmpty) Text(c.phone, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
                       ],
                     ),
                   ),
@@ -169,33 +180,35 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
           ],
         ],
       ),
-      actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      actionsPadding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
       actions: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             FilledButton.icon(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(context).pop(_expired ? SafetyOutcome.noAnswer : SafetyOutcome.ok),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.ok,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(double.infinity, 52),
+                backgroundColor: AppColors.okFg,
+                foregroundColor: AppColors.okBg,
+                minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               icon: const Icon(Symbols.check_circle_rounded),
-              label: Text(tr('Sunt bine'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              label: _label(tr('Sunt bine')),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 14),
             OutlinedButton.icon(
               onPressed: _sending ? null : _sendAlert,
               style: OutlinedButton.styleFrom(
                 foregroundColor: AppColors.badFg,
                 side: BorderSide(color: AppColors.bad),
-                minimumSize: const Size(double.infinity, 50),
+                minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
               ),
               icon: const Icon(Symbols.sos_rounded),
-              label: Text(tr('Trimite alertă de ajutor'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+              label: _label(tr('Trimite alertă de ajutor')),
             ),
           ],
         ),

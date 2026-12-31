@@ -1,63 +1,92 @@
-# SmartGlove Voice Tremor Server (AI)
+# Serverul de analiză vocală
 
-Server Python (FastAPI) care analizează înregistrările vocale (vocală susținută „Aaaa”) și estimează tremorul vocal asociat bolii Parkinson folosind un model antrenat pe datasetul **Italian Parkinson's Voice and Speech** (Dimauro & Girardi, 2019).
+Primește un „Aaaa” ținut și întoarce un indice de tremor vocal de la 0 la 100, măsurile din spatele lui și calitatea înregistrării. Nu pune diagnostice. Cât de bun este și unde se oprește: [EVALUATION.md](EVALUATION.md).
 
-## 1. Pornirea serverului (WSL / Linux)
+Înregistrarea este prelucrată în memorie și nu se salvează nicăieri.
 
-```bash
-cd /mnt/c/Users/Alina/Desktop/an4sem1/SMA/Smart-Glove1-main/Smart-Glove1-main/voice_server
-PYTHONPATH=~/.local/voice_pkgs python3 -m uvicorn app:app --host 0.0.0.0 --port 8000
-```
+## Pornire locală, pentru teste
 
-Verificare rapidă:
-```bash
-curl http://127.0.0.1:8000/health
-```
-
-### Pe Mac
+Mac:
 
 ```bash
-cd ~/Desktop/Manusa/voice_server
+cd voice_server
 ./start_mac.sh
 ```
 
-Prima dată instalează pachetele (câteva minute), apoi pornește serverul și face `adb reverse` pentru emulator sau telefonul pe USB. În aplicație rămâne adresa implicită `http://127.0.0.1:8000`. Oprire: Ctrl+C.
-
-## 2. Re-antrenarea modelului (opțional)
+Linux sau Windows (WSL), cu Python 3.12:
 
 ```bash
-PYTHONPATH=~/.local/voice_pkgs python3 train.py
+cd voice_server
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt
+VOICE_DEV_NO_AUTH=1 .venv/bin/python -m uvicorn app:app --host 127.0.0.1 --port 8000
 ```
 
-Artefactele antrenate sunt salvate în `artifacts/voice_model.joblib` și `artifacts/model_meta.json`.
+`VOICE_DEV_NO_AUTH=1` oprește verificarea contului. Merge doar local: pe Render este ignorat.
 
-## 3. Conectarea din aplicația mobilă Flutter
+Aplicația, în versiune de depanare, legată prin USB:
 
-- **Telefon conectat prin USB (`adb reverse`):**
-  ```bash
-  adb reverse tcp:8000 tcp:8000
-  ```
-  În aplicație, adresa implicită este `http://127.0.0.1:8000`.
-- **Emulator Android:** folosește `http://10.0.2.2:8000` în **Setări → Server analiză vocală (AI)**.
-- **Telefon pe același Wi-Fi:** folosește `http://<IP-LOCAL-PC>:8000`.
+```bash
+adb reverse tcp:8000 tcp:8000
+cd ../Aplicatie_Mobile
+flutter run --dart-define-from-file=config/supabase.json --dart-define=VOICE_SERVER_URL=http://127.0.0.1:8000
+```
 
-## 4. Publicare în cloud pe HTTPS (fără laptop, 4G/5G/Wi-Fi)
+Versiunile publicate acceptă numai adrese `https://`.
 
-Proiectul include `voice_server/Dockerfile` și `render.yaml` la rădăcina repository-ului:
+## Publicare pe Render
 
-1. Intră pe [Render.com](https://render.com) → **New → Blueprint** și selectează repository-ul `SereSS26/Smart-Glove1`.
-2. Render detectează automat `render.yaml`, construiește imaginea Docker cu modelul antrenat (`artifacts/voice_model.joblib`) și oferă o adresă HTTPS (ex. `https://smart-glove-voice-ai.onrender.com`).
-3. Compilează aplicația Flutter cu:
-   ```bash
-   flutter run --dart-define-from-file=config/supabase.json --dart-define=VOICE_SERVER_URL=https://smart-glove-voice-ai.onrender.com
-   ```
-   Aplicația folosește automat serverul HTTPS oriunde (iPhone, Android și web), fără laptop pornit.
+Fă pașii după ce schimbările au ajuns în `main`: Render publică ramura aleasă, iar până atunci în `main` stă serverul vechi.
 
-## Endpoint-uri
+1. În [Render](https://dashboard.render.com): **New → Blueprint**, alege depozitul și ramura `main`, apoi **Deploy Blueprint**. Render citește `render.yaml`: planul gratuit, serverul în Frankfurt și variabilele de mai jos. Regiunea nu se mai poate schimba după creare.
+2. Așteaptă până când `https://ADRESA-TA.onrender.com/health` răspunde cu `"status":"ok"` și `"auth":"supabase"`.
+3. Pune adresa în `Aplicatie_Mobile/config/supabase.json`, la `VOICE_SERVER_URL`, și publică din nou aplicația.
 
-- `GET /health` — status server + metrici CV ale modelului activ.
-- `POST /analyze-voice` — primește `multipart/form-data` cu câmpul `file` (`.wav`), întoarce:
-  - `voice_tremor_index` (`0–100`)
-  - `parkinson_probability` (`0.0–1.0`)
-  - `severity` (`Normal`, `Ușor`, `Moderat`, `Sever`)
-  - `metrics` (`jitter_pct`, `shimmer_pct`, `hnr_db`, `f0_hz`, `duration_sec`, `voiced_fraction`)
+Uneori, Render cere un card chiar și pentru planul gratuit. Încearcă atunci **New → Web Service**, cu aceleași valori ca în `render.yaml`: *Root Directory* `voice_server`, *Language* Docker, regiunea Frankfurt, planul Free. Serverul este opțional: fără el, telefonul calculează singur o estimare.
+
+| Variabilă | Ce face |
+| --- | --- |
+| `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | obligatorii; cu ele verifică dacă cererea vine de la un cont autentificat. Sunt valori publice, aceleași ca în aplicație |
+| `ALLOWED_ORIGINS` | site-urile care pot folosi serverul din browser, separate prin virgulă |
+
+Pe planul gratuit serverul adoarme după 15 minute fără cereri și pornește din nou în aproximativ un minut. Aplicația îl trezește când deschizi testul vocal, iar dacă nu răspunde, calculează o estimare pe telefon.
+
+## Cereri
+
+`GET /health` nu cere cont.
+
+`POST /analyze-voice` primește `multipart/form-data` cu câmpul `file` (WAV, FLAC sau OGG, 1–15 secunde, cel mult 2 MB) și antetul `Authorization: Bearer <tokenul Supabase al utilizatorului>`.
+
+```json
+{
+  "index_version": 3,
+  "index": 12,
+  "band": "usual",
+  "components": {"pitch": 14, "loudness": 9, "steadiness": 10},
+  "tremor_hz": null,
+  "noticeable_change": 12,
+  "quality": {"level": "good", "issues": []},
+  "measures": {"f0_hz": 128.4, "f0_tremor_pct": 0.8, "jitter_pct": 0.3, "...": 0},
+  "research": {"available": false, "reason": "failed_phone_test", "phone_auc": 0.47}
+}
+```
+
+Erorile au forma `{"code": "...", "detail": "..."}`. Aplicația traduce codul într-un sfat.
+
+| Cod HTTP | `code` |
+| --- | --- |
+| 400, 415 | `empty`, `corrupt`, `unsupported_format` |
+| 401, 403 | `sign_in_required`, `account_required` |
+| 413 | `too_large` |
+| 422 | `too_short`, `too_long`, `silence`, `no_voice`, `voice_too_short`, `not_sustained`, `clipped`, `noisy` |
+| 429 | `rate_limited` (20 de analize la 10 minute de fiecare cont) |
+| 503 | `busy`, `auth_unavailable`, `auth_not_configured` |
+
+## Teste și evaluare
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m pytest
+.venv/bin/python train.py     # descarcă 1,4 GB la prima rulare, durează cam 15 minute
+```
+
+`train.py` reface toate cifrele din `EVALUATION.md` și hotărăște dacă modelul de cercetare poate fi folosit.

@@ -1,51 +1,67 @@
-# Smart Glove: configurația mănușii și protocolul
+# Smart Glove: mănușa și protocolul
 
-Configurația curentă folosește **doi senzori flex**, pentru degetul mare și arătător, și un **MPU6050 la baza palmei**. Nu există motor de vibrații. Alertele și confirmarea tactilă sunt gestionate de telefon.
+Mănușa are **doi senzori flex**, pentru degetul mare și arătător, și un **MPU6050 la baza palmei**. Nu are motor de vibrații: alertele și vibrațiile vin de la telefon. Se leagă de telefon **numai prin Bluetooth Low Energy**.
 
-## Conectare
+## Montaj
 
-- ESP32 Dev Module, alimentare conform montajului fizic existent.
-- Flex deget mare: GPIO32; flex arătător: GPIO33. Firmware-ul final nu citește GPIO34–36.
-- MPU6050: SDA GPIO23, SCL GPIO22; adresă I²C 0x68 sau 0x69. Pentru compatibilitate cu montajul vechi este încercată și perechea SDA21/SCL22.
-- Flexurile rămân pe GPIO32/33 (ADC1). GPIO18/19 nu au intrare analogică, iar pinii ADC2 (2, 4, 15 etc.) nu pot fi citiți cât timp Wi-Fi-ul este pornit.
+- ESP32 Dev Module, alimentat conform montajului fizic existent.
+- Flex deget mare: GPIO32; flex arătător: GPIO33. Ambii pini sunt pe ADC1; GPIO18/19 nu au intrare analogică.
+- MPU6050: SDA GPIO23, SCL GPIO22; adresă I²C 0x68 sau 0x69. Pentru montajul vechi este încercată și perechea SDA21/SCL22.
 - Divizorul rezistiv este configurat cu `R_FIXED=40000 Ω`; valoarea trebuie să corespundă rezistorului montat.
 
-Firmware-ul aplicației este `src/glove.cpp`, mediul PlatformIO `glove`:
+## Firmware
+
+Firmware-ul este `src/glove.cpp`, mediul PlatformIO `glove`:
 
 ```sh
-~/.platformio/penv/bin/pio run -e glove
-# Numai când mănușa este conectată și se dorește încărcarea firmware-ului:
-~/.platformio/penv/bin/pio run -e glove -t upload
+~/.platformio/penv/bin/pio run -e glove              # compilare
+~/.platformio/penv/bin/pio run -e glove -t upload    # numai cu mănușa conectată prin USB
 ```
 
-Firmware-ul trimite 10 pachete pe secundă prin USB și Wi-Fi. Bluetooth este opțional (`GLOVE_BLE=1`), iar versiunea implicită folosește `GLOVE_BLE=0`.
+La trecerea de la versiunea veche, calibrarea salvată se păstrează, iar rețeaua și parola memorate de mănușă se șterg la prima pornire.
 
-- **Wi-Fi, Android/iPhone instalat:** telefonul și mănușa în aceeași rețea, TCP 8765. Descoperire UDP 8766: `MANUSA?` → `MANUSA <nume> <ip>`. Dacă nu există o rețea salvată sau aceasta nu răspunde în 12 s, mănușa pornește automat propria rețea Wi-Fi (Access Point) `Manusa-XXXX` (parolă `manusa1234`, IP `192.168.4.1`), la care telefonul se poate conecta direct fără router și fără laptop. Rețeaua Wi-Fi salvată se poate seta direct din aplicație (în ecranul de conectare Wi-Fi) sau prin USB cu `W <ssid>;<parolă>`.
-- **USB, Android:** puntea `tools/usb_bridge.py` pe calculator, cu `adb reverse`. iPhone nu folosește această punte.
-- **Browser, inclusiv Safari pe iPhone:** modul Demo și funcțiile contului/istoricului; browserul nu poate deschide legătura TCP/UDP directă a mănușii. Pentru senzori se folosește aplicația instalată.
+| | Versiunea veche | Versiunea de acum |
+|---|---|---|
+| RAM ocupat | 56.012 octeți | 37.284 octeți |
+| Program | 1.067.437 octeți | 639.557 octeți |
+
+## Bluetooth
+
+| | |
+|---|---|
+| Nume | `Manusa-XXXX` |
+| Serviciu | `4d414e55-0001-4a5f-9c1d-0a1b2c3d4e5f` |
+| Live | `4d414e55-0002-…`, notificare, 10 pachete pe secundă |
+| Control | `4d414e55-0003-…`, scriere cu răspuns: `[cod, valoare]` |
+
+**Prima legare.** Pornește mănușa și ține-o lângă telefon. În aplicație: **Setări → Mănușa → Caută mănușa**. Telefonul întreabă o singură dată dacă accepți asocierea. De atunci, aplicația se leagă singură.
+
+**Cine se poate lega.** Datele și comenzile merg numai pe o legătură criptată, cu un telefon asociat. Mănușa reține cel mult trei telefoane; al patrulea îl înlocuiește pe cel mai vechi. Un telefon nou se poate asocia doar în primele 3 minute după pornirea mănușii sau dacă nu există niciun telefon asociat.
+
+**Limita cunoscută.** Mănușa nu are ecran sau butoane, deci asocierea este de tip „Just Works”. Ea oprește ascultarea, dar nu și pe cineva care atacă activ chiar în acele 3 minute.
+
+**Când nu merge.** Aplicația reia singură legătura și explică ce lipsește: Bluetooth oprit, permisiune refuzată, asociere respinsă sau mănușă prea departe. Dacă asocierea nu mai este valabilă, șterge „Manusa-XXXX” din setările Bluetooth ale telefonului, repornește mănușa și caut-o din nou.
 
 ## Pachetul Live v1
 
-Păstrăm **14 octeți**, little-endian, pentru compatibilitate cu puntea și firmware-urile existente. În USB/Wi-Fi se transmite ca linie `P <28 cifre hex>`.
+**14 octeți**, little-endian.
 
 | Octeți | Conținut |
 |---|---|
 | 0 | Versiune: `1` |
-| 1 | Flex deget mare: 0–100%; `255` = necalibrat |
-| 2 | Flex arătător: 0–100%; `255` = necalibrat |
-| 3–5 | Rezervat: întotdeauna `255` în firmware-ul curent |
+| 1 | Flex deget mare: 0–100 %; `255` = necalibrat |
+| 2 | Flex arătător: 0–100 %; `255` = necalibrat |
+| 3–5 | Rezervat: întotdeauna `255` |
 | 6–7 | Frecvență dominantă × 100, uint16 |
 | 8–9 | RMS giroscop, °/s × 100, uint16 |
 | 10 | Indice orientativ 0–100 |
-| 11 | Stare; firmware-ul curent trimite `0` (repaus). Activitatea testului se alege în aplicație. |
-| 12 | Baterie 0–100%; `255` = alimentare USB |
-| 13 | Flaguri: bit 0 ambii senzori flex calibrați; bit 1 giroscop calibrat; bit 2 sesiune activă |
+| 11 | Stare; firmware-ul trimite `0` (repaus). Activitatea testului se alege în aplicație. |
+| 12 | Baterie 0–100 %; `255` = alimentare USB |
+| 13 | Flaguri: bit 0 ambii senzori flex calibrați; bit 1 giroscop calibrat; bit 2 sesiune activă; bit 3 impact urmat de nemișcare |
 
-Aplicația decodifică numai primii doi senzori. Sloturile suplimentare ale firmware-urilor vechi sunt ignorate. Schema istorică a bazei păstrează coloanele vechi `f3`–`f5`, pentru compatibilitate, fără a le prezenta ca senzori actuali.
+Aplicația folosește numai primii doi senzori. Baza de date păstrează coloanele `f3`–`f5`, goale, pentru compatibilitate.
 
 ## Comenzi și calibrare
-
-În USB/Wi-Fi: `C <cod> <valoare>`. Prin BLE: `[cod, valoare]` în caracteristica Control.
 
 | Cod | Acțiune |
 |---|---|
@@ -55,12 +71,20 @@ Aplicația decodifică numai primii doi senzori. Sloturile suplimentare ale firm
 | 4 / 5 | Începe / oprește sesiunea |
 | 6 | Prag orientativ de alertă (alerta este calculată pe telefon) |
 
-**Codul 7 din prototipul vechi este nesuportat și nu acționează vreun motor sau LED.** Aplicația nu îl mai trimite.
+Mănușa ignoră orice alt cod și orice valoare în afara limitelor.
 
-Calibrarea flex cere ambele poziții valide și o diferență de cel puțin 2 kΩ pentru **fiecare** senzor. Pozițiile se salvează în memoria ESP32. La actualizarea din versiunea cu cinci sloturi se păstrează calibrarea primilor doi senzori. Dacă un senzor nu este conectat sau calibrarea nu este validă, valoarea lui rămâne `255`, iar calibrarea completă nu este confirmată.
+Calibrarea flex cere ambele poziții valide și o diferență de cel puțin 2 kΩ pentru **fiecare** senzor. Pozițiile se salvează în memoria ESP32. Dacă un senzor nu este conectat sau calibrarea nu este validă, valoarea lui rămâne `255`, iar calibrarea completă nu este confirmată.
 
-Indicele curent este RMS-ul raportat la 30°/s, limitat la 0–100. Este un indicator tehnic pentru comparația sesiunilor, fără validare clinică pentru diagnostic sau stadializarea bolii. Nu compară direct evoluția bolii între persoane.
+Indicele este RMS-ul giroscopului raportat la 30 °/s, limitat la 0–100. Ajută la compararea sesiunilor aceleiași persoane. Nu are validare clinică pentru diagnostic sau stadializare.
 
-## Verificare efectuată
+## USB, numai pentru depanare
 
-Firmware-ul poate fi verificat cu `pio run -e glove`; protocolul, simulatorul, USB/Wi-Fi și alertele au teste Flutter în `Aplicatie_Mobile/test/`. Compilarea și simularea nu confirmă calibrarea, poziționarea sau calitatea semnalului mănușii fizice; acestea necesită verificare cu montajul conectat.
+Prin cablu, mănușa scrie la 115200 baud linii `P <28 cifre hex>` cu același pachet și acceptă `C <cod> <valoare>`. Tastele `o`, `c` și `z` din monitorul serial fac cei trei pași de calibrare.
+
+Puntea `tools/usb_bridge.py` duce aceste linii într-un telefon Android sau în emulator, prin `adb reverse`. Sursa „USB” apare în aplicație doar în versiunile de dezvoltare pentru Android.
+
+## Ce s-a verificat
+
+- Firmware-ul compilează fără avertismente (`pio run -e glove`).
+- Protocolul, legarea prin Bluetooth cu o bibliotecă simulată, puntea USB și alertele au teste automate în `Aplicatie_Mobile/test/`.
+- **Nu** s-a verificat pe mănușa fizică: asocierea, distanța, consumul, calibrarea și calitatea semnalului.

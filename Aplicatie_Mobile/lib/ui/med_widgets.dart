@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../l10n/messages.dart';
+import '../core/fit_words.dart';
 import '../core/theme.dart';
 import '../services/feedback.dart';
 
@@ -102,7 +103,7 @@ class ToggleChip extends StatelessWidget {
                     const SizedBox(width: 4),
                   ],
                   Flexible(
-                    child: Text(
+                    child: FitWords.text(
                       label,
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: fg),
@@ -132,10 +133,28 @@ class FieldLabel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          if (hint != null) Text(hint!, style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+          FitWords.text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          if (hint != null) FitWords.text(hint!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
         ],
       ),
     );
   }
+}
+
+/// Un câmp cu numele scris deasupra. Cititorul de ecran spune numele odată cu câmpul, nu separat.
+class LabeledField extends StatelessWidget {
+  const LabeledField({super.key, required this.label, this.hint, required this.child});
+
+  final String label;
+  final String? hint;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ExcludeSemantics(child: FieldLabel(label, hint: hint)),
+      Semantics(container: true, label: hint == null ? label : '$label, $hint', child: child),
+    ],
+  );
 }

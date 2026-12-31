@@ -1,28 +1,30 @@
 # Plan: aspectul nou al aplicației — autentificare, pacient și medic
 
+> Plan din noiembrie 2026, păstrat pentru istoric. De atunci mănușa se leagă numai prin Bluetooth, iar exemplele merg fără cont. Starea de acum: [README](README.md).
+
 ## Stare (21 noiembrie 2026)
 Toate cele 10 etape (0–9) sunt făcute în cod: `flutter analyze` nu are probleme, iar cele 102 teste automate trec. Aplicația rulează în emulator.
 
 | Etapă | Ce s-a făcut |
 |---|---|
-| 0–4 | machetele, sistemul de design, autentificarea și rolurile, Live cu Wi-Fi, testele ghidate |
+| 0–4 | machetele, sistemul de design, autentificarea și rolurile, Live, testele ghidate |
 | 5 | Istoric pe Zi / Săptămână / Lună, procente, timp peste prag, calendar, PDF |
 | 6 | Remindere: dozele de azi, „Am luat” (cu anulare) / „Amână 10 min” și din notificare, stocul, avertismentul de stoc mic, reminderul de test, notificări la ora exactă |
 | 7 | scanarea rețetei (ML Kit, pe telefon), importul din notițe, „Trimite către Mănușa”, ecranul „Verifică medicamentele” |
 | 8 | medicul: Pacienți (de urmărit, cu motiv), detaliul pacientului (Prezentare / Sesiuni / Medicație, 7 / 30 / 90 de zile), Rapoarte PDF / CSV, rezumatul de luni |
-| 9 | inelul animat (oprit la „Reducere animații”), vibrația la apăsare și ghidarea vocală (Setări › Aspect), două coloane pe tabletă, capturile automate (`flutter test tool/screenshots_test.dart` → `screenshots/`) |
+| 9 | inelul animat (oprit la „Reducere animații”), vibrația la apăsare și ghidarea vocală (Setări › Aspect), două coloane pe tabletă, capturile automate (`flutter test tool/screenshots_test.dart` → `build/screenshots/`) |
 
 **Rămâne de verificat pe telefon** (nu se poate testa automat):
 - un reminder pus peste 2 minute sună și cu ecranul blocat;
 - o rețetă tipărită, fotografiată;
-- mănușa reală prin Wi-Fi, 10 minute;
+- mănușa reală, 10 minute;
 - 20 de atingeri la tapping.
 
 Supabase: planul aprobat e în `PLAN_SUPABASE.md`.
 
 ## Context
 Aplicația merge funcțional: Live, sesiuni, istoric, alerte și date reale de la mănușă prin USB. Arată însă ca un prototip: paleta albastră din machetele vechi, un singur utilizator, 3 file. Acum vrei un aspect profesionist și prietenos, în roz medical, cu autentificare pe tot ecranul și două roluri:
-- **Pacientul**: Live cu alegerea conexiunii (USB, Wi-Fi, Demo) și calibrare; sesiuni cu teste ghidate de tremor și tapping; Istoric pe zi, săptămână și lună, cu procente și pragul; o filă nouă de Remindere, cu medicamente, stoc și scanarea rețetei; Setări.
+- **Pacientul**: Live cu alegerea conexiunii (Bluetooth sau Demo) și calibrare; sesiuni cu teste ghidate de tremor și tapping; Istoric pe zi, săptămână și lună, cu procente și pragul; o filă nouă de Remindere, cu medicamente, stoc și scanarea rețetei; Setări.
 - **Medicul**: pacienții lui, istoricul și graficele lor, exportul rezultatelor, Setări.
 
 Autentificarea e scrisă în cod acum. Supabase sau Firebase vin mai târziu, în spatele acelorași interfețe, deci ecranele nu se refac.
@@ -30,9 +32,9 @@ Autentificarea e scrisă în cod acum. Supabase sau Firebase vin mai târziu, î
 ## Decizii
 | Subiect | Decizie |
 |---|---|
-| Conexiunea fără fir | **Wi-Fi în loc de Bluetooth** (alegerea ta). Pe Live: USB · Wi-Fi · Demo. Codul Bluetooth rămâne în aplicație, ascuns; în firmware se oprește dintr-un comutator. |
+| Conexiunea fără fir | **Bluetooth Low Energy**. USB rămâne doar pentru depanare. |
 | Rolurile | Rolul vine din cont, ca mai târziu în Supabase, nu dintr-un comutator pe ecranul de intrare. |
-| Conturile demo | `pacient@manusa.ro` / `pacient123` (Ion Popescu, 68 de ani) și `medic@manusa.ro` / `medic123` (Dr. Andreea Pavel, neurolog). Se schimbă dintr-un singur fișier. |
+| Conturile demo | Un pacient (Ion Popescu, 68 de ani) și un medic (Dr. Andreea Pavel, neurolog), pe telefon, fără parolă și fără server. |
 | Pacienții medicului | 4 pacienți fictivi, plus Ion Popescu cu datele reale de pe telefon: o sesiune făcută ca pacient apare imediat la medic. |
 | Scanarea rețetei | Pe telefon, fără internet (Google ML Kit). Nimic nu se salvează fără ecranul de verificare. |
 | Graficele | Extind graficele desenate deja în cod (`features/history/charts.dart`, `features/live/sparkline.dart`), fără bibliotecă nouă. |
@@ -78,7 +80,7 @@ Butoane de minimum 64 dp; text de minimum 18; fără glisări sau apăsări lung
 | `PeriodBars` | bare pe ore sau zile, cu pragul punctat | Istoric, Medic |
 | `MonthHeatmap` | calendarul lunii, fiecare zi colorată după indice | Istoric (Lună), Medic |
 | `MetricTile` + `DeltaBadge` | cifră mare + „▼ 12 % · mai bine” | Istoric, rezultate, Medic |
-| `ChoiceTiles` | plăci mari cu iconiță (USB, Wi-Fi, Demo) | Live, Setări, prima pornire |
+| `ChoiceTiles` | plăci mari cu iconiță (Bluetooth, Demo) | Live, Setări, prima pornire |
 | `StepperField` | `−` valoare `+`, fără tastatură | prag, doză, stoc |
 | `DoseTile`, `StockBar` | rândul unei doze cu „Am luat”; bara stocului cu zilele rămase | Remindere |
 | `PatientCard` | inițiale, mini-grafic, indice, tendință, aderență | Medic |
@@ -142,7 +144,7 @@ Medic, bara de jos: Pacienți · Rapoarte · Setări
 │ Bună, Ion                   (IP) │
 │ sâmbătă, 21 noiembrie            │
 │ ┌ MĂNUȘA ──────── ● conectată ─┐ │
-│ │ [  USB  ] [ Wi-Fi ] [ Demo ] │ │
+│ │ [  Bluetooth  ] [   Demo   ] │ │
 │ │ [ Calibrează mănușa      › ] │ │
 │ └──────────────────────────────┘ │
 │ [ ►     Pornește o sesiune     ] │
@@ -163,7 +165,7 @@ Medic, bara de jos: Pacienți · Rapoarte · Setări
 └──────────────────────────────────┘
 ```
 - Sus: salutul cu numele și data; avatarul duce la Profil. În Demo apare banda „DATE SIMULATE”.
-- **Cardul Mănușa**: starea conexiunii, plăcile USB / Wi-Fi / Demo, butonul „Calibrează mănușa” (cu data ultimei calibrări), bateria sau „USB”. Dacă pe Wi-Fi nu e găsită nicio mănușă, cardul arată „Caută mănușa”.
+- **Cardul Mănușa**: starea conexiunii, plăcile Bluetooth / Demo, butonul „Calibrează mănușa” (cu data ultimei calibrări), bateria. Dacă nu e găsită nicio mănușă, cardul arată „Caută mănușa”.
 - **„Pornește o sesiune”** e butonul mare cu degradeu. În timpul unei înregistrări devine „Înregistrare în curs · 04:12” și te duce înapoi la ea.
 - **Tremor**: inelul cu indicele și cuvântul, frecvența în Hz, graficul ultimelor 30 s cu pragul tău. Zona de peste prag e colorată.
 - **Degete**: mâna desenată, valorile și graficul ultimelor 30 s pentru degetele calibrate (acum F1 și F2).
@@ -312,7 +314,7 @@ Medic, bara de jos: Pacienți · Rapoarte · Setări
 
 ### 3.6 Setări
 - **Profil**: nume, e-mail, „Medicul meu: Dr. Andreea Pavel”, codul de pacient (pentru legarea de medic, cu Supabase).
-- **Mănușa**: sursa datelor (USB / Wi-Fi / Demo), adresa Wi-Fi și „Pune mănușa pe Wi-Fi”, calibrarea, testul de vibrație.
+- **Mănușa**: sursa datelor (Bluetooth / Demo) și calibrarea.
 - **Alerte**: pragul (`−`/`+`), vibrația la alertă.
 - **Notificări**: medicamente, teste, stoc, alerte de tremor; cu câte zile înainte anunță stocul.
 - **Aspect**: tema (Sistem / Deschisă / Întunecată), vibrația la apăsare, ghidarea vocală în teste.
@@ -400,19 +402,7 @@ abstract class AuthRepository {
 - `test_results`: testul, rezultatul principal, măsurătorile (JSON), traseul tapping-ului la 10 valori pe secundă;
 - `medications`, `intakes` (dozele programate și ce s-a întâmplat cu ele), `stock_events` (cumpărat / luat), `reminders`.
 
-**Wi-Fi**
-- *Firmware* (`src/glove.cpp`):
-  - mănușa intră în rețeaua de acasă sau în hotspotul telefonului, deci merge și în afara casei; datele rețelei rămân salvate în ea;
-  - un server TCP pe portul 8765 vorbește exact ca puntea USB (`P <hex>`, `C <cod> <valoare>`);
-  - răspunde la căutare pe UDP 8766, cu numele și adresa;
-  - își scrie adresa IP pe USB;
-  - Bluetooth trece în spatele unui comutator `GLOVE_BLE` din `platformio.ini`, oprit, ceea ce eliberează memorie.
-- *Rețeaua mănușii se setează* cu comanda `W <rețea>;<parolă>` trimisă pe USB, din monitorul serial sau din aplicație (Setări › Mănușa › Pune mănușa pe Wi-Fi, cât timp mănușa e pe USB). Puntea `tools/usb_bridge.py` lasă să treacă și liniile `W`.
-- *Aplicația*:
-  - `UsbGlove` (`data/usb_glove.dart`) devine `TcpGlove`, cu adresă configurabilă: USB = 127.0.0.1, Wi-Fi = adresa mănușii;
-  - `WifiFinder` trimite „MANUSA?” în rețea și listează răspunsurile; adresa se poate scrie și de mână;
-  - `DataSource.wifi` se adaugă la sfârșitul enum-ului din `data/settings_store.dart`, ca setările salvate să rămână valide; cine avea Bluetooth salvat trece pe Wi-Fi;
-  - ecranul Conectare (`features/connect/`) are secțiunile USB, Wi-Fi și Demo; partea de Bluetooth e ascunsă.
+**Legătura cu mănușa**: descrisă în [HARDWARE.md](../docs/HARDWARE.md).
 
 **Testele**
 - Detectorul de tapping (`features/tests/tapping_detector.dart`) citește arătătorul (F2), sau degetul mare dacă arătătorul nu e calibrat. Pragurile lui se adaptează la mâna ta. Numără închiderile și calculează ritmul, amplitudinea, regularitatea și oboseala. La 10 pachete pe secundă numără sigur până la vreo 4 atingeri pe secundă, cât fac majoritatea pacienților.
@@ -441,7 +431,7 @@ lib/features/medications/  medication_detail_screen.dart, scan_screen.dart, impo
                            review_medications_screen.dart
 lib/features/doctor/       patients_screen.dart, patient_detail_screen.dart, reports_screen.dart,
                            doctor_settings_screen.dart
-lib/data/                  tcp_glove.dart, wifi_finder.dart, prescription_parser.dart,
+lib/data/                  ble_glove.dart, usb_glove.dart, prescription_parser.dart,
                            medication_repository.dart, clinic_repository.dart, demo_clinic.dart
 ```
 Se refac: `core/theme.dart`, `core/widgets.dart`, `core/strings.dart` (toate textele noi stau aici), `app.dart`, `features/live/`, `features/history/`, `features/settings/`, `features/connect/`, `features/onboarding/`, `data/settings_store.dart` și `services/export_service.dart` (raport pe perioadă și pentru mai mulți pacienți).
@@ -475,10 +465,9 @@ Fiecare etapă se încheie cu o aplicație care merge. La final îți dau mesaju
 - Ecranul de pornire, autentificarea, `AuthGate`, cadrul pacientului (4 file) și al medicului (3 file; filele noi arată deocamdată o stare goală), „Ieși din cont”. Prima pornire (avertisment, notificări, mănușă) se mută după autentificare.
 - *Tu verifici:* contul de pacient duce în aplicația pacientului, cel de medic în aplicația medicului; o parolă greșită dă un mesaj clar; după repornire rămâi autentificat.
 
-**Etapa 3 · Live nou și Wi-Fi**
+**Etapa 3 · Live nou**
 - Cardul Mănușa, inelul tremorului, graficul live cu pragul, mâna desenată și graficul degetelor.
-- Pentru Wi-Fi: `TcpGlove`, căutarea în rețea, adresa scrisă de mână, setarea rețelei din aplicație, plus firmware-ul cu Wi-Fi și Bluetooth oprit.
-- *Tu verifici:* cu cablul USB folosit doar pentru curent, mănușa trimite prin Wi-Fi aceleași valori ca prin USB, 10 minute fără întrerupere. În emulator merge cu adresa scrisă de mână.
+- *Tu verifici:* mănușa trimite aceleași valori ca prin USB, 10 minute fără întrerupere.
 
 **Etapa 4 · Sesiuni cu teste ghidate**
 - Alegerea testului, pașii (numărătoare, semnale, ilustrații), tapping-ul cu mănușa și pe ecran, rezultatul cu comparația față de data trecută. Plus baza de date v2 și scenariile simulatorului.
@@ -513,11 +502,6 @@ Fiecare etapă se încheie cu o aplicație care merge. La final îți dau mesaju
 
 ## Riscuri
 - **Notificările programate**: Android 14 cere permisiunea „Alarme și mementouri”, iar unele telefoane (Xiaomi, Samsung) opresc aplicațiile în fundal. Aplicația explică pe un ecran ce trebuie permis.
-- **Wi-Fi**:
-  - consumă mai mult decât Bluetooth, ceea ce contează când apare bateria (Etapa 4 din planul mare); Bluetooth se poate reporni din comutator;
-  - mănușa și telefonul trebuie să fie în aceeași rețea;
-  - serverul mănușii nu are parolă, deci nu se folosește pe rețele publice;
-  - în emulator, căutarea nu primește răspuns (rețeaua emulatorului e izolată), așa că adresa se scrie de mână.
 - **Scanarea**: textul tipărit se citește bine, scrisul de mână prost. De aceea ecranul de verificare e obligatoriu.
 - **Tapping la 10 pachete pe secundă**: dacă la teste se pierd atingeri la viteză mare, firmware-ul trimite 20 de pachete pe secundă în timpul testului. E o schimbare mică.
 - **Parolele scrise în cod** sunt doar pentru demonstrație și dispar cu Supabase. În conturile demo nu se pun date reale de pacienți.
@@ -535,11 +519,10 @@ Fiecare etapă se încheie cu o aplicație care merge. La final îți dau mesaju
   - sumele pe Zi / Săptămână / Lună și procentele;
   - migrarea bazei de la v1 la v2;
   - desenarea fiecărui ecran nou pe ambele teme și la 130 %.
-- Pe mănușa reală: 10 minute prin Wi-Fi fără întreruperi și tapping numărat corect.
+- Pe mănușa reală: 10 minute fără întreruperi și tapping numărat corect.
 - Capturi automate ale tuturor ecranelor, pentru verificarea aspectului (Etapa 9).
 
 ## După aprobare
 1. Salvez planul în `Aplicatie_Mobile/PLAN_INTERFATA.md`; planul vechi rămâne în `PLAN.md`.
 2. Fac machetele (Etapa 0) și ți le trimit.
-3. Actualizez ghidul pentru Solo cu trecerea la Wi-Fi.
-4. Codul începe după ce validezi machetele, etapă cu etapă.
+3. Codul începe după ce validezi machetele, etapă cu etapă.

@@ -11,6 +11,7 @@ import '../../data/clinic_repository.dart';
 import '../../state/clinic_providers.dart';
 import '../../ui/ui.dart';
 import '../settings/account_widgets.dart';
+import '../report_preview_screen.dart';
 import 'doctor_export.dart';
 import 'doctor_prefs.dart';
 
@@ -35,11 +36,17 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final picked = all.where((p) => _chosen.contains(p.id)).toList();
     if (picked.isEmpty) return;
     setState(() => _busy = true);
+    final options = ExportOptions(days: _days, pdf: _pdf, charts: _charts, sessions: _sessions, meds: _meds);
     try {
-      final n = await exportPatients(ref, picked, ExportOptions(days: _days, pdf: _pdf, charts: _charts, sessions: _sessions, meds: _meds));
-      showMessage(n == 1 ? tr('Raportul e gata de trimis.') : tr('{0} rapoarte gata de trimis.', [n]));
-    } catch (e) {
-      showMessage(tr('Nu am putut face rapoartele: {0}', [e]));
+      // Un singur PDF se vede întâi pe ecran; mai multe fișiere pleacă direct în meniul de partajare.
+      if (_pdf && picked.length == 1) {
+        final report = await patientReport(ref, picked.single, options);
+        if (mounted) await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReportPreviewScreen(report: report)));
+      } else {
+        await exportPatients(ref, picked, options);
+      }
+    } catch (_) {
+      showMessage(tr('Nu am putut face rapoartele. Verifică internetul și încearcă din nou.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -65,17 +72,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
-        Text(tr(S.tabReports), style: Theme.of(context).textTheme.headlineMedium),
+        PageTitle(tr(S.tabReports)),
         Text(
           tr('Un fișier pentru fiecare pacient, trimis din telefon (e-mail, WhatsApp, Drive).'),
           style: TextStyle(fontSize: 15, color: AppColors.textMuted),
         ),
         label(tr('Pacienții')),
         if (asyncPatients.isLoading && patients.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(32),
-            child: Center(child: CircularProgressIndicator()),
-          )
+          const SkeletonCard(lines: 4)
         else if (asyncPatients.hasError && patients.isEmpty)
           AppCard(
             child: EmptyState(
@@ -124,7 +128,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             children: [
               SwitchRow(
                 title: tr('Grafice'),
-                subtitle: tr('indicele cu pragul'),
+                subtitle: tr('tremor, degete, teste, medicamente'),
                 value: _charts,
                 onChanged: (v) => setState(() => _charts = v),
               ),
@@ -135,8 +139,10 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
         ],
         const SizedBox(height: 22),
         GradientButton(
-          label: validCount == 0 ? tr('Alege cel puțin un pacient') : tr('Generează și trimite ({0})', [validCount]),
-          icon: Symbols.send_rounded,
+          label: validCount == 0
+              ? tr('Alege cel puțin un pacient')
+              : (_pdf && validCount == 1 ? tr('Vezi raportul') : tr('Generează și trimite ({0})', [validCount])),
+          icon: _pdf && validCount == 1 ? Symbols.preview_rounded : Symbols.send_rounded,
           onPressed: validCount == 0 || _busy ? null : () => _go(patients),
         ),
         if (_busy)
@@ -166,7 +172,7 @@ class _CheckRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 60),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 6, 8, 6),
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 8, 6),
             child: Row(
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 12)],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/messages.dart';
+import '../core/fit_words.dart';
 import '../core/theme.dart';
 
 /// Diferența față de perioada anterioară: săgeată + procent + cuvânt („▼ 12 % · mai bine”).
@@ -19,7 +20,7 @@ class DeltaBadge extends StatelessWidget {
     final bg = better == null ? AppColors.track : (better ? AppColors.okBg : AppColors.badBg);
     final fg = better == null ? AppColors.textMuted : (better ? AppColors.okFg : AppColors.badFg);
     final word = better == null ? tr('la fel') : (better ? tr('mai bine') : tr('mai rău'));
-    final text = percent == 0 ? '0 %' : '${percent.abs()} %';
+    final text = percent == 0 ? '0\u00A0%' : '${percent.abs()}\u00A0%';
     return Semantics(
       label: percent == 0
           ? tr('la fel ca înainte')
@@ -33,9 +34,11 @@ class DeltaBadge extends StatelessWidget {
           children: [
             if (percent != 0) Icon(percent < 0 ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 16, color: fg),
             const SizedBox(width: 2),
-            Text(
-              showWord && percent != 0 ? '$text · $word' : text,
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
+            Flexible(
+              child: FitWords.text(
+                showWord && percent != 0 ? '$text · $word' : text,
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
+              ),
             ),
           ],
         ),
@@ -68,7 +71,7 @@ class MetricTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
+          FitWords.text(
             label,
             style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textMuted),
           ),
@@ -78,7 +81,7 @@ class MetricTile extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(
+              FitWords.text(
                 value,
                 style: TextStyle(
                   fontSize: 28,
@@ -93,7 +96,7 @@ class MetricTile extends StatelessWidget {
           ),
           if (sub != null) ...[
             const SizedBox(height: 4),
-            Text(sub!, style: TextStyle(fontSize: 14, color: AppColors.textMuted, height: 1.3)),
+            FitWords.text(sub!, style: TextStyle(fontSize: 14, color: AppColors.textMuted, height: 1.3)),
           ],
         ],
       ),
@@ -167,12 +170,18 @@ class EmptyState extends StatelessWidget {
             child: Icon(icon, size: 42, color: AppColors.accentDark),
           ),
           const SizedBox(height: 14),
-          Text(
+          FitWords.text(
             text,
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 18, height: 1.4, color: AppColors.textMuted),
           ),
-          if (actionLabel != null) ...[const SizedBox(height: 14), OutlinedButton(onPressed: onAction, child: Text(actionLabel!))],
+          if (actionLabel != null) ...[
+            const SizedBox(height: 14),
+            OutlinedButton(
+              onPressed: onAction,
+              child: FitWords.text(actionLabel!, textAlign: TextAlign.center),
+            ),
+          ],
         ],
       ),
     );

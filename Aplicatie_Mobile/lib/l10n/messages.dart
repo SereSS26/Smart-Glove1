@@ -52,6 +52,10 @@ String tr(String message, [List<Object?> args = const []]) {
   return template.replaceAllMapped(_argument, (match) => '${args[int.parse(match[1]!)]}');
 }
 
+/// Un nume cu litere latine (o persoană, un medicament) urmat de un număr. În arabă, semnul invizibil de la capăt
+/// ține numărul lângă cuvântul de după el; altfel „1 comprimat” s-ar rupe de o parte și de alta a numelui.
+String latin(String name) => UiMessages.language == 'ar' ? '$name\u200F' : name;
+
 typedef MessageLookup = String Function(String message, [List<Object?> args]);
 
 /// Registers the widget with Flutter's locale, including constant child widgets.

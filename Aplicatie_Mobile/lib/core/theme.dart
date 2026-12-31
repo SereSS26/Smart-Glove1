@@ -187,15 +187,28 @@ abstract final class AppColors {
   static Color get snackFg => _p.snackFg;
   static Color get snackAction => _p.snackAction;
 
+  /// Textul de pe butoanele roșii.
+  static Color get onDanger => isDark ? AppPalette.dark.onAccent : Colors.white;
+
+  /// A doua linie de pe grafice; se deosebește de roz și pentru cine nu vede bine culorile.
+  static Color get chartBlue => isDark ? const Color(0xFF7FB4F0) : const Color(0xFF2F6DB5);
+
   /// Degetele pe grafic: mare și arătător în două nuanțe de roz, ca să se deosebească.
   static Color get fingerBar => _p.accent;
 
   /// Portocaliul pentru „se conectează” și „fără date”.
   static Color get amber => _p.mod;
 
-  /// Degradeul butonului principal și al antetelor.
+  /// Degradeul butonului principal și al antetelor. Textul de pe el e mereu alb, pe ambele teme.
   static LinearGradient get gradient =>
       LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_p.gradientStart, _p.gradientEnd]);
+
+  /// Degradeul butonului roșu, tot cu text alb.
+  static const dangerGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFFD62B38), Color(0xFFA81B26)],
+  );
 }
 
 /// Umbrele moi, aerisite, pe tema deschisă. Pe tema întunecată cartonașele au doar margine fină.
@@ -253,11 +266,10 @@ enum Severity {
   };
 
   /// Praguri provizorii pe indicele 0–100; se reglează după testele cu voluntari (Etapa 5).
-  static Severity fromIndex(int index) {
-    if (index < 30) return mild;
-    if (index <= 60) return moderate;
-    return strong;
-  }
+  static const moderateFrom = 30;
+  static const strongFrom = 61;
+
+  static Severity fromIndex(int index) => index < moderateFrom ? mild : (index < strongFrom ? moderate : strong);
 }
 
 /// Dimensiuni minime gândite pentru o mână care tremură.
@@ -320,7 +332,14 @@ ThemeData buildTheme(Brightness brightness) {
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSizes.radius)),
-      titleTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 22, fontWeight: FontWeight.w800, color: p.text),
+      titleTextStyle: TextStyle(
+        fontFamily: font,
+        fontFamilyFallback: fallback,
+        fontSize: 22,
+        height: 1.25,
+        fontWeight: FontWeight.w800,
+        color: p.text,
+      ),
       contentTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 18, height: 1.35, color: p.text),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -341,6 +360,7 @@ ThemeData buildTheme(Brightness brightness) {
       fillColor: p.surfaceRaised,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       hintStyle: TextStyle(color: p.textMuted),
+      hintMaxLines: 3,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide(color: p.border, width: 1.4),

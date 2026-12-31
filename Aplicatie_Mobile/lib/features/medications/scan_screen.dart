@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -61,7 +62,11 @@ class _ScanScreenState extends State<ScanScreen> {
                   : tr('Este nevoie de permisiunea pentru cameră ca să fotografiezi cutia, codul QR sau rețeta.');
             });
             if (status.isPermanentlyDenied) {
-              showMessage(tr('Deschide Setările telefonului pentru a permite camera.'), actionLabel: tr('Setări'), onAction: openAppSettings);
+              showMessage(
+                tr('Deschide Setările telefonului pentru a permite camera.'),
+                actionLabel: tr('Setări'),
+                onAction: openAppSettings,
+              );
             }
           }
           return;
@@ -137,7 +142,8 @@ class _ScanScreenState extends State<ScanScreen> {
       if (mounted) setState(() => _error = tr('Nu am putut citi poza. Încearcă una mai clară sau introdu textul manual.'));
       return;
     } finally {
-      if (kIsWeb) releaseImagePath(path);
+      // Poza trimisă din altă aplicație e ștearsă de cine a primit-o.
+      if (path != widget.imagePath) unawaited(discardPhoto(path).catchError((_) {}));
       if (mounted) setState(() => _reading = false);
     }
     if (!mounted) return;

@@ -7,14 +7,18 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/adaptive_row.dart';
 import '../../core/format.dart';
 import '../../core/glove_source.dart';
 import '../../core/strings.dart';
 import '../../core/tests.dart';
+import '../../core/fit_words.dart';
 import '../../core/theme.dart';
+import '../../core/leave_guard.dart';
 import '../../core/widgets.dart';
 import '../../data/medications.dart';
 import '../../data/motor_state.dart';
+import '../../state/motor_state_provider.dart';
 import '../../state/providers.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
@@ -57,74 +61,78 @@ class _MotorStateQuickCard extends ConsumerWidget {
                   decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(999)),
                   child: Text(
                     '${todayLatest.kind.shortLabel} · ${Fmt.time(todayLatest.at)}',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.accentDark),
                   ),
                 ),
             ],
           ),
           const SizedBox(height: 10),
-          Row(
-            children: [
-              for (final (i, opt) in [
-                (MotorStateKind.on, Symbols.check_circle_rounded, AppColors.okBg, AppColors.okFg, AppColors.ok),
-                (MotorStateKind.off, Symbols.pause_circle_rounded, AppColors.warningBg, AppColors.warningFg, AppColors.amber),
-                (MotorStateKind.dyskinesia, Symbols.waves_rounded, AppColors.accentSoft, AppColors.accentDark, AppColors.accent),
-              ].indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(
-                  child: Builder(
-                    builder: (_) {
-                      final selected = todayLatest?.kind == opt.$1;
-                      return Material(
-                        color: selected ? opt.$3 : AppColors.surfaceRaised,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                          side: BorderSide(color: selected ? opt.$5 : AppColors.border, width: selected ? 1.8 : 1),
-                        ),
-                        clipBehavior: Clip.antiAlias,
-                        child: InkWell(
-                          onTap: () => log(opt.$1),
-                          child: ConstrainedBox(
-                            constraints: const BoxConstraints(minHeight: 74),
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(opt.$2, size: 24, color: selected ? opt.$4 : opt.$5),
-                                  const SizedBox(height: 5),
-                                  FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      opt.$1.shortLabel,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w800,
-                                        color: selected ? opt.$4 : AppColors.text,
+          // Plăcile au aceeași înălțime, și cea fără ON / OFF.
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (i, opt) in [
+                  (MotorStateKind.on, Symbols.check_circle_rounded, AppColors.okBg, AppColors.okFg, AppColors.ok),
+                  (MotorStateKind.off, Symbols.pause_circle_rounded, AppColors.warningBg, AppColors.warningFg, AppColors.amber),
+                  (MotorStateKind.dyskinesia, Symbols.waves_rounded, AppColors.accentSoft, AppColors.accentDark, AppColors.accent),
+                ].indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(
+                    child: Builder(
+                      builder: (_) {
+                        final selected = todayLatest?.kind == opt.$1;
+                        return Material(
+                          color: selected ? opt.$3 : AppColors.surfaceRaised,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(color: selected ? opt.$5 : AppColors.border, width: selected ? 1.8 : 1),
+                          ),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => log(opt.$1),
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(minHeight: 74),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Icon(opt.$2, size: 24, color: selected ? opt.$4 : opt.$5),
+                                    const SizedBox(height: 5),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        opt.$1.shortLabel,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w800,
+                                          color: selected ? opt.$4 : AppColors.text,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  if (opt.$1.tag.isNotEmpty)
-                                    Text(
-                                      opt.$1.tag,
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w800,
-                                        color: selected ? opt.$4 : AppColors.textMuted,
+                                    if (opt.$1.tag.isNotEmpty)
+                                      Text(
+                                        opt.$1.tag,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                          color: selected ? opt.$4 : AppColors.textMuted,
+                                        ),
                                       ),
-                                    ),
-                                ],
+                                  ],
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                        );
+                      },
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
         ],
       ),
@@ -145,27 +153,18 @@ class _QuickScanBar extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final sideBySide = constraints.maxWidth >= 320 && textScale <= 1.25;
-        final btnStyle = OutlinedButton.styleFrom(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        );
+        final btnStyle = OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12));
         final qrBtn = OutlinedButton.icon(
           onPressed: onScanCode,
           style: btnStyle,
           icon: const Icon(Symbols.qr_code_scanner_rounded, size: 22),
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(tr('Scanează'), maxLines: 1, softWrap: false),
-          ),
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Scanează'), maxLines: 1, softWrap: false)),
         );
         final photoBtn = OutlinedButton.icon(
           onPressed: onScanPhoto,
           style: btnStyle,
           icon: const Icon(Symbols.photo_camera_rounded, size: 22),
-          label: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(tr('Poză rețetă'), maxLines: 1, softWrap: false),
-          ),
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text(tr('Poză rețetă'), maxLines: 1, softWrap: false)),
         );
         if (sideBySide) {
           return Row(
@@ -176,10 +175,7 @@ class _QuickScanBar extends StatelessWidget {
             ],
           );
         }
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [qrBtn, const SizedBox(height: 10), photoBtn],
-        );
+        return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [qrBtn, const SizedBox(height: 10), photoBtn]);
       },
     );
   }
@@ -229,25 +225,25 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
     return ListView(
       padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
       children: [
-        Row(
-          children: [
-            Expanded(child: Text(tr(S.tabReminders), style: Theme.of(context).textTheme.headlineMedium)),
-            FilledButton.tonalIcon(
-              onPressed: _add,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size(48, 48),
-                backgroundColor: AppColors.accentSoft,
-                foregroundColor: AppColors.accentDark,
-              ),
-              icon: const Icon(Symbols.add_rounded),
-              label: Text(tr('Adaugă'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        AdaptiveRow(
+          side: FilledButton.tonalIcon(
+            onPressed: _add,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(48, 48),
+              backgroundColor: AppColors.accentSoft,
+              foregroundColor: AppColors.accentDark,
             ),
-          ],
+            icon: const Icon(Symbols.add_rounded),
+            label: Text(tr('Adaugă'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          ),
+          child: PageTitle(tr(S.tabReminders)),
         ),
         const SizedBox(height: 12),
         _QuickScanBar(
-          onScanCode: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ScanScreen(target: ScanTarget.package))),
-          onScanPhoto: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ScanScreen(target: ScanTarget.prescription))),
+          onScanCode: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ScanScreen(target: ScanTarget.package))),
+          onScanPhoto: () =>
+              Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ScanScreen(target: ScanTarget.prescription))),
         ),
         const SizedBox(height: 12),
         if (kIsWeb) ...[
@@ -277,14 +273,9 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
         ],
         ...async.when(
           data: (d) => _content(d),
-          loading: () => [
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          ],
-          error: (e, _) => [
-            AppCard(child: Text(tr('Nu am putut citi reminderele: {0}', [e]))),
+          loading: () => const [SkeletonCard(), SizedBox(height: 12), SkeletonCard(lines: 4)],
+          error: (_, _) => [
+            ErrorCard(message: tr('Nu am putut citi reminderele.'), onRetry: () => ref.read(remindersActionsProvider).refresh()),
           ],
         ),
       ],
@@ -389,7 +380,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
     final m = e.med!;
     await ref.read(remindersActionsProvider).markTaken(m, e.at);
     showMessage(
-      tr('Am notat: {0}, {1}.', [m.title, Fmt.time(DateTime.now())]),
+      tr('Am notat: {0}, {1}.', [latin(m.title), Fmt.time(DateTime.now())]),
       actionLabel: tr('Anulează'),
       onAction: () => ref.read(remindersActionsProvider).undo(m, e.at),
     );
@@ -401,26 +392,20 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
   }
 
   Future<void> _confirmUndo(PlanEntry e) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Anulezi bifa?')),
-        content: Text(tr('{0} de la {1} redevine nebifat, iar doza se pune înapoi în stoc.', [e.med!.title, e.time])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Nu'))),
-          TextButton(onPressed: () => Navigator.pop(c, true), child: Text(tr('Da, anulează'))),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: tr('Anulezi bifa?'),
+      body: tr('{0} de la {1} redevine nebifat, iar doza se pune înapoi în stoc.', [e.med!.title, e.time]),
+      confirmLabel: tr('Da, anulează'),
+      cancelLabel: tr('Nu'),
     );
-    if (ok == true) await ref.read(remindersActionsProvider).undo(e.med!, e.at);
+    if (ok) await ref.read(remindersActionsProvider).undo(e.med!, e.at);
   }
 
   void _startTest() {
-    final connected = ref.read(connectionProvider).value == GloveConnection.connected && !ref.read(liveProvider).stale;
+    final connected = ref.read(connectionProvider) == GloveConnection.connected && !ref.read(liveProvider).stale;
     Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => connected ? const TestRunnerScreen(tests: TestKind.assessment) : const TestPickerScreen(),
-      ),
+      MaterialPageRoute<void>(builder: (_) => connected ? const TestRunnerScreen(tests: TestKind.assessment) : const TestPickerScreen()),
     );
   }
 
@@ -499,35 +484,39 @@ class _LowStockBanner extends StatelessWidget {
     final tr = translationsOf(context);
     final days = med.daysLeft!.floor();
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+      padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 12),
       decoration: BoxDecoration(
         color: AppColors.warningBg,
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppColors.warningBorder),
       ),
-      child: Row(
-        children: [
-          Icon(Symbols.inventory_2_rounded, color: AppColors.warningFg, fill: 1),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              days <= 0
-                  ? tr('S-a terminat {0}.', [med.title])
-                  : tr('Mai ai {0} pentru {1}.', [
-                      med.title,
-                      days == 1 ? tr('o zi') : tr('{0} zile', [days]),
-                    ]),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg),
-            ),
+      child: AdaptiveRow(
+        minChildWidth: 170,
+        spacing: 0,
+        side: TextButton(
+          onPressed: onBuy,
+          child: Text(
+            tr('Am cumpărat'),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.warningFg),
           ),
-          TextButton(
-            onPressed: onBuy,
-            child: Text(
-              tr('Am cumpărat'),
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.warningFg),
+        ),
+        child: Row(
+          children: [
+            Icon(Symbols.inventory_2_rounded, color: AppColors.warningFg, fill: 1),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FitWords.text(
+                days <= 0
+                    ? tr('S-a terminat {0}.', [med.title])
+                    : tr('Mai ai {0} pentru {1}.', [
+                        med.title,
+                        days == 1 ? tr('o zi') : tr('{0} zile', [days]),
+                      ]),
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -564,7 +553,7 @@ class _PlanRow extends StatelessWidget {
       PlanStatus.missed => (Symbols.error_rounded, AppColors.bad, true),
       PlanStatus.passed => (Symbols.check_rounded, AppColors.textMuted, false),
     };
-    final title = m != null ? '${m.title} · ${m.doseShort}' : e.reminder!.title;
+    final title = m != null ? '${latin(m.title)} · ${m.doseShort}' : e.reminder!.title;
     final sub = switch (e.status) {
       PlanStatus.done when m != null => tr('luat la {0}', [Fmt.time(e.doneAt ?? e.at)]),
       PlanStatus.done => tr('făcut azi'),
@@ -577,76 +566,83 @@ class _PlanRow extends StatelessWidget {
       _ => m?.note.isNotEmpty == true ? m!.note : null,
     };
     final muted = e.finished || e.status == PlanStatus.passed;
-    final row = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 62,
-            child: Text(
-              e.time,
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
-                fontFeatures: tabular,
-                color: muted ? AppColors.textMuted : AppColors.text,
+    // Coloana orei crește cu textul; cu text mare, ora stă deasupra, iar titlul și butoanele au toată lățimea.
+    final timeWidth = MediaQuery.textScalerOf(context).scale(62);
+    final largeText = timeWidth > 80;
+    final buttonsPadding = EdgeInsetsDirectional.only(start: largeText ? 0 : timeWidth, bottom: 12);
+    final time = Text(
+      e.time,
+      style: TextStyle(
+        fontSize: 18,
+        fontWeight: FontWeight.w800,
+        fontFeatures: tabular,
+        color: muted ? AppColors.textMuted : AppColors.text,
+      ),
+    );
+    final status = Icon(icon, size: 24, color: color, fill: fill ? 1 : 0);
+    final details = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            if (m != null) ...[
+              Container(
+                width: 10,
+                height: 10,
+                decoration: BoxDecoration(color: m.swatch, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 6),
+            ] else
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: 6),
+                child: Icon(e.isTest ? Symbols.ecg_heart_rounded : Symbols.notifications_rounded, size: 18, color: AppColors.textMuted),
+              ),
+            Expanded(
+              child: FitWords.text(
+                title,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.w800,
+                  color: muted ? AppColors.textMuted : AppColors.text,
+                  decoration: e.status == PlanStatus.skipped ? TextDecoration.lineThrough : null,
+                ),
               ),
             ),
-          ),
-          Icon(icon, size: 24, color: color, fill: fill ? 1 : 0),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    if (m != null) ...[
-                      Container(
-                        width: 10,
-                        height: 10,
-                        decoration: BoxDecoration(color: m.swatch, shape: BoxShape.circle),
-                      ),
-                      const SizedBox(width: 6),
-                    ] else
-                      Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: Icon(
-                          e.isTest ? Symbols.ecg_heart_rounded : Symbols.notifications_rounded,
-                          size: 18,
-                          color: AppColors.textMuted,
-                        ),
-                      ),
-                    Expanded(
-                      child: Text(
-                        title,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                          color: muted ? AppColors.textMuted : AppColors.text,
-                          decoration: e.status == PlanStatus.skipped ? TextDecoration.lineThrough : null,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (sub != null)
-                  Text(
-                    sub,
-                    style: TextStyle(
-                      fontSize: 15,
-                      color: e.status == PlanStatus.missed
-                          ? AppColors.bad
-                          : (e.status == PlanStatus.due ? AppColors.accentDark : AppColors.textMuted),
-                      fontWeight: e.status == PlanStatus.due ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-              ],
+          ],
+        ),
+        if (sub != null)
+          FitWords.text(
+            sub,
+            style: TextStyle(
+              fontSize: 15,
+              color: e.status == PlanStatus.missed
+                  ? AppColors.bad
+                  : (e.status == PlanStatus.due ? AppColors.accentDark : AppColors.textMuted),
+              fontWeight: e.status == PlanStatus.due ? FontWeight.w700 : FontWeight.w400,
             ),
           ),
-        ],
-      ),
+      ],
+    );
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: largeText
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(children: [status, const SizedBox(width: 10), time]),
+                const SizedBox(height: 4),
+                details,
+              ],
+            )
+          : Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: timeWidth, child: time),
+                status,
+                const SizedBox(width: 10),
+                Expanded(child: details),
+              ],
+            ),
     );
     final actionable = e.status == PlanStatus.due || e.status == PlanStatus.snoozed || e.status == PlanStatus.missed;
     return Column(
@@ -661,7 +657,7 @@ class _PlanRow extends StatelessWidget {
           row,
         if (actionable && m != null)
           Padding(
-            padding: const EdgeInsets.only(left: 62, bottom: 12),
+            padding: buttonsPadding,
             child: e.status == PlanStatus.missed
                 ? Wrap(
                     spacing: 8,
@@ -694,7 +690,7 @@ class _PlanRow extends StatelessWidget {
           ),
         if (actionable && e.isTest)
           Padding(
-            padding: const EdgeInsets.only(left: 62, bottom: 12),
+            padding: buttonsPadding,
             child: GradientButton(label: tr('Fă testul'), icon: Symbols.play_arrow_rounded, height: 56, onPressed: onTest),
           ),
       ],
@@ -728,7 +724,7 @@ class _MedCard extends StatelessWidget {
             onTap: onOpen,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(AppSizes.radius)),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 8, 8),
+              padding: const EdgeInsetsDirectional.fromSTEB(14, 14, 8, 8),
               child: Row(
                 children: [
                   PillAvatar(color: m.swatch),
@@ -737,7 +733,7 @@ class _MedCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(m.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        FitWords.text(m.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                         Text(
                           tr('{0} · {1} {2}/zi · {3}', [
                             m.doseShort,
@@ -766,22 +762,20 @@ class _MedCard extends StatelessWidget {
               child: StockBar(fraction: m.stockFraction, low: m.lowStock),
             ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 6, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    m.hasStock ? tr('{0} buc.{1}', [Fmt.stock(m.stock), left]) : tr('Stoc necompletat'),
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.bad : AppColors.textMuted),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: m.hasStock ? onBuy : onOpen,
-                  style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
-                  icon: const Icon(Symbols.add_shopping_cart_rounded, size: 20),
-                  label: Text(m.hasStock ? tr('Am cumpărat') : tr('Adaugă stoc')),
-                ),
-              ],
+            padding: const EdgeInsetsDirectional.fromSTEB(14, 4, 6, 6),
+            child: AdaptiveRow(
+              minChildWidth: 140,
+              spacing: 0,
+              side: TextButton.icon(
+                onPressed: m.hasStock ? onBuy : onOpen,
+                style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
+                icon: const Icon(Symbols.add_shopping_cart_rounded, size: 20),
+                label: Text(m.hasStock ? tr('Am cumpărat') : tr('Adaugă stoc')),
+              ),
+              child: FitWords.text(
+                m.hasStock ? tr('{0} buc.{1}', [Fmt.stock(m.stock), left]) : tr('Stoc necompletat'),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.bad : AppColors.textMuted),
+              ),
             ),
           ),
         ],
@@ -804,25 +798,30 @@ class _ReminderRow extends ConsumerWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
-            child: Row(
-              children: [
-                Icon(r.kind == ReminderKind.test ? Symbols.ecg_heart_rounded : Symbols.notifications_rounded, color: AppColors.accentDark),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(r.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      Text('${r.time} · ${r.daysLabel}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                    ],
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 10, 8),
+            child: AdaptiveRow(
+              side: Switch(
+                value: r.enabled,
+                onChanged: (v) => ref.read(remindersActionsProvider).saveReminder(r.copyWith(enabled: v)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    r.kind == ReminderKind.test ? Symbols.ecg_heart_rounded : Symbols.notifications_rounded,
+                    color: AppColors.accentDark,
                   ),
-                ),
-                Switch(
-                  value: r.enabled,
-                  onChanged: (v) => ref.read(remindersActionsProvider).saveReminder(r.copyWith(enabled: v)),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        FitWords.text(r.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        FitWords.text('${r.time} · ${r.daysLabel}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

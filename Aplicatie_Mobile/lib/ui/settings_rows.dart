@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/fit_words.dart';
 import '../core/theme.dart';
 
 /// Grup de rânduri într-un cartonaș, cu linii subțiri între ele (Setări).
@@ -50,7 +51,7 @@ class NavRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 64),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 12, 8),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
           child: Row(
             children: [
               if (icon != null) ...[
@@ -67,11 +68,11 @@ class NavRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
+                    FitWords.text(
                       title,
                       style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color),
                     ),
-                    if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                    if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                   ],
                 ),
               ),
@@ -101,7 +102,7 @@ class SwitchRow extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 10, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 10, 8),
             child: Row(
               children: [
                 Expanded(
@@ -109,8 +110,8 @@ class SwitchRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                      FitWords.text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                     ],
                   ),
                 ),

@@ -79,12 +79,13 @@ abstract final class SpiralAnalyzer {
     final durationSec = durationMs / 1000.0;
     if (durationSec < 0.8) return null;
 
-    // 1. Conversie în coordonate polare + desfășurare continuă a unghiului θ.
+    // 1. Conversie în coordonate polare și unghiul total parcurs.
     final radii = <double>[];
     final thetas = <double>[];
     final times = <double>[];
     double? prevRawAngle;
-    var unwrapped = 0.0;
+    var turned = 0.0;
+    var turnedInside = 0.0;
 
     for (final s in samples) {
       final dx = s.position.dx - center.dx;
@@ -92,23 +93,26 @@ abstract final class SpiralAnalyzer {
       final r = math.sqrt(dx * dx + dy * dy);
       var rawAngle = math.atan2(dy, dx);
       if (rawAngle < 0) rawAngle += 2 * math.pi;
-      if (prevRawAngle == null) {
-        unwrapped = rawAngle;
-      } else {
-        var delta = rawAngle - prevRawAngle;
-        if (delta > math.pi) delta -= 2 * math.pi;
-        if (delta < -math.pi) delta += 2 * math.pi;
-        unwrapped += delta;
+      // Lângă centru, un tremur de câțiva pixeli întoarce unghiul cu jumătate de tură. Rotirea se numără
+      // de unde linia iese de acolo; partea dinăuntru e cât are spirala ideală până la aceeași rază.
+      if (r >= maxRadius * 0.12) {
+        if (prevRawAngle == null) {
+          if (radii.isNotEmpty) turnedInside = maxTheta * r / maxRadius;
+        } else {
+          var delta = rawAngle - prevRawAngle;
+          if (delta > math.pi) delta -= 2 * math.pi;
+          if (delta < -math.pi) delta += 2 * math.pi;
+          turned += delta;
+        }
+        prevRawAngle = rawAngle;
       }
-      prevRawAngle = rawAngle;
       radii.add(r);
-      thetas.add(unwrapped);
+      thetas.add(rawAngle);
       times.add((s.timeMs - samples.first.timeMs) / 1000.0);
     }
 
-    // Asigurăm sens pozitiv al spiralei (suportă atât desenare în sens orar cât și invers, dar preferă direcția ideală).
-    final thetaSpan = (thetas.last - thetas.first).abs();
-    final coveragePct = (thetaSpan / maxTheta * 100.0).clamp(0.0, 100.0);
+    // Sensul desenului nu contează.
+    final coveragePct = ((turned.abs() + turnedInside) / maxTheta * 100.0).clamp(0.0, 100.0);
     if (coveragePct < 20.0) return null;
 
     // 2. Eroarea radială față de r_ideal(θ) = maxRadius · θ / maxTheta (pe cel mai apropiat braț al spiralei).
@@ -116,11 +120,11 @@ abstract final class SpiralAnalyzer {
     final absErrors = <double>[];
     for (var i = 0; i < radii.length; i++) {
       final r = radii[i];
-      final normAngle = ((thetas[i] % (2 * math.pi)) + 2 * math.pi) % (2 * math.pi);
-      // Căutăm cel mai apropiat braț al spiralei (tura k = 0, 1, 2) pentru unghiul curent.
-      var bestResidual = double.infinity;
+      // Căutăm cel mai apropiat braț al spiralei (tura k = 0, 1, 2) pentru unghiul curent. Spirala pornește
+      // din centru, deci niciun punct nu e mai departe de ea decât raza lui.
+      var bestResidual = r;
       for (var turn = 0; turn <= 3; turn++) {
-        final candTheta = normAngle + turn * 2 * math.pi;
+        final candTheta = thetas[i] + turn * 2 * math.pi;
         if (candTheta > maxTheta + 0.5) continue;
         final idealR = maxRadius * (candTheta / maxTheta);
         final diff = r - idealR;

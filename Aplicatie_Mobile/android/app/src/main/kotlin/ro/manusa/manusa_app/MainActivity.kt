@@ -1,9 +1,12 @@
 package ro.manusa.manusa_app
 
+import android.content.ActivityNotFoundException
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -40,6 +43,18 @@ class MainActivity : FlutterFragmentActivity() {
                 }
             }
         }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "ro.manusa/system").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "openBluetooth" -> open(Settings.ACTION_BLUETOOTH_SETTINGS, result)
+                "openLocation" -> open(Settings.ACTION_LOCATION_SOURCE_SETTINGS, result)
+                "hideInRecents" -> {
+                    if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
         reader.execute {
             val cutoff = System.currentTimeMillis() - 24 * 60 * 60 * 1000L
             inboxDir.listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
@@ -57,6 +72,15 @@ class MainActivity : FlutterFragmentActivity() {
         super.onDestroy()
     }
 
+    private fun open(page: String, result: MethodChannel.Result) {
+        try {
+            startActivity(Intent(page))
+            result.success(null)
+        } catch (_: ActivityNotFoundException) {
+            result.error("not_found", null, null)
+        }
+    }
+
     private fun receive(incoming: Intent?) {
         if (incoming?.action != Intent.ACTION_SEND) return
         reader.execute {
@@ -72,7 +96,8 @@ class MainActivity : FlutterFragmentActivity() {
         if (intent?.action != Intent.ACTION_SEND) return null
         val type = intent.type ?: return null
         if (type.startsWith("text/")) {
-            val text = intent.getStringExtra(Intent.EXTRA_TEXT) ?: return null
+            // O rețetă are câteva rânduri; un text uriaș ar bloca aplicația.
+            val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.take(MAX_TEXT) ?: return null
             return mapOf("text" to text)
         }
         if (type.startsWith("image/")) {
@@ -96,7 +121,7 @@ class MainActivity : FlutterFragmentActivity() {
                             val count = input.read(buffer)
                             if (count < 0) break
                             total += count
-                            require(total <= 32L * 1024 * 1024)
+                            require(total <= MAX_IMAGE)
                             output.write(buffer, 0, count)
                         }
                     }
@@ -108,5 +133,10 @@ class MainActivity : FlutterFragmentActivity() {
             }
         }
         return null
+    }
+
+    private companion object {
+        const val MAX_TEXT = 20_000
+        const val MAX_IMAGE = 32L * 1024 * 1024
     }
 }

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../core/fit_words.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
 import '../data/db/models.dart';
@@ -60,9 +61,7 @@ class DailyCorrelationData {
       sums[h] = (sums[h] ?? 0) + s.index;
       counts[h] = (counts[h] ?? 0) + 1;
     }
-    final hourly = <int, double>{
-      for (final h in sums.keys) h: sums[h]! / counts[h]!,
-    };
+    final hourly = <int, double>{for (final h in sums.keys) h: sums[h]! / counts[h]!};
 
     // Deduplicăm orele dozelor luate în ferestre de 30 min pentru un grafic aerisit.
     final doseBuckets = <int, double>{};
@@ -114,23 +113,13 @@ class DailyCorrelationData {
       }
     }
 
-    return DailyCorrelationData(
-      hourlyTremor: hourly,
-      doseHours: doses,
-      stateMarkers: markers,
-      threshold: threshold,
-      insight: insight,
-    );
+    return DailyCorrelationData(hourlyTremor: hourly, doseHours: doses, stateMarkers: markers, threshold: threshold, insight: insight);
   }
 }
 
 /// Grafic zilnic (06:00–22:00) ce corelează tremorul din mănușă, dozele luate și stările ON/OFF.
 class MedicationTimelineCard extends StatelessWidget {
-  const MedicationTimelineCard({
-    super.key,
-    required this.data,
-    this.embedded = false,
-  });
+  const MedicationTimelineCard({super.key, required this.data, this.embedded = false});
 
   final DailyCorrelationData data;
 
@@ -142,10 +131,7 @@ class MedicationTimelineCard extends StatelessWidget {
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          tr('Corelație zilnică (06:00–22:00)'),
-          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-        ),
+        FitWords.text(tr('Corelație zilnică (06:00–22:00)'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         SizedBox(
           height: 168,
@@ -164,19 +150,16 @@ class MedicationTimelineCard extends StatelessWidget {
           children: [
             _LegendDot(color: AppColors.accent, label: tr('Tremor')),
             _LegendLine(color: AppColors.accentDark, label: tr('Doză luată')),
-            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.on))
-              _LegendDot(color: AppColors.ok, label: tr('ON')),
-            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.off))
-              _LegendDot(color: AppColors.bad, label: tr('OFF')),
-            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.dyskinesia))
-              _LegendDot(color: AppColors.mod, label: tr('Mișcări')),
+            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.on)) _LegendDot(color: AppColors.ok, label: tr('ON')),
+            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.off)) _LegendDot(color: AppColors.bad, label: tr('OFF')),
+            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.dyskinesia)) _LegendDot(color: AppColors.mod, label: tr('Mișcări')),
           ],
         ),
         if (data.insight != null) ...[
           const SizedBox(height: 8),
           Text(
             data.insight!,
-            style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textMuted, height: 1.35),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textMuted, height: 1.35),
           ),
         ],
       ],
@@ -194,17 +177,22 @@ class _LegendDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-          ),
-          const SizedBox(width: 5),
-          Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 9,
+        height: 9,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 5),
+      Flexible(
+        child: FitWords.text(
+          label,
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+        ),
+      ),
+    ],
+  );
 }
 
 class _LegendLine extends StatelessWidget {
@@ -214,17 +202,22 @@ class _LegendLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 3,
-            height: 11,
-            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
-          ),
-          const SizedBox(width: 5),
-          Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted)),
-        ],
-      );
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 3,
+        height: 11,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+      ),
+      const SizedBox(width: 5),
+      Flexible(
+        child: FitWords.text(
+          label,
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+        ),
+      ),
+    ],
+  );
 }
 
 class _TimelinePainter extends CustomPainter {
@@ -245,9 +238,10 @@ class _TimelinePainter extends CustomPainter {
     final chartBottom = topPad + chartH;
 
     double xForHour(double hour) {
-      final frac = ((hour - DailyCorrelationData.startHour) /
-              (DailyCorrelationData.endHour - DailyCorrelationData.startHour))
-          .clamp(0.0, 1.0);
+      final frac = ((hour - DailyCorrelationData.startHour) / (DailyCorrelationData.endHour - DailyCorrelationData.startHour)).clamp(
+        0.0,
+        1.0,
+      );
       return leftPad + frac * chartW;
     }
 
@@ -263,7 +257,7 @@ class _TimelinePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${v.round()}',
-          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+          style: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -314,10 +308,7 @@ class _TimelinePainter extends CustomPainter {
             ..shader = LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [
-                AppColors.accent.withValues(alpha: 0.26),
-                AppColors.accent.withValues(alpha: 0.02),
-              ],
+              colors: [AppColors.accent.withValues(alpha: 0.26), AppColors.accent.withValues(alpha: 0.02)],
             ).createShader(Rect.fromLTRB(leftPad, topPad, chartRight, chartBottom)),
         );
         canvas.drawPath(
@@ -359,7 +350,7 @@ class _TimelinePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${h.toString().padLeft(2, '0')}:00',
-          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+          style: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

@@ -26,20 +26,16 @@ PeriodRange rangeFor(Period p, int offset, DateTime now) {
     case Period.day:
       final d = DateTime(today.year, today.month, today.day - offset);
       final label = offset == 0
-          ? tr('Azi · {0} {1}', [d.day, Fmt.months[d.month - 1]])
-          : (offset == 1 ? tr('Ieri · {0} {1}', [d.day, Fmt.months[d.month - 1]]) : Fmt.weekdayDate(d));
+          ? tr('Azi · {0}', [Fmt.dayMonth(d)])
+          : (offset == 1 ? tr('Ieri · {0}', [Fmt.dayMonth(d)]) : Fmt.weekdayDate(d));
       return PeriodRange(d, DateTime(d.year, d.month, d.day + 1), label);
     case Period.week:
       final monday = DateTime(today.year, today.month, today.day - (today.weekday - 1) - 7 * offset);
       final sunday = DateTime(monday.year, monday.month, monday.day + 6);
-      final label = monday.month == sunday.month
-          ? '${monday.day} – ${sunday.day} ${Fmt.months[sunday.month - 1]}'
-          : '${monday.day} ${Fmt.months[monday.month - 1]} – ${sunday.day} ${Fmt.months[sunday.month - 1]}';
-      return PeriodRange(monday, DateTime(monday.year, monday.month, monday.day + 7), label);
+      return PeriodRange(monday, DateTime(monday.year, monday.month, monday.day + 7), Fmt.dayRange(monday, sunday));
     case Period.month:
       final m = DateTime(today.year, today.month - offset);
-      final name = Fmt.months[m.month - 1];
-      return PeriodRange(m, DateTime(m.year, m.month + 1), '${name[0].toUpperCase()}${name.substring(1)} ${m.year}');
+      return PeriodRange(m, DateTime(m.year, m.month + 1), Fmt.monthYear(m));
   }
 }
 

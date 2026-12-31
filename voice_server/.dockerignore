@@ -1,9 +1,7 @@
-.venv*
-__pycache__/
-*.pyc
-.DS_Store
-train.py
-download_dataset.py
-inspect_dataset.py
-test_api.py
-start_mac.sh
+*
+!requirements.txt
+!app.py
+!features.py
+!scoring.py
+!security.py
+!artifacts/model_meta.json

@@ -1,6 +1,6 @@
 # Smart Glove — aplicația mobilă
 
-Aplicația Flutter pentru Android, iOS și web primește date de la mănușă (ESP32 + MPU6050 + **2 senzori flex: mare și arătător**, fără motor), înregistrează sesiuni și pregătește rapoarte pentru medic. Are autentificare Supabase și interfețe separate pacient/medic. [Încearcă versiunea web](https://seress26.github.io/Smart-Glove1/), cu senzori simulați. [Scanează un medicament sau încearcă demonstrația](../README.md).
+Aplicația Flutter pentru Android, iOS și web primește date de la mănușă prin Bluetooth (ESP32 + MPU6050 + **2 senzori flex: mare și arătător**, fără motor), înregistrează sesiuni și teste și pregătește rapoarte pentru medic. Are autentificare Supabase și interfețe separate pentru pacient și medic. [Încearcă versiunea web](https://seress26.github.io/Smart-Glove1/), cu senzori simulați. [Scanează un medicament sau încearcă demonstrația](../README.md).
 
 ## Limba interfeței
 
@@ -22,21 +22,34 @@ flutter build apk --release
 flutter run --dart-define-from-file=config/supabase.json
 flutter build apk --release --dart-define-from-file=config/supabase.json
 ```
-Configurația publică Supabase este și valoare implicită în aplicație. Pentru rulare complet locală, folosește `--dart-define=SUPABASE_OFF=true`; testele obișnuite dezactivează automat backendul. Planul inițial: [PLAN_SUPABASE.md](PLAN_SUPABASE.md). Migrările bazei stau în `supabase/migrations/`.
+Configurația publică Supabase este și valoare implicită în aplicație. Pentru rulare complet locală, folosește `--dart-define=SUPABASE_OFF=true`; testele obișnuite dezactivează automat backendul. Migrările bazei, verificarea medicilor și testele ei: [supabase/README.md](supabase/README.md).
+
+**Fără cont:** pe ecranul de autentificare alege rolul, apoi **Vezi un exemplu**. Se deschide un pacient sau un medic fictiv. Totul rămâne pe telefon.
 
 ```sh
-# Verificare reală, fără scrieri în tabelele clinice:
-flutter test tool/auth_live_readonly_test.dart --dart-define-from-file=config/supabase.json --reporter expanded
 # Browser / GitHub Pages:
 flutter build web --release --no-wasm-dry-run --no-web-resources-cdn --base-href /Smart-Glove1/ --dart-define-from-file=config/supabase.json
 # iOS (verificare compilare; pentru instalare este necesară semnare Apple):
 flutter build ios --release --no-codesign --dart-define-from-file=config/supabase.json
 ```
 
+## Verificări
+
 ```sh
-# Profilare reproductibilă: CPU pe 90 zile și rebuilduri Live la 10 Hz
-flutter test tool/performance_profile_test.dart --reporter expanded
+flutter analyze
+flutter test                                   # logica, ecranele, așezarea pe mai multe mărimi și limbi
+flutter test tool/screenshots_test.dart        # capturi ale tuturor ecranelor, în build/screenshots/
+flutter test tool/accessibility_preview_test.dart   # contrast, ținte de atingere, etichete pentru cititorul de ecran
+flutter test tool/performance_profile_test.dart     # CPU pe 90 de zile și redesenările de pe Live
 ```
+
+Capturile se pot face în orice limbă, mărime și temă; comenzile sunt la începutul fișierului. Dovada că datele pacienților sunt separate și verificarea proiectului live: [DEPLOYMENT.md](../docs/DEPLOYMENT.md#dovada-că-datele-sunt-separate).
+
+## Traduceri
+
+Textul românesc este cheia: `tr('Adaugă {0}', [nume])`. Traducerile stau în `assets/l10n/`, câte un fișier pentru fiecare limbă, cu aceleași chei. `test/language_test.dart` găsește textele netraduse.
+
+Fonturile pentru chineză și japoneză conțin doar caracterele folosite. După ce schimbi o traducere în aceste limbi, refă-le cu `python3 tool/subset_fonts.py FOLDERUL_CU_FONTURI_NOTO`.
 
 Instrucțiuni complete și limite pe platforme: [DEPLOYMENT.md](../docs/DEPLOYMENT.md).
 
@@ -49,15 +62,17 @@ APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se
 | Folder | Ce conține |
 |---|---|
 | `lib/core/` | contractul hardware, pachetul Live (14 octeți, 2 senzori + 3 sloturi rezervate), tema, textele, formatările |
-| `lib/data/` | mănușa simulată, mănușa BLE, baza de date locală, setările, datele demo |
+| `lib/data/` | mănușa Bluetooth și cea simulată, baza de date locală, sincronizarea, setările, exemplele fictive |
 | `lib/state/` | starea aplicației (Riverpod): conexiunea, datele live, sesiunea, alertele |
-| `lib/services/` | regula de alertă, notificările, exportul PDF/CSV |
-| `lib/features/` | ecranele: prima pornire, Live, Sesiune, Istoric, Detaliu, Conectare, Calibrare, Setări |
-| `test/` | testele automate |
+| `lib/services/` | regula de alertă, notificările, analiza vocii și a spiralei, exportul PDF/CSV |
+| `lib/auth/` | conturile, verificarea medicilor, exemplele fără cont |
+| `lib/ui/` | piesele de interfață folosite pe mai multe ecrane |
+| `lib/features/` | ecranele pacientului și ale medicului |
+| `test/`, `tool/` | testele automate; verificările și uneltele pornite de mână |
 
 ## Mănușa reală
 
-Firmware-ul principal se află în `../src/glove.cpp`, mediul PlatformIO `glove`. Aplicațiile native caută mănușa prin Wi-Fi. Telefonul și mănușa trebuie să fie în aceeași rețea. În Setări alege **Wi-Fi**, caută mănușa și pornește calibrarea. Măsurătorile sunt transmise la 10 Hz. Pentru probe pe Android există și o punte USB. [Montaj, configurarea rețelei și protocol](../docs/HARDWARE.md)
+Firmware-ul se află în `../src/glove.cpp`, mediul PlatformIO `glove`. Aplicația instalată pe telefon caută mănușa prin Bluetooth: **Setări → Mănușa → Caută mănușa**, apoi calibrarea. Măsurătorile sosesc de 10 ori pe secundă. În browser merg doar senzorii simulați. [Montaj, legare și protocol](../docs/HARDWARE.md)
 
 ## De știut
 

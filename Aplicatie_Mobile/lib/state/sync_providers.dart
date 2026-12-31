@@ -9,6 +9,7 @@ import '../core/backend.dart';
 import '../core/format.dart';
 import '../data/sync/remote_store.dart';
 import '../data/sync/sync_service.dart';
+import 'motor_state_provider.dart';
 import 'providers.dart';
 import 'reminder_providers.dart';
 
@@ -63,9 +64,10 @@ class SyncController extends Notifier<SyncStatus> {
       _generation++;
       _debounce?.cancel();
     });
-    if (!Backend.enabled || user == null || user.isDoctor) return const SyncStatus();
+    if (!Backend.enabled || user == null || !user.isPatient || user.isDemo) return const SyncStatus();
     ref.listen(historyProvider, (_, _) => schedule());
     ref.listen(medsVersionProvider, (_, _) => schedule());
+    ref.listen(motorStateProvider, (_, _) => schedule());
     ref.listen(settingsProvider.select((s) => s.alertThreshold), (_, _) => schedule());
     Future(syncNow);
     return const SyncStatus(enabled: true);

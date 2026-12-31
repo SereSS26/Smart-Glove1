@@ -69,8 +69,23 @@ class BiometricUnlockedNotifier extends Notifier<bool> {
   @override
   bool build() => false;
 
-  void unlock() => state = true;
+  void unlock() {
+    state = true;
+    ref.read(sessionTimedOutProvider.notifier).clear();
+  }
+
   void lock() => state = false;
 }
+
+/// Sesiunea medicului a stat prea mult în fundal: cere deblocarea telefonului înainte de a arăta ceva.
+class SessionTimedOut extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void expire() => state = true;
+  void clear() => state = false;
+}
+
+final sessionTimedOutProvider = NotifierProvider<SessionTimedOut, bool>(SessionTimedOut.new);
 
 final biometricUnlockedProvider = NotifierProvider<BiometricUnlockedNotifier, bool>(BiometricUnlockedNotifier.new);

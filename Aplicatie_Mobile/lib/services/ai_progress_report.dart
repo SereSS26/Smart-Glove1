@@ -4,11 +4,14 @@ import '../core/theme.dart';
 import '../data/db/models.dart';
 import '../data/motor_state.dart';
 import '../l10n/messages.dart';
+import 'voice/voice_analysis.dart';
+import 'voice/voice_measures.dart';
+import 'voice/voice_texts.dart';
 
 /// Direcția generală a progresului față de sesiunile anterioare.
 enum ProgressTrend { improved, stable, elevated, baseline }
 
-/// Raport AI orientativ de progres post-sesiune, bazat strict pe măsurătorile reale ale pacientului.
+/// Raport automat de după o sesiune: reguli fixe aplicate măsurătorilor pacientului, fără model de limbaj.
 /// Nu inventează cifre, nu pune diagnostice și nu recomandă modificarea tratamentului.
 class AiProgressReport {
   const AiProgressReport({
@@ -74,15 +77,15 @@ abstract final class AiProgressReportGenerator {
       if (kind.isSpiral) spiralResult = r;
     }
 
-    // Indicele curent al sesiunii: media testelor de tremor, scorul vocal, spirala sau media sesiunii libere.
+    if (voiceResult != null && tremorResults.isEmpty) return _voiceReport(ctx, voiceResult);
+
+    // Indicele curent al sesiunii: media testelor de tremor, spirala sau media sesiunii libere.
     final double? currentScore = tremorResults.isNotEmpty
         ? tremorResults.map((r) => r.value).reduce((a, b) => a + b) / tremorResults.length
-        : (voiceResult != null
-              ? voiceResult.value
-              : (spiralResult != null ? spiralResult.value : ctx.session?.avgIndex.toDouble()));
+        : (spiralResult?.value ?? (tappingResults.isEmpty ? ctx.session?.avgIndex.toDouble() : null));
 
     // Media istorică comparabilă (pe aceleași tipuri de teste, sau pe ultimele sesiuni anterioare).
-    final double? baselineScore = _baselineScore(ctx, tremorResults, voiceResult, spiralResult);
+    final double? baselineScore = _baselineScore(ctx, tremorResults, spiralResult);
     final int? scoreDeltaPct = _percentChange(currentScore, baselineScore);
 
     // Dacă sesiunea conține doar tapping, progresul se măsoară prin viteza de atingere (mai mare = mai bine).
@@ -112,13 +115,6 @@ abstract final class AiProgressReportGenerator {
       trend = ProgressTrend.baseline;
     }
 
-    final headline = switch (trend) {
-      ProgressTrend.improved => tr('Evoluție pozitivă față de media ta recentă'),
-      ProgressTrend.stable => tr('Rezultat stabil față de sesiunile anterioare'),
-      ProgressTrend.elevated => tr('Valori ușor mai crescute față de media ta'),
-      ProgressTrend.baseline => tr('Linie de bază stabilită pentru urmărire'),
-    };
-
     final summary = _buildSummary(
       ctx: ctx,
       currentScore: currentScore,
@@ -126,36 +122,80 @@ abstract final class AiProgressReportGenerator {
       scoreDeltaPct: scoreDeltaPct,
       primaryTap: primaryTap,
       tapDeltaPct: tapDeltaPct,
-      voiceResult: voiceResult,
     );
 
-    final highlights = _buildHighlights(
-      ctx: ctx,
-      tremorResults: tremorResults,
-      tappingResults: tappingResults,
-      voiceResult: voiceResult,
-      currentScore: currentScore,
-    );
+    final highlights = _buildHighlights(ctx: ctx, tremorResults: tremorResults, tappingResults: tappingResults, currentScore: currentScore);
 
     final guidance = _buildGuidance(ctx: ctx, trend: trend, currentScore: currentScore);
 
-    return AiProgressReport(
+    return _report(ctx, trend: trend, summary: summary, highlights: highlights, guidance: guidance);
+  }
+
+  static AiProgressReport _report(
+    AiSessionContext ctx, {
+    required ProgressTrend trend,
+    required String summary,
+    required List<String> highlights,
+    required String guidance,
+  }) => AiProgressReport(
+    trend: trend,
+    headline: switch (trend) {
+      ProgressTrend.improved => tr('Evoluție pozitivă față de media ta recentă'),
+      ProgressTrend.stable => tr('Rezultat stabil față de sesiunile anterioare'),
+      ProgressTrend.elevated => tr('Valori ușor mai crescute față de media ta'),
+      ProgressTrend.baseline => tr('Linie de bază stabilită pentru urmărire'),
+    },
+    summary: summary,
+    highlights: highlights,
+    guidance: guidance,
+    disclaimer: tr(
+      'Raport orientativ generat automat din măsurătorile tale. Nu reprezintă diagnostic medical și nu înlocuiește sfatul medicului.',
+    ),
+    simulated: ctx.simulated,
+  );
+
+  /// Vocea are scara ei. Două înregistrări la rând diferă și fără motiv, deci contează doar o
+  /// schimbare mai mare decât atât, în puncte, nu în procente.
+  static AiProgressReport _voiceReport(AiSessionContext ctx, TestResultRecord voice) {
+    final index = voice.value.round();
+    final band = VoiceBand.of(index).label;
+    final comparable = VoiceAnalysis.isComparable(voice.metrics);
+    final usual = comparable ? ctx.previousTestAverages[TestKind.voice]?.round() : null;
+    final change = usual == null ? 0 : index - usual;
+    final noticeable = usual != null && change.abs() > VoiceScale.noticeableChange(usual);
+    final trend = usual == null
+        ? ProgressTrend.baseline
+        : (!noticeable ? ProgressTrend.stable : (change < 0 ? ProgressTrend.improved : ProgressTrend.elevated));
+    return _report(
+      ctx,
       trend: trend,
-      headline: headline,
-      summary: summary,
-      highlights: highlights,
-      guidance: guidance,
-      disclaimer: tr('Raport orientativ generat automat din măsurătorile tale. Nu reprezintă diagnostic medical și nu înlocuiește sfatul medicului.'),
-      simulated: ctx.simulated,
+      summary: switch (trend) {
+        _ when !comparable => tr('Testul vocal a fost măsurat cu metoda veche și nu se compară cu cele noi.'),
+        ProgressTrend.baseline => tr('Indicele vocal este {0} ({1}). Testele următoare arată dacă se schimbă.', [index, band]),
+        ProgressTrend.stable => tr('Indicele vocal este {0} ({1}), ca de obicei pentru tine (media recentă: {2}).', [index, band, usual]),
+        ProgressTrend.improved => tr('Indicele vocal este {0} ({1}), cu {2} puncte sub media ta recentă ({3}).', [
+          index,
+          band,
+          -change,
+          usual,
+        ]),
+        ProgressTrend.elevated => tr('Indicele vocal este {0} ({1}), cu {2} puncte peste media ta recentă ({3}).', [
+          index,
+          band,
+          change,
+          usual,
+        ]),
+      },
+      highlights: [
+        voiceSummary(voice.metrics),
+        if (ctx.tookMeds == false) tr('Ai notat că nu ai luat încă doza de azi — acest lucru poate influența valorile măsurate.'),
+        if (ctx.simulated) tr('Sesiunea a folosit date simulate (mod demonstrativ).'),
+      ],
+      guidance: _buildGuidance(ctx: ctx, trend: trend, currentScore: null),
     );
   }
 
-  static double? _baselineScore(
-    AiSessionContext ctx,
-    List<TestResultRecord> tremorResults,
-    TestResultRecord? voiceResult,
-    TestResultRecord? spiralResult,
-  ) {
+  static double? _baselineScore(AiSessionContext ctx, List<TestResultRecord> tremorResults, TestResultRecord? spiralResult) {
     if (tremorResults.isNotEmpty) {
       final prevVals = <double>[];
       for (final r in tremorResults) {
@@ -167,15 +207,9 @@ abstract final class AiProgressReportGenerator {
         return prevVals.reduce((a, b) => a + b) / prevVals.length;
       }
     }
-    if (voiceResult != null) {
-      final avg = ctx.previousTestAverages[TestKind.voice];
-      if (avg != null) return avg;
-    }
-    if (spiralResult != null) {
-      final avg = ctx.previousTestAverages[TestKind.spiral];
-      if (avg != null) return avg;
-    }
-    final comparable = ctx.previousSessions.where((s) => s.avgIndex > 0).take(7).toList();
+    if (spiralResult != null) return ctx.previousTestAverages[TestKind.spiral];
+    // Vocea, spirala și tapping-ul au scările lor: nu intră în media tremorului mâinii.
+    final comparable = ctx.previousSessions.where((s) => s.avgIndex > 0 && (s.test?.isTremor ?? true)).take(7).toList();
     if (comparable.isEmpty) return null;
     return comparable.map((s) => s.avgIndex.toDouble()).reduce((a, b) => a + b) / comparable.length;
   }
@@ -192,37 +226,7 @@ abstract final class AiProgressReportGenerator {
     required int? scoreDeltaPct,
     required TestResultRecord? primaryTap,
     required int? tapDeltaPct,
-    required TestResultRecord? voiceResult,
   }) {
-    if (voiceResult != null) {
-      final idx = voiceResult.value.round();
-      final sev = Severity.fromIndex(idx).label;
-      if (scoreDeltaPct != null && baselineScore != null) {
-        if (scoreDeltaPct <= -_stableBandPct) {
-          return tr('Indicele vocal este {0} ({1}), cu {2} % mai bun decât media ta anterioară ({3}).', [
-            idx,
-            sev,
-            scoreDeltaPct.abs(),
-            baselineScore.round(),
-          ]);
-        }
-        if (scoreDeltaPct >= _stableBandPct) {
-          return tr('Indicele vocal este {0} ({1}), cu {2} % mai ridicat decât media ta anterioară ({3}).', [
-            idx,
-            sev,
-            scoreDeltaPct.abs(),
-            baselineScore.round(),
-          ]);
-        }
-        return tr('Indicele vocal este {0} ({1}), la un nivel apropiat de media ta anterioară ({2}).', [
-          idx,
-          sev,
-          baselineScore.round(),
-        ]);
-      }
-      return tr('Indicele vocal măsurat este {0} ({1}). Următoarele teste vor arăta automat evoluția față de acest reper.', [idx, sev]);
-    }
-
     if (currentScore != null) {
       final idx = currentScore.round();
       final sev = Severity.fromIndex(idx).label;
@@ -243,11 +247,7 @@ abstract final class AiProgressReportGenerator {
             baselineScore.round(),
           ]);
         }
-        return tr('Indicele mediu de tremor este {0} ({1}), consecvent cu media ta recentă ({2}).', [
-          idx,
-          sev,
-          baselineScore.round(),
-        ]);
+        return tr('Indicele mediu de tremor este {0} ({1}), consecvent cu media ta recentă ({2}).', [idx, sev, baselineScore.round()]);
       }
       return tr('Indicele mediu de tremor este {0} ({1}). Această sesiune devine reperul tău pentru comparațiile următoare.', [idx, sev]);
     }
@@ -269,7 +269,6 @@ abstract final class AiProgressReportGenerator {
     required AiSessionContext ctx,
     required List<TestResultRecord> tremorResults,
     required List<TestResultRecord> tappingResults,
-    required TestResultRecord? voiceResult,
     required double? currentScore,
   }) {
     final items = <String>[];
@@ -325,18 +324,7 @@ abstract final class AiProgressReportGenerator {
       }
     }
 
-    // 4. Detalii vocale relevante.
-    if (voiceResult != null) {
-      final trHz = (voiceResult.metrics['vocal_tremor_hz'] ?? 0).toDouble();
-      final hnr = (voiceResult.metrics['hnr_db'] ?? 0).toDouble();
-      if (trHz >= 3.0 && trHz <= 8.0) {
-        items.add(tr('S-a observat o modulație vocală în jurul a {0} Hz (claritate HNR {1} dB).', [Fmt.hz(trHz), hnr.toStringAsFixed(1)]));
-      } else if (hnr > 0) {
-        items.add(tr('Claritatea armonică a vocii (HNR) este {0} dB.', [hnr.toStringAsFixed(1)]));
-      }
-    }
-
-    // 5. Context medicație / aderență / stări ON-OFF.
+    // 4. Context medicație / aderență / stări ON-OFF.
     if (ctx.tookMeds == false) {
       items.add(tr('Ai notat că nu ai luat încă doza de azi — acest lucru poate influența valorile măsurate.'));
     } else if (ctx.motorSummary != null && !ctx.motorSummary!.isEmpty && items.length < 3) {
@@ -353,13 +341,9 @@ abstract final class AiProgressReportGenerator {
     return items.take(3).toList();
   }
 
-  static String _buildGuidance({
-    required AiSessionContext ctx,
-    required ProgressTrend trend,
-    required double? currentScore,
-  }) {
+  static String _buildGuidance({required AiSessionContext ctx, required ProgressTrend trend, required double? currentScore}) {
     if (ctx.simulated) {
-      return tr('Conectează mănușa prin Wi-Fi pentru a urmări evoluția ta reală de la o zi la alta.');
+      return tr('Conectează mănușa prin Bluetooth ca să urmărești evoluția ta reală de la o zi la alta.');
     }
     if (trend == ProgressTrend.elevated || (currentScore != null && currentScore > ctx.threshold)) {
       return tr('Dacă aceste valori mai ridicate se repetă câteva zile la rând, trimite raportul din Istoric medicului tău.');

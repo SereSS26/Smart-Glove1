@@ -1,22 +1,17 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:manusa_app/auth/auth.dart';
 import 'package:manusa_app/core/theme.dart';
 import 'package:manusa_app/features/auth/login_screen.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:manusa_app/ui/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'helpers.dart';
+
 void main() {
-  setUpAll(() async {
-    final loader = FontLoader('Atkinson');
-    for (final weight in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-      loader.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$weight.ttf'));
-    }
-    await loader.load();
-  });
+  setUpAll(loadFonts);
 
   Future<void> pumpSmall(WidgetTester tester, Widget child, {double scale = 2}) async {
     tester.view.physicalSize = const Size(320, 740);
@@ -86,6 +81,26 @@ void main() {
     await tester.pumpWidget(const SizedBox());
   });
 
+  testWidgets('textul butonului principal e alb pe ambele teme, și pe roșu', (tester) async {
+    addTearDown(() => AppColors.use(Brightness.light));
+    for (final brightness in Brightness.values) {
+      for (final danger in [false, true]) {
+        AppColors.use(brightness);
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            theme: buildTheme(brightness),
+            home: Scaffold(
+              body: GradientButton(label: 'Pornește', danger: danger, onPressed: () {}),
+            ),
+          ),
+        );
+        final paragraph = tester.renderObject<RenderParagraph>(find.text('Pornește'));
+        expect(paragraph.text.style!.color, Colors.white, reason: '${brightness.name}, pericol: $danger');
+      }
+    }
+  });
+
   testWidgets('autentificarea se derulează fără depășiri la 320 px și text 200 %', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -99,15 +114,20 @@ void main() {
     AppColors.use(Brightness.light);
     await tester.pumpWidget(
       ProviderScope(
-        overrides: [prefsProvider.overrideWithValue(prefs), authRepositoryProvider.overrideWithValue(HardcodedAuth(prefs))],
+        overrides: [prefsProvider.overrideWithValue(prefs), authRepositoryProvider.overrideWithValue(FakeAuth())],
         child: MaterialApp(theme: buildTheme(Brightness.light), home: const LoginScreen()),
       ),
     );
     expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.text('Medic'));
-    await tester.pump();
-    expect(tester.takeException(), isNull);
-    expect(tester.getSize(find.widgetWithText(OutlinedButton, 'Medic')).height, greaterThanOrEqualTo(56));
+    for (final text in ['Personal medical', 'Intră', 'Creează cont', 'Vezi un exemplu de pacient']) {
+      await tester.ensureVisible(find.text(text));
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: text);
+      final button = find
+          .ancestor(of: find.text(text), matching: find.byWidgetPredicate((w) => w is ButtonStyleButton || w is InkWell))
+          .first;
+      expect(tester.getSize(button).height, greaterThanOrEqualTo(56), reason: text);
+    }
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -143,10 +163,34 @@ void main() {
       return x > y ? (x + .05) / (y + .05) : (y + .05) / (x + .05);
     }
 
-    for (final p in [AppPalette.light, AppPalette.dark]) {
-      expect(contrast(p.text, p.background), greaterThanOrEqualTo(4.5));
-      expect(contrast(p.textMuted, p.surface), greaterThanOrEqualTo(4.5));
-      expect(contrast(p.onAccent, p.accent), greaterThanOrEqualTo(4.5));
+    addTearDown(() => AppColors.use(Brightness.light));
+    for (final brightness in Brightness.values) {
+      AppColors.use(brightness);
+      final p = brightness == Brightness.dark ? AppPalette.dark : AppPalette.light;
+      final surfaces = [p.background, p.surface, p.surfaceRaised];
+      for (final (name, text, grounds) in [
+        ('text', p.text, [...surfaces, p.accentSoft, p.track]),
+        ('text secundar', p.textMuted, [...surfaces, p.accentSoft, p.track]),
+        ('accent închis', p.accentDark, [...surfaces, p.accentSoft]),
+        ('buton', p.onAccent, [p.accent]),
+        ('buton cu degrade', Colors.white, [...AppColors.gradient.colors, ...AppColors.dangerGradient.colors]),
+        ('buton de pericol', AppColors.onDanger, [p.recording]),
+        ('înregistrare', p.recordingText, [p.recordingSoft, p.surface]),
+        ('avertisment', p.warningFg, [p.warningBg, p.surface]),
+        ('ușor', p.okFg, [p.okBg, p.surface]),
+        ('moderat', p.modFg, [p.modBg, p.surface]),
+        ('puternic', p.badFg, [p.badBg, p.surface]),
+        ('mesaj scurt', p.snackFg, [p.snackBg]),
+        ('acțiune în mesaj', p.snackAction, [p.snackBg]),
+      ]) {
+        for (final ground in grounds) {
+          expect(contrast(text, ground), greaterThanOrEqualTo(4.5), reason: '$name pe $ground, ${brightness.name}');
+        }
+      }
+      // Semnele grafice fără text (linii, puncte, contururi de stare).
+      for (final (name, mark) in [('accent', p.accent), ('albastru', AppColors.chartBlue), ('alertă', p.recording), ('puternic', p.bad)]) {
+        expect(contrast(mark, p.surface), greaterThanOrEqualTo(3), reason: '$name, ${brightness.name}');
+      }
     }
   });
 }

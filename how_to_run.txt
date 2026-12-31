@@ -1,3 +1,4 @@
+# Puntea USB, doar pentru depanare pe Android. Mănușa se leagă de telefon prin Bluetooth.
 #run
 ~/.platformio/penv/bin/python tools/usb_bridge.py
 

@@ -53,18 +53,23 @@ class CountdownRing extends StatelessWidget {
         child: CustomPaint(
           painter: _RingPainter(fraction: fraction.clamp(0, 1), color: AppColors.accent, track: AppColors.track),
           child: Center(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(fontSize: size * 0.32, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Cifra e destul de mare; mărită și ea odată cu textul, ar trece peste inel.
+                Text(
+                  label,
+                  textScaler: TextScaler.noScaling,
+                  style: TextStyle(fontSize: size * 0.32, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
+                ),
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: size * 0.66),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(caption, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
                   ),
-                  Text(caption, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -170,7 +175,7 @@ class TapTargets extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTapDown: enabled ? (_) => i == next ? onHit(i) : onMiss() : null,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
+            duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 120),
             width: 132,
             height: 132,
             decoration: BoxDecoration(

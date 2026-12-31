@@ -1,32 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../l10n/messages.dart';
+import 'adaptive_row.dart';
+import 'fit_words.dart';
 import 'theme.dart';
 
-/// Ecran care umple înălțimea disponibilă, dar devine derulabil când e mai mic decât [minHeight]
-/// (telefon mic sau text mărit). [minHeight] e înălțimea de care are nevoie conținutul la text normal;
-/// se mărește proporțional cu textul.
+/// Ecran care umple înălțimea disponibilă, dar devine derulabil când conținutul e mai înalt (telefon mic sau text mărit).
 class FillOrScroll extends StatelessWidget {
-  const FillOrScroll({super.key, required this.padding, required this.minHeight, required this.child});
+  const FillOrScroll({super.key, required this.padding, required this.child});
 
   final EdgeInsetsGeometry padding;
-  final double minHeight;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) {
-    final scaledMin = MediaQuery.textScalerOf(context).scale(minHeight);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final available = constraints.maxHeight - padding.vertical;
-        return SingleChildScrollView(
-          padding: padding,
-          physics: available >= scaledMin ? const NeverScrollableScrollPhysics() : null,
-          child: SizedBox(height: available >= scaledMin ? available : scaledMin, child: child),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => SingleChildScrollView(
+      padding: padding,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(minHeight: constraints.maxHeight - padding.vertical),
+        child: IntrinsicHeight(child: child),
+      ),
+    ),
+  );
 }
 
 /// Cartonaș alb cu colțuri de 24 și umbră moale rozalie (pe tema întunecată: margine fină).
@@ -63,18 +58,21 @@ class SectionLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Text(text.toUpperCase(), style: Theme.of(context).textTheme.labelLarge?.copyWith(color: AppColors.textMuted));
+    return FitWords.text(text.toUpperCase(), style: Theme.of(context).textTheme.labelLarge?.copyWith(color: AppColors.textMuted));
   }
 }
 
 /// Pastila de severitate: punct colorat + cuvânt.
 class SeverityChip extends StatelessWidget {
-  const SeverityChip(this.severity, {super.key, this.prefix});
+  const SeverityChip(this.severity, {super.key, this.prefix, this.label});
 
   final Severity severity;
 
   /// Text înaintea cuvântului (ex. indicele: „48 · moderat”).
   final String? prefix;
+
+  /// Alt cuvânt decât cel al treptei (ex. la voce: „crescut”).
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -91,9 +89,8 @@ class SeverityChip extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Flexible(
-            child: Text(
-              prefix == null ? severity.label : '$prefix · ${severity.label}',
-              overflow: TextOverflow.ellipsis,
+            child: FitWords.text(
+              [?prefix, label ?? severity.label].join(' · '),
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: severity.foreground, fontFeatures: tabular),
             ),
           ),
@@ -101,6 +98,16 @@ class SeverityChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Titlul unei file, anunțat ca titlu și de cititorul de ecran.
+class PageTitle extends StatelessWidget {
+  const PageTitle(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) =>
+      Semantics(container: true, header: true, child: FitWords.text(text, style: Theme.of(context).textTheme.headlineMedium));
 }
 
 /// Antetul ecranelor secundare: buton mare de înapoi + titlu.
@@ -118,7 +125,7 @@ class BackHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    return Row(
+    final header = Row(
       children: [
         if (showBack) ...[
           DecoratedBox(
@@ -132,10 +139,21 @@ class BackHeader extends StatelessWidget {
                   borderRadius: BorderRadius.circular(16),
                   side: BorderSide(color: AppColors.cardBorder),
                 ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: onBack ?? () => Navigator.of(context).maybePop(),
-                  child: Icon(Icons.arrow_back_rounded, size: 24, color: AppColors.text, semanticLabel: tr('Înapoi')),
+                // Separat de titlu: altfel cititorul de ecran le spune pe amândouă ca pe un singur buton.
+                child: Semantics(
+                  container: true,
+                  button: true,
+                  label: tr('Înapoi'),
+                  child: Tooltip(
+                    message: tr('Înapoi'),
+                    excludeFromSemantics: true,
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: onBack ?? () => Navigator.of(context).maybePop(),
+                      // Săgeata se întoarce singură la limbile scrise de la dreapta la stânga.
+                      child: Icon(Icons.arrow_back_rounded, size: 26, color: AppColors.text),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -143,17 +161,21 @@ class BackHeader extends StatelessWidget {
           const SizedBox(width: 14),
         ],
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15)),
-              if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-            ],
+          child: Semantics(
+            container: true,
+            header: true,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FitWords.text(title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15)),
+                if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+              ],
+            ),
           ),
         ),
-        ?trailing,
       ],
     );
+    return trailing == null ? header : AdaptiveRow(minChildWidth: 170, side: trailing!, child: header);
   }
 }
 
@@ -202,12 +224,12 @@ class OutlineBigButton extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(
+                FitWords.text(
                   title,
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: enabled ? AppColors.text : AppColors.textMuted),
                 ),
                 if (subtitle != null)
-                  Text(
+                  FitWords.text(
                     subtitle!,
                     style: TextStyle(fontSize: 15, fontWeight: FontWeight.w400, color: AppColors.textMuted),
                   ),
@@ -236,7 +258,7 @@ class SimulatedBanner extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppColors.warningBorder),
       ),
-      child: Text(
+      child: FitWords.text(
         text.toUpperCase(),
         textAlign: TextAlign.center,
         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 0.9, color: AppColors.warningFg),

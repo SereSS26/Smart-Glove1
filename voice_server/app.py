@@ -1,158 +1,187 @@
-"""FastAPI inference server for Parkinson's voice tremor analysis (v2: phone-robust clinical ensemble)."""
+"""Voice analysis API for Smart Glove: one held "Aaaa" in, transparent measures out.
+
+Audio is processed in memory and never stored or logged. Errors carry a stable `code`; the app turns
+it into advice in the user's language.
+"""
+
 from __future__ import annotations
 
-import hmac
-import json
+import asyncio
+import logging
 import os
-from pathlib import Path
+from contextlib import asynccontextmanager
 from typing import Any
 
-import joblib
-import numpy as np
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
+from fastapi import FastAPI, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from starlette.datastructures import UploadFile
+from starlette.formparsers import MultiPartException, MultiPartParser
 
-from features import extract_features
+from features import Measures, RecordingError, decode, measure
+from scoring import INDEX_VERSION, report
+from security import Authenticator, AuthError, RateLimiter
 
-ARTIFACTS_DIR = Path(__file__).resolve().parent / "artifacts"
-MODEL_PATH = ARTIFACTS_DIR / "voice_model.joblib"
-META_PATH = ARTIFACTS_DIR / "model_meta.json"
-MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # 2 MB (un WAV mono 16 kHz de 5 s are ~160 KB)
-API_KEY = os.getenv("VOICE_API_KEY", "").strip()
-ALLOWED_ORIGINS = [
-    o.strip()
-    for o in os.getenv("ALLOWED_ORIGINS", "https://seress26.github.io,http://localhost:8000,http://127.0.0.1:8000").split(",")
-    if o.strip()
-]
+API_VERSION = 3
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024  # 15 s of 16 kHz mono WAV is 0.5 MB
+MAX_WAITING = 8
 
-app = FastAPI(title="SmartGlove Voice Tremor API", version="2.1.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=ALLOWED_ORIGINS,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Authorization", "X-API-Key", "Content-Type"],
-)
+log = logging.getLogger("voice")
 
-_model: Any = None
-_meta: dict[str, Any] = {}
+# Nothing is spooled to disk: the largest accepted recording stays in memory.
+MultiPartParser.spool_max_size = MAX_UPLOAD_BYTES + 65_536
 
 
-def _load_artifacts() -> None:
-    global _model, _meta
-    if MODEL_PATH.exists():
-        _model = joblib.load(MODEL_PATH)
-    if META_PATH.exists():
-        _meta = json.loads(META_PATH.read_text(encoding="utf-8"))
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, detail: str, headers: dict[str, str] | None = None) -> None:
+        super().__init__(code)
+        self.status, self.code, self.detail, self.headers = status, code, detail, headers
 
 
-_load_artifacts()
+def _client_ip(request: Request) -> str:
+    # Behind Render's proxy the socket address is the proxy itself. A forged header can only dodge
+    # this coarse limit; signed-in users are limited by account as well.
+    forwarded = request.headers.get("x-forwarded-for", "")
+    return forwarded.split(",")[0].strip() or (request.client.host if request.client else "unknown")
 
 
-def _severity_label(index: int) -> str:
-    if index <= 25:
-        return "Normal"
-    if index <= 50:
-        return "Ușor"
-    if index <= 75:
-        return "Moderat"
-    return "Sever"
+async def _read_file(request: Request) -> bytes:
+    """The uploaded `file`, read only after the caller was authenticated and with a hard size limit."""
+    too_large = ApiError(413, "too_large", "The recording is larger than 2 MB.")
+    limit = MAX_UPLOAD_BYTES + 4096  # room for the multipart headers
+    length = request.headers.get("content-length", "")
+    if length.isdigit() and int(length) > limit:
+        raise too_large
+    if not request.headers.get("content-type", "").startswith("multipart/form-data"):
+        raise ApiError(415, "unsupported_format", "Send the recording as multipart/form-data, field `file`.")
 
-
-def _clinical_instability_score(summary: dict[str, Any]) -> float:
-    """Transparent 0–100 vocal instability score grounded in acoustic clinical thresholds."""
-    jitter = float(summary.get("jitter_pct", 0.0))       # normal < 0.6%, elevated > 1.5%
-    shimmer = float(summary.get("shimmer_pct", 0.0))     # normal < 3.5%, elevated > 7%
-    hnr = float(summary.get("hnr_db", 20.0))             # normal > 18 dB, reduced < 10 dB
-    f0_tr = float(summary.get("f0_tremor_pct", 0.0))     # 3–8 Hz F0 tremor depth (%)
-    amp_tr = float(summary.get("amp_tremor_pct", 0.0))   # 3–8 Hz amplitude tremor depth (%)
-
-    s_jitter = float(np.clip((jitter - 0.35) / 1.8, 0.0, 1.0))
-    s_shimmer = float(np.clip((shimmer - 2.5) / 7.5, 0.0, 1.0))
-    s_hnr = float(np.clip((20.0 - hnr) / 14.0, 0.0, 1.0))
-    s_tremor = float(np.clip((0.65 * (f0_tr / 2.5) + 0.35 * (amp_tr / 12.0)), 0.0, 1.0))
-
-    return (0.28 * s_jitter + 0.24 * s_shimmer + 0.23 * s_hnr + 0.25 * s_tremor) * 100.0
-
-
-@app.get("/health")
-def health() -> dict[str, Any]:
-    return {
-        "status": "ok" if _model is not None else "model_missing",
-        "version": _meta.get("version", 2),
-    }
-
-
-def _check_auth(x_api_key: str | None, authorization: str | None) -> None:
-    if not API_KEY:
-        return
-    token = (x_api_key or "").strip()
-    if not token and authorization and authorization.lower().startswith("bearer "):
-        token = authorization[7:].strip()
-    if not token or not hmac.compare_digest(token, API_KEY):
-        raise HTTPException(status_code=401, detail="Acces neautorizat la serviciul de analiză vocală.")
-
-
-def _run_inference(raw: bytes) -> tuple[np.ndarray, dict[str, Any], float]:
-    feats, summary = extract_features(raw)
-    ai_prob = float(_model.predict_proba(feats.reshape(1, -1))[0, 1])
-    return feats, summary, ai_prob
-
-
-@app.post("/analyze-voice")
-async def analyze_voice(
-    file: UploadFile = File(...),
-    x_api_key: str | None = Header(default=None),
-    authorization: str | None = Header(default=None),
-) -> dict[str, Any]:
-    _check_auth(x_api_key, authorization)
-    if _model is None:
-        raise HTTPException(status_code=503, detail="Modelul vocal nu este încă pregătit.")
-
-    chunks: list[bytes] = []
-    total = 0
-    while True:
-        chunk = await file.read(65536)
-        if not chunk:
-            break
-        total += len(chunk)
-        if total > MAX_UPLOAD_BYTES:
-            raise HTTPException(status_code=413, detail="Fișierul audio este prea mare (maxim 2 MB).")
-        chunks.append(chunk)
-    raw = b"".join(chunks)
-    if not raw:
-        raise HTTPException(status_code=400, detail="Înregistrarea audio este goală.")
+    async def limited():
+        total = 0
+        async for chunk in request.stream():
+            total += len(chunk)
+            if total > limit:
+                raise too_large
+            yield chunk
 
     try:
-        _, summary, ai_prob = await run_in_threadpool(_run_inference, raw)
-    except ValueError as exc:
-        raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=400, detail="Nu am putut citi fișierul audio. Încearcă o nouă înregistrare.") from exc
+        form = await MultiPartParser(request.headers, limited(), max_files=1, max_fields=2).parse()
+    except (MultiPartException, KeyError):
+        raise ApiError(400, "corrupt", "The upload could not be read.") from None
+    try:
+        file = form.get("file")
+        if not isinstance(file, UploadFile):
+            raise ApiError(400, "empty", "The upload has no `file`.")
+        return await file.read()
+    finally:
+        await form.close()
 
-    if summary["voiced_fraction"] < 0.20 or summary["f0_hz"] <= 0:
-        raise HTTPException(
-            status_code=422,
-            detail="Nu s-a auzit destulă voce clară. Încearcă într-un loc liniștit și spune „Aaaa” constant, la ~20 cm de telefon.",
+
+def create_app(
+    auth: Authenticator | None = None,
+    *,
+    origins: list[str] | None = None,
+    per_user: RateLimiter | None = None,
+    per_ip: RateLimiter | None = None,
+) -> FastAPI:
+    auth = auth or Authenticator.from_env()
+    if origins is None:
+        origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "https://seress26.github.io").split(",") if o.strip()]
+    per_user = per_user or RateLimiter(20, 600)
+    per_ip = per_ip or RateLimiter(60, 600)
+    rejected = RateLimiter(20, 600)
+    slots = asyncio.Semaphore(max(1, (os.cpu_count() or 1) - 1))
+    waiting = 0
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if auth.mode == "not_configured":
+            log.error("SUPABASE_URL is missing: every analysis request will be refused.")
+        elif auth.dev_open:
+            log.warning("Sign-in checks are OFF (VOICE_DEV_NO_AUTH=1). Local development only.")
+        yield
+
+    docs = {} if auth.dev_open else {"docs_url": None, "redoc_url": None, "openapi_url": None}
+    app = FastAPI(title="Smart Glove voice analysis", version=str(API_VERSION), lifespan=lifespan, **docs)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=origins,
+        allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?" if auth.dev_open else None,
+        allow_methods=["GET", "POST"],
+        allow_headers=["Authorization", "Content-Type"],
+        max_age=3600,
+    )
+
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.update(
+            {
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+                "Referrer-Policy": "no-referrer",
+                "Strict-Transport-Security": "max-age=31536000",
+                "X-Content-Type-Options": "nosniff",
+            }
+        )
+        return response
+
+    def error(status: int, code: str, detail: str, headers: dict[str, str] | None = None) -> JSONResponse:
+        return JSONResponse({"code": code, "detail": detail}, status, headers)
+
+    @app.exception_handler(ApiError)
+    async def on_api_error(_: Request, e: ApiError) -> JSONResponse:
+        return error(e.status, e.code, e.detail, e.headers)
+
+    @app.exception_handler(Exception)
+    async def on_crash(_: Request, e: Exception) -> JSONResponse:
+        log.exception("Unexpected error", exc_info=e)
+        return error(500, "server_error", "The analysis failed.")
+
+    @app.get("/health")
+    async def health() -> JSONResponse:
+        """Cheap on purpose: the app calls it to wake a sleeping server."""
+        ready = auth.mode != "not_configured"
+        return JSONResponse(
+            {"status": "ok" if ready else "not_configured", "api": API_VERSION, "index": INDEX_VERSION, "auth": auth.mode},
+            200 if ready else 503,
         )
 
-    if summary["snr_db"] < 4.5 and summary["voiced_fraction"] < 0.45:
-        raise HTTPException(
-            status_code=422,
-            detail="Este prea mult zgomot de fond pentru o evaluare sigură. Încearcă într-o cameră mai liniștită.",
-        )
+    @app.post("/analyze-voice")
+    async def analyze_voice(request: Request) -> dict[str, Any]:
+        nonlocal waiting
+        ip = _client_ip(request)
+        wait = rejected.wait(ip, count=False) or per_ip.wait(ip)
+        if wait:
+            raise ApiError(429, "rate_limited", "Too many requests.", {"Retry-After": str(wait)})
+        try:
+            user = await auth.user_id(request.headers.get("authorization"))
+        except AuthError as e:
+            if e.status in (401, 403):
+                rejected.wait(ip)
+            headers = {"WWW-Authenticate": "Bearer"} if e.status == 401 else None
+            raise ApiError(e.status, e.code, "Sign in again and retry." if e.status < 500 else "Try again later.", headers) from None
+        wait = per_user.wait(user)
+        if wait:
+            raise ApiError(429, "rate_limited", "Too many recordings.", {"Retry-After": str(wait)})
 
-    clinical_score = _clinical_instability_score(summary)
-    # Blend calibrated ensemble probability with transparent clinical instability score
-    # so the 0–100 index reflects both AI pattern recognition and real vocal tremor/clarity smoothly.
-    blended = 0.72 * (ai_prob * 100.0) + 0.28 * clinical_score
-    tremor_index = int(round(max(0.0, min(100.0, blended))))
+        raw = await _read_file(request)
+        if waiting >= MAX_WAITING:
+            raise ApiError(503, "busy", "The server is busy.", {"Retry-After": "10"})
+        waiting += 1
+        try:
+            async with slots:
+                return report(await run_in_threadpool(_analyze, raw))
+        except RecordingError as e:
+            raise ApiError(400 if e.code in ("empty", "corrupt", "unsupported_format") else 422, e.code, str(e)) from None
+        finally:
+            waiting -= 1
 
-    return {
-        "voice_tremor_index": tremor_index,
-        "parkinson_probability": round(ai_prob, 4),
-        "clinical_instability_score": round(clinical_score, 1),
-        "severity": _severity_label(tremor_index),
-        "metrics": summary,
-        "model": _meta.get("best_model", "robust_ensemble"),
-    }
+    return app
+
+
+def _analyze(raw: bytes) -> Measures:
+    return measure(decode(raw))
+
+
+app = create_app()

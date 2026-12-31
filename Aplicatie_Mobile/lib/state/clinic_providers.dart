@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../core/backend.dart';
-
 import '../data/care_team.dart';
 import '../data/clinic_repository.dart';
+import '../data/db/models.dart';
 import '../data/demo_clinic.dart';
 import '../data/medications.dart';
 import '../data/supabase_clinic.dart';
@@ -12,19 +12,20 @@ import '../services/history_stats.dart';
 import 'providers.dart';
 import 'reminder_providers.dart';
 
-/// Cu server: pacienții legați de medic, citiți din Supabase. Fără: clinica demo.
-final clinicProvider = Provider<ClinicRepository>(
-  (ref) => Backend.enabled
+/// Medicul vede pacienții legați de el, citiți de pe server; modul demonstrativ are clinica lui inventată.
+final clinicProvider = Provider<ClinicRepository>((ref) {
+  final online = Backend.enabled && ref.watch(authProvider.select((user) => user != null && !user.isDemo));
+  return online
       ? SupabaseClinic(Supabase.instance.client)
-      : DemoClinic(
-          ref.watch(databaseProvider),
-          threshold: ref.watch(settingsProvider.select((s) => s.alertThreshold)),
-          prefs: ref.watch(prefsProvider),
-        ),
-);
+      : DemoClinic(ref.watch(databaseProvider), threshold: ref.watch(settingsProvider.select((s) => s.alertThreshold)));
+});
 
-/// Medicii pacientului (doar cu server).
-final careTeamProvider = Provider<CareTeam?>((ref) => Backend.enabled ? CareTeam(Supabase.instance.client) : null);
+/// Medicii pacientului (doar pentru conturile de pe server).
+final careTeamProvider = Provider<CareTeam?>(
+  (ref) => Backend.enabled && ref.watch(authProvider.select((user) => user != null && user.isPatient && !user.isDemo))
+      ? CareTeam(Supabase.instance.client)
+      : null,
+);
 
 final myDoctorsProvider = FutureProvider.autoDispose<List<CareDoctor>>((ref) async {
   ref.watch(authProvider);
@@ -47,11 +48,7 @@ final patientSummariesProvider = FutureProvider.autoDispose<List<PatientSummary>
   final clinic = ref.watch(clinicProvider);
   final now = DateTime.now();
   final out = await clinic.summaries(now: now);
-  out.sort((a, b) {
-    if (a.needsAttention != b.needsAttention) return a.needsAttention ? -1 : 1;
-    return a.patient.name.compareTo(b.patient.name);
-  });
-  return out;
+  return out..sort((a, b) => a.priority != b.priority ? a.priority.compareTo(b.priority) : a.patient.name.compareTo(b.patient.name));
 });
 
 /// Ce vede medicul la un pacient pe ultimele [days] zile.
@@ -88,6 +85,11 @@ Future<PatientDetail> loadPatientDetail(ClinicRepository clinic, String id, int 
     days: days,
   );
 }
+
+/// Rezultatele testelor dintr-o sesiune citită de pe server.
+final sessionResultsProvider = FutureProvider.autoDispose.family<List<TestResultRecord>, String>(
+  (ref, sessionId) => ref.watch(clinicProvider).sessionResults(sessionId),
+);
 
 final patientDetailProvider = FutureProvider.autoDispose.family<PatientDetail, (String, int)>((ref, key) async {
   ref.watch(historyProvider);

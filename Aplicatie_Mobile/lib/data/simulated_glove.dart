@@ -19,7 +19,7 @@ class _Phase {
 /// Mănușă simulată: produce pachete în formatul contractului, de 10 ori pe secundă,
 /// și răspunde la comenzi ca firmware-ul. Pachetele trec prin encode/decode,
 /// deci simulatorul verifică și codul de decodare.
-class SimulatedGlove implements GloveSource {
+class SimulatedGlove extends GloveSource {
   SimulatedGlove({int seed = 7, this.tick = const Duration(milliseconds: 100), this.calibrated = true}) : _random = Random(seed) {
     if (calibrated) _flags |= GloveFlags.flexCalibrated | GloveFlags.gyroCalibrated;
   }
@@ -38,9 +38,6 @@ class SimulatedGlove implements GloveSource {
     _Phase(20, 44, 4.5, HandState.rest),
   ];
 
-  final _connection = StreamController<GloveConnection>.broadcast();
-  final _packets = StreamController<LivePacket>.broadcast();
-  GloveConnection _current = GloveConnection.disconnected;
   Timer? _timer;
   int _ticks = 0;
   int _flags = 0;
@@ -68,35 +65,21 @@ class SimulatedGlove implements GloveSource {
   };
 
   @override
-  Stream<GloveConnection> get connection async* {
-    yield _current;
-    yield* _connection.stream;
-  }
-
-  @override
-  GloveConnection get currentConnection => _current;
-
-  @override
-  Stream<LivePacket> get packets => _packets.stream;
-
-  @override
   String? get deviceName => tr('Mănușă simulată');
 
   @override
   bool get isSimulated => true;
 
-  void _setConnection(GloveConnection c) {
-    _current = c;
-    if (!_connection.isClosed) _connection.add(c);
-  }
+  @override
+  Future<void> connect(String deviceId, {String? name}) => retry();
 
   @override
-  Future<void> connect(String deviceId, {String? name}) async {
-    if (_current != GloveConnection.disconnected) return;
-    _setConnection(GloveConnection.connecting);
+  Future<void> retry() async {
+    if (link.connection != GloveConnection.disconnected) return;
+    setLink(const GloveLink(GloveConnection.connecting));
     await Future<void>.delayed(const Duration(milliseconds: 400));
-    if (_connection.isClosed) return;
-    _setConnection(GloveConnection.connected);
+    if (isDisposed) return;
+    setLink(const GloveLink(GloveConnection.connected));
     _timer = Timer.periodic(tick, (_) => _emit());
   }
 
@@ -104,11 +87,11 @@ class SimulatedGlove implements GloveSource {
   Future<void> disconnect() async {
     _timer?.cancel();
     _timer = null;
-    _setConnection(GloveConnection.disconnected);
+    setLink(const GloveLink(GloveConnection.disconnected));
   }
 
   @override
-  Future<void> send(ControlCommand command, [int value = 0]) async {
+  Future<bool> send(ControlCommand command, [int value = 0]) async {
     switch (command) {
       case ControlCommand.calibrateOpen:
         _flags &= ~GloveFlags.flexCalibrated;
@@ -127,6 +110,7 @@ class SimulatedGlove implements GloveSource {
       case ControlCommand.alertThreshold:
         break;
     }
+    return true;
   }
 
   _Phase _phaseAt(double seconds) {
@@ -176,13 +160,12 @@ class SimulatedGlove implements GloveSource {
       batteryPercent: null,
       flags: _flags,
     );
-    if (!_packets.isClosed) _packets.add(LivePacket.decode(packet.encode()));
+    addPacket(LivePacket.decode(packet.encode()));
   }
 
   @override
   void dispose() {
     _timer?.cancel();
-    _connection.close();
-    _packets.close();
+    super.dispose();
   }
 }

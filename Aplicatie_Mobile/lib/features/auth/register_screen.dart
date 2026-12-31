@@ -3,12 +3,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../auth/auth.dart';
+import '../../core/fit_words.dart';
+import '../../core/leave_guard.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../l10n/messages.dart';
 import '../../services/feedback.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
+import '../settings/privacy_screen.dart';
+import 'confirm_email_screen.dart';
 
 /// Pagina comună a formularelor de cont: fundal calm, antet cu înapoi și card elevat.
 class AuthFormPage extends StatelessWidget {
@@ -71,15 +75,6 @@ class AuthFormPage extends StatelessWidget {
   }
 }
 
-/// Eticheta de deasupra unui câmp.
-Widget fieldLabel(String text) => Padding(
-  padding: const EdgeInsets.only(top: 12, bottom: 6),
-  child: Text(
-    text,
-    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textMuted),
-  ),
-);
-
 /// Mesajul de eroare de sub formular, într-un chenar clar cu contrast ridicat.
 class FormError extends StatelessWidget {
   const FormError(this.message, {super.key});
@@ -87,9 +82,9 @@ class FormError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (message == null) return const SizedBox(height: 10);
+    if (message == null) return const SizedBox(height: 16);
     return Padding(
-      padding: const EdgeInsets.only(top: 12, bottom: 6),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Semantics(
         liveRegion: true,
         child: Container(
@@ -118,12 +113,54 @@ class FormError extends StatelessWidget {
   }
 }
 
+/// Câmpul de e-mail, la fel pe toate ecranele contului.
+class EmailField extends StatelessWidget {
+  const EmailField({super.key, required this.controller, this.label, this.enabled = true, this.textInputAction, this.onSubmitted});
+
+  final TextEditingController controller;
+  final String? label;
+  final bool enabled;
+  final TextInputAction? textInputAction;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return TextField(
+      controller: controller,
+      enabled: enabled,
+      keyboardType: TextInputType.emailAddress,
+      textDirection: TextDirection.ltr,
+      textInputAction: textInputAction,
+      autofillHints: const [AutofillHints.email],
+      autocorrect: false,
+      style: const TextStyle(fontSize: 18),
+      onSubmitted: onSubmitted,
+      decoration: InputDecoration(
+        label: label == null ? null : FieldName(label!),
+        hint: FitWords.text(tr('nume@exemplu.ro'), style: TextStyle(fontSize: 18, color: AppColors.textMuted)),
+        prefixIcon: Icon(Symbols.mail_rounded, color: AppColors.textMuted),
+      ),
+    );
+  }
+}
+
+/// Numele scris în câmp; pe ecrane înguste se micșorează, ca să se citească întreg.
+class FieldName extends StatelessWidget {
+  const FieldName(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: Text(text));
+}
+
 /// Câmp de parolă reutilizabil, cu buton mare de afișare/ascundere.
 class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
     required this.controller,
-    this.hintText,
+    this.focusNode,
+    this.label,
     this.textInputAction = TextInputAction.next,
     this.autofillHints = const [AutofillHints.newPassword],
     this.onChanged,
@@ -131,7 +168,8 @@ class PasswordField extends StatefulWidget {
   });
 
   final TextEditingController controller;
-  final String? hintText;
+  final FocusNode? focusNode;
+  final String? label;
   final TextInputAction textInputAction;
   final Iterable<String> autofillHints;
   final ValueChanged<String>? onChanged;
@@ -149,6 +187,7 @@ class _PasswordFieldState extends State<PasswordField> {
     final tr = translationsOf(context);
     return TextField(
       controller: widget.controller,
+      focusNode: widget.focusNode,
       obscureText: !_visible,
       enableSuggestions: false,
       autocorrect: false,
@@ -158,7 +197,7 @@ class _PasswordFieldState extends State<PasswordField> {
       onChanged: widget.onChanged,
       onSubmitted: widget.onSubmitted,
       decoration: InputDecoration(
-        hintText: widget.hintText,
+        label: widget.label == null ? null : FieldName(widget.label!),
         prefixIcon: Icon(Symbols.lock_rounded, color: AppColors.textMuted),
         suffixIcon: IconButton(
           iconSize: 24,
@@ -205,16 +244,16 @@ class PasswordStrengthMeter extends StatelessWidget {
                     child: Container(
                       height: 6,
                       margin: EdgeInsetsDirectional.only(end: i < 3 ? 6 : 0),
-                      decoration: BoxDecoration(
-                        color: i <= bars ? color : AppColors.track,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
+                      decoration: BoxDecoration(color: i <= bars ? color : AppColors.track, borderRadius: BorderRadius.circular(999)),
                     ),
                   ),
               ],
             ),
             const SizedBox(height: 5),
-            Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted)),
+            Text(
+              label,
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+            ),
             const SizedBox(height: 6),
           ],
           _RequirementRow(met: hasLen, text: tr('Cel puțin 8 caractere')),
@@ -240,16 +279,21 @@ class _RequirementRow extends StatelessWidget {
         Icon(met ? Symbols.check_circle_rounded : Symbols.radio_button_unchecked_rounded, size: 17, fill: met ? 1 : 0, color: color),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(text, style: TextStyle(fontSize: 14, fontWeight: met ? FontWeight.w700 : FontWeight.w500, color: color)),
+          child: Text(
+            text,
+            style: TextStyle(fontSize: 14, fontWeight: met ? FontWeight.w700 : FontWeight.w500, color: color),
+          ),
         ),
       ],
     );
   }
 }
 
-/// „Creează cont”: doar conturi de pacient. Codul pentru medic apare apoi în Setări › Profil.
+/// Cont nou. Pacientul intră direct; personalul medical trece întâi prin verificare.
 class RegisterScreen extends ConsumerStatefulWidget {
-  const RegisterScreen({super.key});
+  const RegisterScreen({super.key, this.medicalStaff = false});
+
+  final bool medicalStaff;
 
   @override
   ConsumerState<RegisterScreen> createState() => _RegisterScreenState();
@@ -262,36 +306,43 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   final _confirm = TextEditingController();
+  bool _agreed = false;
   bool _busy = false;
-  bool _pendingConfirm = false;
   String? _error;
 
   @override
+  void initState() {
+    super.initState();
+    for (final c in _fields) {
+      c.addListener(() => setState(() {}));
+    }
+  }
+
+  List<TextEditingController> get _fields => [_name, _age, _diagnosis, _email, _password, _confirm];
+
+  @override
   void dispose() {
-    for (final c in [_name, _age, _diagnosis, _email, _password, _confirm]) {
+    for (final c in _fields) {
       c.dispose();
     }
     super.dispose();
   }
 
+  String? _problem() {
+    if (_name.text.trim().isEmpty) return tr('Scrie numele tău.');
+    final problem = AuthValidation.validateAge(_age.text) ?? AuthValidation.validateNewPassword(_password.text);
+    if (problem != null) return problem;
+    if (_password.text != _confirm.text) return tr('Cele două parole nu sunt la fel.');
+    return _agreed ? null : tr('Ca să creezi contul, bifează acordul pentru datele despre sănătate.');
+  }
+
   Future<void> _submit() async {
     if (_busy) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    final ageErr = AuthValidation.validateAge(_age.text);
-    if (ageErr != null) {
+    final problem = _problem();
+    if (problem != null) {
       Haptics.medium();
-      setState(() => _error = ageErr);
-      return;
-    }
-    final passErr = AuthValidation.validateNewPassword(_password.text);
-    if (passErr != null) {
-      Haptics.medium();
-      setState(() => _error = passErr);
-      return;
-    }
-    if (_password.text != _confirm.text) {
-      Haptics.medium();
-      setState(() => _error = tr('Cele două parole nu sunt la fel.'));
+      setState(() => _error = problem);
       return;
     }
     setState(() {
@@ -307,21 +358,17 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
             diagnosis: _diagnosis.text,
             email: _email.text,
             password: _password.text,
+            medicalStaff: widget.medicalStaff,
           );
       // Contul e deschis: AuthGate arată aplicația, deci închidem formularul.
       if (mounted) Navigator.of(context).popUntil((r) => r.isFirst);
-    } on AuthException catch (e) {
-      if (e.message == tr('Contul e creat. Deschide e-mailul de confirmare, apoi intră în cont.')) {
-        if (mounted) {
-          setState(() {
-            _pendingConfirm = true;
-            _error = null;
-          });
-        }
-      } else {
-        Haptics.medium();
-        if (mounted) setState(() => _error = e.message);
+    } on ConfirmEmailException catch (e) {
+      if (mounted) {
+        await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => ConfirmEmailScreen(email: e.email)));
       }
+    } on AuthException catch (e) {
+      Haptics.medium();
+      if (mounted) setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -330,134 +377,140 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    if (_pendingConfirm) {
-      return AuthFormPage(
-        title: tr('Verifică e-mailul'),
-        intro: tr('Contul e creat. Deschide e-mailul de confirmare, apoi intră în cont.'),
+    final staff = widget.medicalStaff;
+    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    final ageCol = LabeledField(
+      label: tr('Vârsta'),
+      child: TextField(
+        controller: _age,
+        keyboardType: TextInputType.number,
+        textInputAction: TextInputAction.next,
+        style: const TextStyle(fontSize: 18),
+        decoration: const InputDecoration(hintText: '68'),
+      ),
+    );
+    final diagCol = LabeledField(
+      label: tr('Diagnostic (opțional)'),
+      child: TextField(
+        controller: _diagnosis,
+        textInputAction: TextInputAction.next,
+        style: const TextStyle(fontSize: 18),
+        decoration: InputDecoration(
+          hint: FitWords.text(tr('tremor esențial'), style: TextStyle(fontSize: 18, color: AppColors.textMuted)),
+        ),
+      ),
+    );
+    return LeaveGuard(
+      active: !_busy && _fields.any((c) => c.text.isNotEmpty),
+      title: tr('Renunți la contul nou?'),
+      body: tr('Ce ai scris până acum nu se păstrează.'),
+      leaveLabel: tr('Renunț'),
+      child: AuthFormPage(
+        title: staff ? tr('Cont de personal medical') : tr('Cont de pacient'),
+        intro: staff
+            ? tr('După ce creezi contul, îl verificăm: cu codul de invitație de la clinică sau cu datele tale profesionale.')
+            : tr('După ce intri, primești un cod pe care îl dai medicului tău. Fără el, nimeni nu îți vede datele.'),
         children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.okBg,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: AppColors.ok.withValues(alpha: 0.35)),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Symbols.mark_email_read_rounded, color: AppColors.okFg, size: 24),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    _email.text.trim(),
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.okFg),
-                  ),
-                ),
-              ],
+          LabeledField(
+            label: tr('Nume și prenume'),
+            child: TextField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              textInputAction: TextInputAction.next,
+              autofillHints: const [AutofillHints.name],
+              style: const TextStyle(fontSize: 18),
+              decoration: InputDecoration(
+                hintText: staff ? tr('Andreea Pavel') : tr('Ion Popescu'),
+                prefixIcon: Icon(staff ? Symbols.stethoscope_rounded : Symbols.person_rounded, color: AppColors.textMuted),
+              ),
             ),
           ),
-          const SizedBox(height: 18),
+          if (!staff)
+            LayoutBuilder(
+              builder: (context, c) {
+                if (c.maxWidth < 340 || textScale > 1.25) {
+                  return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ageCol, diagCol]);
+                }
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    SizedBox(width: 112, child: ageCol),
+                    const SizedBox(width: 12),
+                    Expanded(child: diagCol),
+                  ],
+                );
+              },
+            ),
+          LabeledField(
+            label: tr('E-mail'),
+            child: EmailField(controller: _email, textInputAction: TextInputAction.next),
+          ),
+          LabeledField(
+            label: tr('Parolă (cel puțin 8 caractere)'),
+            child: PasswordField(controller: _password, textInputAction: TextInputAction.next),
+          ),
+          PasswordStrengthMeter(password: _password.text),
+          LabeledField(
+            label: tr('Confirmă parola'),
+            child: PasswordField(controller: _confirm, textInputAction: TextInputAction.done, onSubmitted: (_) => _submit()),
+          ),
+          const SizedBox(height: 10),
+          _Consent(value: _agreed, staff: staff, onChanged: (v) => setState(() => _agreed = v)),
+          FormError(_error),
           GradientButton(
-            label: tr('Înapoi la autentificare'),
-            icon: Symbols.login_rounded,
-            onPressed: () => Navigator.of(context).pop(),
-            height: 60,
+            label: _busy ? tr('Se creează…') : tr('Creează contul'),
+            icon: _busy ? null : Symbols.person_add_rounded,
+            onPressed: _busy ? null : _submit,
           ),
         ],
-      );
-    }
-    final textScale = MediaQuery.textScalerOf(context).scale(16) / 16;
-    final ageCol = Column(
+      ),
+    );
+  }
+}
+
+/// Acordul pentru datele despre sănătate, cu explicația completă la o atingere distanță.
+class _Consent extends StatelessWidget {
+  const _Consent({required this.value, required this.staff, required this.onChanged});
+
+  final bool value;
+  final bool staff;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        fieldLabel(tr('Vârsta')),
-        TextField(
-          controller: _age,
-          keyboardType: TextInputType.number,
-          textInputAction: TextInputAction.next,
-          style: const TextStyle(fontSize: 18),
-          decoration: const InputDecoration(hintText: '68'),
-        ),
-      ],
-    );
-    final diagCol = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        fieldLabel(tr('Diagnostic (opțional)')),
-        TextField(
-          controller: _diagnosis,
-          textInputAction: TextInputAction.next,
-          style: const TextStyle(fontSize: 18),
-          decoration: InputDecoration(hintText: tr('tremor esențial')),
-        ),
-      ],
-    );
-    return AuthFormPage(
-      title: tr('Creează cont'),
-      intro: tr('Contul e pentru pacient. După ce intri, găsești în Setări codul pe care îl dai medicului tău.'),
-      children: [
-        fieldLabel(tr('Nume și prenume')),
-        TextField(
-          controller: _name,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.name],
-          style: const TextStyle(fontSize: 18),
-          decoration: InputDecoration(
-            hintText: 'Ion Popescu',
-            prefixIcon: Icon(Symbols.person_rounded, color: AppColors.textMuted),
+        MergeSemantics(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(14),
+            onTap: () => onChanged(!value),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),
+              child: Row(
+                children: [
+                  Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+                  Expanded(
+                    child: FitWords.text(
+                      staff
+                          ? tr('Folosesc datele pacienților doar pentru îngrijirea lor și sunt de acord cu păstrarea datelor mele de cont.')
+                          : tr('Sunt de acord ca datele mele despre sănătate să fie păstrate în contul meu.'),
+                      style: const TextStyle(fontSize: 16, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
-        LayoutBuilder(
-          builder: (context, c) {
-            if (c.maxWidth < 340 || textScale > 1.25) {
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [ageCol, diagCol]);
-            }
-            return Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                SizedBox(width: 112, child: ageCol),
-                const SizedBox(width: 12),
-                Expanded(child: diagCol),
-              ],
-            );
-          },
-        ),
-        fieldLabel(tr('E-mail')),
-        TextField(
-          controller: _email,
-          keyboardType: TextInputType.emailAddress,
-          textDirection: TextDirection.ltr,
-          textInputAction: TextInputAction.next,
-          autofillHints: const [AutofillHints.email],
-          autocorrect: false,
-          style: const TextStyle(fontSize: 18),
-          decoration: InputDecoration(
-            hintText: 'nume@exemplu.ro',
-            prefixIcon: Icon(Symbols.mail_rounded, color: AppColors.textMuted),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const PrivacyScreen())),
+            icon: const Icon(Symbols.shield_person_rounded, size: 22),
+            label: Text(tr('Ce se întâmplă cu datele mele')),
           ),
-        ),
-        fieldLabel(tr('Parolă (cel puțin 8 caractere)')),
-        PasswordField(
-          controller: _password,
-          hintText: tr('Parola ta'),
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() {}),
-        ),
-        PasswordStrengthMeter(password: _password.text),
-        fieldLabel(tr('Confirmă parola')),
-        PasswordField(
-          controller: _confirm,
-          hintText: tr('Scrie parola din nou'),
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _submit(),
-        ),
-        FormError(_error),
-        GradientButton(
-          label: _busy ? tr('Se creează…') : tr('Creează contul'),
-          icon: _busy ? null : Symbols.person_add_rounded,
-          onPressed: _busy ? null : _submit,
-          height: 60,
         ),
       ],
     );

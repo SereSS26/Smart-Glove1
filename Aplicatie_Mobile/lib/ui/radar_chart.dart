@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../core/fit_words.dart';
 import '../core/theme.dart';
 import '../l10n/messages.dart';
 
@@ -26,7 +27,7 @@ class MultimodalProfile {
   final List<MultimodalAxis> axes;
 
   /// Construiește profilul pacientului din cele 4 modalități senzoriale:
-  /// tremor (giroscop), dexteritate (tapping flex), control fin (spirală), voce (AI).
+  /// tremor (giroscop), dexteritate (tapping flex), control fin (spirală), voce.
   factory MultimodalProfile.patient({
     double? tremorAvg,
     double? previousTremorAvg,
@@ -39,32 +40,16 @@ class MultimodalProfile {
   }) {
     return MultimodalProfile(
       axes: [
-        MultimodalAxis(
-          label: tr('Tremor'),
-          current: _invertIndex(tremorAvg),
-          previous: _invertIndex(previousTremorAvg),
-        ),
-        MultimodalAxis(
-          label: tr('Degete'),
-          current: _tappingScore(tappingRate),
-          previous: _tappingScore(previousTappingRate),
-        ),
-        MultimodalAxis(
-          label: tr('Spirală'),
-          current: _invertIndex(spiralIndex),
-          previous: _invertIndex(previousSpiralIndex),
-        ),
-        MultimodalAxis(
-          label: tr('Voce'),
-          current: _invertIndex(voiceIndex),
-          previous: _invertIndex(previousVoiceIndex),
-        ),
+        MultimodalAxis(label: tr('Tremor'), current: _invertIndex(tremorAvg), previous: _invertIndex(previousTremorAvg)),
+        MultimodalAxis(label: tr('Degete'), current: _tappingScore(tappingRate), previous: _tappingScore(previousTappingRate)),
+        MultimodalAxis(label: tr('Spirală'), current: _invertIndex(spiralIndex), previous: _invertIndex(previousSpiralIndex)),
+        MultimodalAxis(label: tr('Voce'), current: _invertIndex(voiceIndex), previous: _invertIndex(previousVoiceIndex)),
       ],
     );
   }
 
   /// Construiește profilul clinic pe 4 axe pentru tabloul medicului.
-  /// Când pacientul are teste de Spirală sau Voce AI, arată toate cele 4 modalități senzoriale;
+  /// Când pacientul are teste de spirală sau voce, arată toate cele 4 modalități senzoriale;
   /// altfel combină tremorul, tapping-ul, aderența și timpul sub prag.
   factory MultimodalProfile.clinic({
     double? tremorAvg,
@@ -93,20 +78,9 @@ class MultimodalProfile {
     }
     return MultimodalProfile(
       axes: [
-        MultimodalAxis(
-          label: tr('Tremor'),
-          current: _invertIndex(tremorAvg),
-          previous: _invertIndex(previousTremorAvg),
-        ),
-        MultimodalAxis(
-          label: tr('Tapping'),
-          current: _tappingScore(tappingRate),
-          previous: _tappingScore(previousTappingRate),
-        ),
-        MultimodalAxis(
-          label: tr('Medicație'),
-          current: adherencePercent?.clamp(0.0, 100.0).toDouble(),
-        ),
+        MultimodalAxis(label: tr('Tremor'), current: _invertIndex(tremorAvg), previous: _invertIndex(previousTremorAvg)),
+        MultimodalAxis(label: tr('Tapping'), current: _tappingScore(tappingRate), previous: _tappingScore(previousTappingRate)),
+        MultimodalAxis(label: tr('Medicație'), current: adherencePercent?.clamp(0.0, 100.0).toDouble()),
         MultimodalAxis(
           label: tr('Sub prag'),
           current: overThresholdPercent == null ? null : (100.0 - overThresholdPercent).clamp(0.0, 100.0).toDouble(),
@@ -180,7 +154,7 @@ class MultimodalRadarChart extends StatelessWidget {
                     Icon(Symbols.radar_rounded, size: 18, color: AppColors.accentDark),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: Text(
+                      child: FitWords.text(
                         tr('Scor global: {0} / 100', [score]),
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.accentDark, fontFeatures: tabular),
                       ),
@@ -191,10 +165,7 @@ class MultimodalRadarChart extends StatelessWidget {
               if (delta != null && delta != 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: delta > 0 ? AppColors.okBg : AppColors.badBg,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
+                  decoration: BoxDecoration(color: delta > 0 ? AppColors.okBg : AppColors.badBg, borderRadius: BorderRadius.circular(999)),
                   child: Text(
                     delta > 0 ? '+$delta' : '$delta',
                     style: TextStyle(
@@ -218,11 +189,7 @@ class MultimodalRadarChart extends StatelessWidget {
                   width: w,
                   height: size,
                   child: CustomPaint(
-                    painter: _RadarPainter(
-                      axes: profile.axes,
-                      drawPrevious: profile.hasPrevious,
-                      textDirection: dir,
-                    ),
+                    painter: _RadarPainter(axes: profile.axes, drawPrevious: profile.hasPrevious, textDirection: dir),
                   ),
                 );
               },
@@ -243,7 +210,7 @@ class MultimodalRadarChart extends StatelessWidget {
         Text(
           tr('Scor 0–100 (mai mare = mai stabil). Indicator orientativ.'),
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: AppColors.textMuted, height: 1.3),
+          style: TextStyle(fontSize: 14, color: AppColors.textMuted, height: 1.3),
         ),
       ],
     );
@@ -271,7 +238,12 @@ class _LegendDot extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        Text(label, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted)),
+        Flexible(
+          child: FitWords.text(
+            label,
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+          ),
+        ),
       ],
     );
   }
@@ -292,10 +264,7 @@ class _RadarPainter extends CustomPainter {
 
     Offset pointAt(int i, double fraction) {
       final angle = -math.pi / 2 + (2 * math.pi * i / n);
-      return Offset(
-        center.dx + math.cos(angle) * radius * fraction,
-        center.dy + math.sin(angle) * radius * fraction,
-      );
+      return Offset(center.dx + math.cos(angle) * radius * fraction, center.dy + math.sin(angle) * radius * fraction);
     }
 
     // 1. Inele concentrice (25%, 50%, 75%, 100%)
@@ -331,12 +300,19 @@ class _RadarPainter extends CustomPainter {
           children: [
             TextSpan(
               text: '${axes[i].label}\n',
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: AppColors.text, height: 1.2),
+              style: TextStyle(
+                fontFamily: UiMessages.fontFamily,
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: AppColors.text,
+                height: 1.2,
+              ),
             ),
             TextSpan(
               text: scoreText,
               style: TextStyle(
-                fontSize: 12,
+                fontFamily: UiMessages.fontFamily,
+                fontSize: 13,
                 fontWeight: FontWeight.w700,
                 color: val == null ? AppColors.textMuted : AppColors.accentDark,
                 height: 1.2,
@@ -422,6 +398,5 @@ class _RadarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RadarPainter old) =>
-      old.axes != axes || old.drawPrevious != drawPrevious || old.textDirection != textDirection;
+  bool shouldRepaint(_RadarPainter old) => old.axes != axes || old.drawPrevious != drawPrevious || old.textDirection != textDirection;
 }

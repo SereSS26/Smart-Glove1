@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app.dart';
+import '../../core/adaptive_row.dart';
 import '../../core/contract.dart';
+import '../../core/fit_words.dart';
 import '../../core/format.dart';
+import '../../core/leave_guard.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -14,6 +17,8 @@ import '../../l10n/messages.dart';
 import '../../services/ai_progress_report.dart';
 import '../../services/feedback.dart';
 import '../../services/spiral_analysis.dart';
+import '../../state/hold.dart';
+import '../../state/motor_state_provider.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import 'test_picker_screen.dart';
@@ -39,7 +44,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
   @override
   void initState() {
     super.initState();
-    _voice = ref.read(voiceGuideProvider);
+    _voice = ref.hold(voiceGuideProvider);
     _loadPrevious();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _voice.say('${TestKind.spiral.title}. ${TestKind.spiral.instruction}');
@@ -49,7 +54,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
   Future<void> _loadPrevious() async {
     try {
       final db = ref.read(databaseProvider);
-      final simulated = ref.read(settingsProvider).demoMode;
+      final simulated = ref.read(phoneTestsSimulatedProvider);
       final prev = await db.resultsOf(TestKind.spiral.id, simulated: simulated, limit: 7);
       if (prev.isNotEmpty && mounted) {
         setState(() => _previousAvg = prev.map((e) => e.value).reduce((a, b) => a + b) / prev.length);
@@ -115,7 +120,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
 
     try {
       final db = ref.read(databaseProvider);
-      final simulated = ref.read(settingsProvider).demoMode;
+      final simulated = ref.read(phoneTestsSimulatedProvider);
       final start = _startedAt ?? DateTime.now().subtract(const Duration(seconds: 10));
       final end = _endedAt ?? DateTime.now();
 
@@ -130,10 +135,6 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
           metrics: res.toMetrics(),
           trace: res.traceErrors,
         ),
-      );
-      await db.setNote(
-        sessionId,
-        tr('Spirala lui Arhimede · indice {0} · deviație {1} %', [res.tremorIndex, res.radialErrorPct.toStringAsFixed(1)]),
       );
       await db.finishSession(sessionId, at: end);
 
@@ -153,11 +154,17 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
-          child: _result == null ? _buildDraw(context) : _buildResult(context, _result!),
+    return LeaveGuard(
+      active: _samples.isNotEmpty && !_saving,
+      title: tr('Renunți la test?'),
+      body: tr('Spirala desenată nu se salvează.'),
+      leaveLabel: tr('Renunț'),
+      child: Scaffold(
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
+            child: _result == null ? _buildDraw(context) : _buildResult(context, _result!),
+          ),
         ),
       ),
     );
@@ -196,26 +203,30 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: OutlinedButton.icon(
-                onPressed: _samples.isEmpty ? null : _clear,
-                icon: const Icon(Symbols.refresh_rounded),
-                label: Text(tr('Șterge')),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              flex: 2,
-              child: GradientButton(
-                label: tr('Analizează'),
-                icon: Symbols.analytics_rounded,
-                height: 56,
-                onPressed: _samples.length < 18 ? null : _analyze,
-              ),
-            ),
-          ],
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final clear = OutlinedButton.icon(
+              onPressed: _samples.isEmpty ? null : _clear,
+              icon: const Icon(Symbols.refresh_rounded),
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10)),
+              label: FitWords.text(tr('Șterge')),
+            );
+            final analyze = GradientButton(
+              label: tr('Analizează'),
+              icon: Symbols.analytics_rounded,
+              height: 56,
+              onPressed: _samples.length < 18 ? null : _analyze,
+            );
+            return AdaptiveRow.columns(context, constraints.maxWidth, 140) >= 2
+                ? Row(
+                    children: [
+                      Expanded(flex: 2, child: clear),
+                      const SizedBox(width: 10),
+                      Expanded(flex: 3, child: analyze),
+                    ],
+                  )
+                : Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [analyze, const SizedBox(height: 10), clear]);
+          },
         ),
       ],
     );
@@ -225,11 +236,8 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
     final tr = translationsOf(context);
     final sev = Severity.fromIndex(res.tremorIndex);
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
-    final simulated = ref.watch(settingsProvider.select((s) => s.demoMode));
-    final motorSummary = MotorStateStore.summarize(
-      ref.watch(motorStateProvider),
-      from: DateTime.now().subtract(const Duration(days: 7)),
-    );
+    final simulated = ref.watch(phoneTestsSimulatedProvider);
+    final motorSummary = MotorStateSummary.of(ref.watch(motorStateProvider), from: DateTime.now().subtract(const Duration(days: 7)));
     final start = _startedAt ?? DateTime.now().subtract(const Duration(seconds: 10));
     final end = _endedAt ?? DateTime.now();
     final aiReport = AiProgressReportGenerator.generate(
@@ -253,31 +261,9 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
 
     return ListView(
       children: [
-        Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(color: AppColors.okBg, shape: BoxShape.circle),
-              child: Icon(Symbols.check_rounded, color: AppColors.ok, size: 30),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(tr('Analiza spiralei gata'), style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800)),
-                  Text(tr('Acoperire {0} % · {1} s', [res.coveragePct.round(), res.durationSec.toStringAsFixed(1)]),
-                      style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                ],
-              ),
-            ),
-            IconButton(
-              tooltip: tr('Închide'),
-              onPressed: () => Navigator.of(context).pop(),
-              icon: const Icon(Symbols.close_rounded, size: 26),
-            ),
-          ],
+        BackHeader(
+          title: tr('Analiza spiralei gata'),
+          subtitle: tr('Acoperire {0} % · {1} s', [res.coveragePct.round(), Fmt.decimal(res.durationSec)]),
         ),
         const SizedBox(height: 14),
         AppCard(

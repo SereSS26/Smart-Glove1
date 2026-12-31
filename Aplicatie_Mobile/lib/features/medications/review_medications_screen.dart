@@ -4,6 +4,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/fit_words.dart';
+import '../../core/leave_guard.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/prescription_parser.dart';
@@ -74,117 +76,124 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     final n = widget.found.length;
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
-          children: [
-            BackHeader(
-              title: n == 1 ? tr('Am găsit un medicament') : tr('Am găsit {0} medicamente', [n]),
-              subtitle: widget.originLabel == null
-                  ? tr('Confirmă denumirea, nota și programul înainte de salvare.')
-                  : tr('Citit din {0}. Confirmă denumirea și programul.', [widget.originLabel]),
-            ),
-            const SizedBox(height: 12),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.warningBg,
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: AppColors.warningBorder),
+    return LeaveGuard(
+      active: !_saving,
+      title: tr('Ieși fără să adaugi medicamentele?'),
+      body: tr('Ce am citit și ce ai completat aici se pierde.'),
+      leaveLabel: tr('Nu le adăuga'),
+      child: Scaffold(
+        body: SafeArea(
+          child: ListView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
+            children: [
+              BackHeader(
+                title: n == 1 ? tr('Am găsit un medicament') : tr('Am găsit {0} medicamente', [n]),
+                subtitle: widget.originLabel == null
+                    ? tr('Confirmă denumirea, nota și programul înainte de salvare.')
+                    : tr('Citit din {0}. Confirmă denumirea și programul.', [widget.originLabel]),
               ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Symbols.visibility_rounded, color: AppColors.warningFg),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      tr(
-                        'Aplicația poate citi greșit. Confirmă denumirea cu cutia și administrarea cu rețeta. Nu completăm automat orele.{0}',
-                        [''],
-                      ),
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg, height: 1.35),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            for (var i = 0; i < n; i++) ...[
-              const SizedBox(height: 14),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.warningBg,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: AppColors.warningBorder),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    MergeSemantics(
-                      child: Row(
-                        children: [
-                          Checkbox(value: _keep[i], onChanged: (v) => setState(() => _keep[i] = v ?? false)),
-                          Expanded(
-                            child: Text(
-                              _keep[i] ? tr('Îl adaug') : tr('Nu îl adaug'),
-                              style: TextStyle(
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                                color: _keep[i] ? AppColors.text : AppColors.textMuted,
-                              ),
-                            ),
-                          ),
-                          PillAvatar(color: _meds[i].swatch, size: 36),
-                        ],
-                      ),
-                    ),
-                    Visibility(
-                      visible: _keep[i],
-                      maintainState: true,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          MedicationFields(
-                            initial: _meds[i],
-                            uncertain: widget.found[i].uncertain,
-                            compact: true,
-                            onChanged: (m) => setState(() => _meds[i] = m),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            tr('Citit din: „{0}”', [widget.found[i].source.trim()]),
-                            style: TextStyle(fontSize: 14, color: AppColors.textMuted, fontStyle: FontStyle.italic),
-                          ),
-                        ],
+                    Icon(Symbols.visibility_rounded, color: AppColors.warningFg),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: FitWords.text(
+                        tr(
+                          'Aplicația poate citi greșit. Confirmă denumirea cu cutia și administrarea cu rețeta. Nu completăm automat orele.{0}',
+                          [''],
+                        ),
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg, height: 1.35),
                       ),
                     ),
                   ],
                 ),
               ),
+              for (var i = 0; i < n; i++) ...[
+                const SizedBox(height: 14),
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      MergeSemantics(
+                        child: Row(
+                          children: [
+                            Checkbox(value: _keep[i], onChanged: (v) => setState(() => _keep[i] = v ?? false)),
+                            Expanded(
+                              child: FitWords.text(
+                                _keep[i] ? tr('Îl adaug') : tr('Nu îl adaug'),
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                  color: _keep[i] ? AppColors.text : AppColors.textMuted,
+                                ),
+                              ),
+                            ),
+                            PillAvatar(color: _meds[i].swatch, size: 36),
+                          ],
+                        ),
+                      ),
+                      Visibility(
+                        visible: _keep[i],
+                        maintainState: true,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            MedicationFields(
+                              initial: _meds[i],
+                              uncertain: widget.found[i].uncertain,
+                              compact: true,
+                              onChanged: (m) => setState(() => _meds[i] = m),
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              tr('Citit din: „{0}”', [widget.found[i].source.trim()]),
+                              style: TextStyle(fontSize: 14, color: AppColors.textMuted, fontStyle: FontStyle.italic),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 16),
+                  child: Semantics(
+                    liveRegion: true,
+                    child: Text(_error!, style: TextStyle(color: AppColors.badFg, fontSize: 17)),
+                  ),
+                ),
+              const SizedBox(height: 24),
+              if (!_valid)
+                Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(
+                    tr('Completează denumirea și fiecare oră pentru medicamentele pe care le adaugi.'),
+                    style: TextStyle(fontSize: 17),
+                  ),
+                ),
+              GradientButton(
+                label: _saving
+                    ? tr('Se salvează…')
+                    : _count == 1
+                    ? tr('Salvează medicamentul')
+                    : tr('Salvează {0} medicamente', [_count]),
+                icon: Symbols.check_rounded,
+                onPressed: _valid && !_saving ? _save : null,
+              ),
             ],
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 16),
-                child: Semantics(
-                  liveRegion: true,
-                  child: Text(_error!, style: TextStyle(color: AppColors.badFg, fontSize: 17)),
-                ),
-              ),
-            const SizedBox(height: 24),
-            if (!_valid)
-              Padding(
-                padding: EdgeInsets.only(bottom: 12),
-                child: Text(
-                  tr('Completează denumirea și fiecare oră pentru medicamentele pe care le adaugi.'),
-                  style: TextStyle(fontSize: 17),
-                ),
-              ),
-            GradientButton(
-              label: _saving
-                  ? tr('Se salvează…')
-                  : _count == 1
-                  ? tr('Salvează medicamentul')
-                  : tr('Salvează {0} medicamente', [_count]),
-              icon: Symbols.check_rounded,
-              onPressed: _valid && !_saving ? _save : null,
-            ),
-          ],
+          ),
         ),
       ),
     );

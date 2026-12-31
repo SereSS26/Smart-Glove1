@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../auth/auth.dart';
+import '../../core/fit_words.dart';
 import '../../core/theme.dart';
 import '../../l10n/messages.dart';
 import '../../services/feedback.dart';
@@ -66,10 +67,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         if (_sent) ...[
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: AppColors.okBg,
-              borderRadius: BorderRadius.circular(16),
-            ),
+            decoration: BoxDecoration(color: AppColors.okBg, borderRadius: BorderRadius.circular(16)),
             child: Row(
               children: [
                 Icon(Symbols.mark_email_read_rounded, color: AppColors.okFg, size: 26),
@@ -85,20 +83,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
           ),
           const SizedBox(height: 8),
         ],
-        fieldLabel(tr('E-mail')),
-        TextField(
-          controller: _email,
-          enabled: !_sent,
-          keyboardType: TextInputType.emailAddress,
-          textDirection: TextDirection.ltr,
-          autofillHints: const [AutofillHints.email],
-          autocorrect: false,
-          style: const TextStyle(fontSize: 18),
-          decoration: InputDecoration(
-            hintText: 'nume@exemplu.ro',
-            prefixIcon: Icon(Symbols.mail_rounded, color: AppColors.textMuted),
-          ),
-          onSubmitted: (_) => _sent ? null : _send(),
+        LabeledField(
+          label: tr('E-mail'),
+          child: EmailField(controller: _email, enabled: !_sent, onSubmitted: (_) => _sent ? null : _send()),
         ),
         FormError(_error),
         if (!_sent)
@@ -175,20 +162,14 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
       intro: tr('Alege parola nouă a contului. După ce o salvezi, intri direct în aplicație.'),
       showBack: false,
       children: [
-        fieldLabel(tr('Parola nouă (cel puțin 8 caractere)')),
-        PasswordField(
-          controller: _password,
-          hintText: tr('Parola ta'),
-          textInputAction: TextInputAction.next,
-          onChanged: (_) => setState(() {}),
+        LabeledField(
+          label: tr('Parola nouă (cel puțin 8 caractere)'),
+          child: PasswordField(controller: _password, textInputAction: TextInputAction.next, onChanged: (_) => setState(() {})),
         ),
         PasswordStrengthMeter(password: _password.text),
-        fieldLabel(tr('Încă o dată')),
-        PasswordField(
-          controller: _again,
-          hintText: tr('Scrie parola din nou'),
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => _save(),
+        LabeledField(
+          label: tr('Încă o dată'),
+          child: PasswordField(controller: _again, textInputAction: TextInputAction.done, onSubmitted: (_) => _save()),
         ),
         FormError(_error),
         GradientButton(
@@ -200,7 +181,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
         const SizedBox(height: 8),
         TextButton(
           onPressed: _busy ? null : () => ref.read(passwordRecoveryProvider.notifier).done(),
-          child: Text(tr('Înapoi la autentificare')),
+          child: FitWords.text(tr('Înapoi la autentificare'), textAlign: TextAlign.center),
         ),
       ],
     );

@@ -1,8 +1,10 @@
-import 'dart:io' show Platform;
+import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_barcode_scanning/google_mlkit_barcode_scanning.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import 'image_reading_types.dart';
 
@@ -69,4 +71,16 @@ Future<List<String>> readImageCodes(String path) async {
 }
 
 Future<String> readTextFromImage(String path) async => (await readImageText(path)).text;
-void releaseImagePath(String path) {}
+
+/// Șterge poza făcută cu camera sau copiată din galerie de îndată ce a fost citită.
+/// Atinge doar folderele temporare ale aplicației, niciodată galeria.
+Future<void> discardPhoto(String path) async {
+  final file = File(path);
+  final temporary = [Directory.systemTemp.path, (await getTemporaryDirectory()).path];
+  if (!temporary.any((dir) => p.isWithin(dir, file.path))) return;
+  try {
+    await file.delete();
+  } on FileSystemException {
+    // Deja ștearsă.
+  }
+}

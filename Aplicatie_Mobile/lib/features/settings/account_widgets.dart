@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../auth/auth.dart';
+import '../../core/fit_words.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
-import '../../app.dart' show showMessage;
-import '../../state/clinic_providers.dart';
+import '../../core/leave_guard.dart';
 import '../../state/providers.dart';
+import '../../ui/ui.dart';
+import 'care_code_screen.dart';
+import 'delete_account_screen.dart';
+import 'privacy_screen.dart';
 
 /// Cercul cu inițialele utilizatorului.
 class Avatar extends StatelessWidget {
@@ -30,13 +32,14 @@ class Avatar extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         initials,
+        textScaler: TextScaler.noScaling,
         style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w800, color: foreground ?? AppColors.accentDark),
       ),
     );
   }
 }
 
-/// Cartonașul de profil din Setări: inițiale, nume, e-mail și, la pacient, medicul și codul.
+/// Cartonașul de profil din Setări: inițiale, nume, e-mail și, la pacient, codul pentru medic.
 class ProfileCard extends StatelessWidget {
   const ProfileCard({super.key, required this.user});
 
@@ -45,22 +48,15 @@ class ProfileCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    Widget row(String label, Widget value) => ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(label, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-          ),
-          value,
-        ],
-      ),
-    );
-    return AppCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    final subtitle = [
+      if (user.details.trim().isNotEmpty) tr(user.details.trim()),
+      user.isDemo ? tr('mod demonstrativ') : user.email.trim(),
+    ].where((s) => s.isNotEmpty).join(' · ');
+    return SettingsGroup(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
             children: [
               Avatar(initials: user.initials, size: 56),
               const SizedBox(width: 14),
@@ -68,77 +64,58 @@ class ProfileCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(user.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                    Text(
-                      [if (user.details.trim().isNotEmpty) user.details.trim(), if (user.email.trim().isNotEmpty) user.email.trim()].join(' · '),
-                      style: TextStyle(fontSize: 15, color: AppColors.textMuted),
-                    ),
+                    FitWords.text(user.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    FitWords.text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                   ],
                 ),
               ),
             ],
           ),
-          if (!user.isDoctor) ...[
-            const SizedBox(height: 10),
-            Divider(color: AppColors.divider),
-            const _MyDoctors(),
-            row(
-              tr(S.myCode),
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: user.code == null
-                    ? null
-                    : () async {
-                        await Clipboard.setData(ClipboardData(text: user.code!));
-                        showMessage(tr('Cod copiat: {0}', [user.code!]));
-                      },
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: AppColors.accentSoft,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        user.code ?? '—',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.accentDark),
-                      ),
-                      if (user.code != null) ...[
-                        const SizedBox(width: 6),
-                        Icon(Symbols.content_copy_rounded, size: 16, color: AppColors.accentDark),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+        ),
+        if (user.isPatient && user.code != null)
+          NavRow(
+            icon: Symbols.qr_code_2_rounded,
+            title: tr('Codul pentru medic'),
+            subtitle: '${user.code} · ${tr('cine îmi vede datele')}',
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CareCodeScreen())),
+          ),
+      ],
+    );
+  }
+}
+
+/// „Contul”: confidențialitatea și ștergerea, la fel pentru pacient și medic.
+class AccountSection extends ConsumerWidget {
+  const AccountSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
+    final demo = ref.watch(authProvider.select((user) => user?.isDemo ?? false));
+    void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    return SettingsGroup(
+      children: [
+        NavRow(
+          icon: Symbols.shield_person_rounded,
+          title: tr('Datele mele'),
+          subtitle: tr('ce se păstrează, unde și cine vede'),
+          onTap: () => open(const PrivacyScreen()),
+        ),
+        NavRow(
+          icon: Symbols.delete_forever_rounded,
+          title: demo ? tr('Șterge datele demonstrative') : tr('Șterge contul și datele'),
+          danger: true,
+          onTap: () => open(const DeleteAccountScreen()),
+        ),
+      ],
     );
   }
 }
 
 /// Întreabă „Ieși din cont?” și, la confirmare, iese.
 Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
-  final ok = await showDialog<bool>(
-    context: context,
-    builder: (c) => AlertDialog(
-      title: Text(tr(S.logoutConfirm)),
-      content: Text(tr(S.logoutBody)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr(S.cancel))),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
-          onPressed: () => Navigator.pop(c, true),
-          child: Text(tr(S.logout)),
-        ),
-      ],
-    ),
-  );
-  if (ok == true) await ref.read(authProvider.notifier).signOut();
+  final ok = await confirmDialog(context, title: tr(S.logoutConfirm), body: tr(S.logoutBody), confirmLabel: tr(S.logout));
+  if (ok) await ref.read(authProvider.notifier).signOut();
 }
 
 /// Butonul „Ieși din cont”, cu confirmare.
@@ -158,86 +135,5 @@ class LogoutButton extends ConsumerWidget {
       icon: const Icon(Symbols.logout_rounded),
       label: Text(tr(S.logout)),
     );
-  }
-}
-
-/// „Medicul meu”: fără server, medicul demo; cu server, medicii legați prin cod, fiecare cu „Oprește accesul”.
-class _MyDoctors extends ConsumerWidget {
-  const _MyDoctors();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final tr = translationsOf(context);
-    const strong = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
-    Widget line(Widget value) => ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 44),
-      child: Row(
-        children: [
-          Text(tr(S.myDoctor), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Align(alignment: Alignment.centerRight, child: value),
-          ),
-        ],
-      ),
-    );
-    if (ref.watch(careTeamProvider) == null) return line(const Text('Dr. Andreea Pavel', style: strong));
-    final async = ref.watch(myDoctorsProvider);
-    final doctors = async.value;
-    if (doctors == null) {
-      return line(Text(async.hasError ? tr('fără internet') : '…', style: TextStyle(fontSize: 16, color: AppColors.textMuted)));
-    }
-    if (doctors.isEmpty) {
-      return line(
-        Text(
-          tr('încă niciunul · dă-i codul de mai jos'),
-          textAlign: TextAlign.end,
-          style: TextStyle(fontSize: 15, color: AppColors.textMuted),
-        ),
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final d in doctors) ...[
-          line(Text(d.name, textAlign: TextAlign.end, style: strong)),
-          Align(
-            alignment: Alignment.centerRight,
-            child: TextButton.icon(
-              style: TextButton.styleFrom(foregroundColor: AppColors.recording),
-              onPressed: () => _revoke(context, ref, d.id, d.name),
-              icon: const Icon(Symbols.person_remove_rounded, size: 20),
-              label: Text(tr('Oprește accesul')),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Future<void> _revoke(BuildContext context, WidgetRef ref, String id, String name) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Oprești accesul pentru {0}?', [name])),
-        content: Text(tr('Medicul nu îți mai vede sesiunile, testele și medicamentele. Îi poți da din nou codul oricând.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr(S.cancel))),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr('Oprește')),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await ref.read(careTeamProvider)!.revoke(id);
-      ref.invalidate(myDoctorsProvider);
-      showMessage(tr('Accesul pentru {0} e oprit.', [name]));
-    } catch (_) {
-      showMessage(tr('Nu a mers. Verifică internetul și încearcă din nou.'));
-    }
   }
 }

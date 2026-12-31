@@ -1,6 +1,6 @@
 import '../l10n/messages.dart';
 
-/// Contractul v1 pe USB, Wi-Fi și BLE dintre mănușă și aplicație.
+/// Contractul v1 dintre mănușă și aplicație: Bluetooth LE, iar la dezvoltare și USB.
 /// Orice schimbare aici trebuie făcută la fel și în firmware.
 abstract final class GloveContract {
   static const version = 1;

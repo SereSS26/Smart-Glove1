@@ -7,7 +7,9 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../l10n/messages.dart';
 import '../../app.dart';
 import '../../core/contract.dart';
+import '../../core/fit_words.dart';
 import '../../core/format.dart';
+import '../../core/leave_guard.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -39,29 +41,15 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   }
 
   Future<void> _stop() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr(S.stopConfirmTitle)),
-        content: Text(tr(S.stopConfirmBody), style: TextStyle(fontSize: 18)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(tr(S.keepRecording), style: TextStyle(fontSize: 18)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(120, 56),
-              backgroundColor: AppColors.recording,
-              foregroundColor: AppColors.isDark ? AppPalette.dark.onAccent : Colors.white,
-            ),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr(S.stopSession), style: TextStyle(fontSize: 18)),
-          ),
-        ],
-      ),
+    final ok = await confirmDialog(
+      context,
+      title: tr(S.stopConfirmTitle),
+      body: tr(S.stopConfirmBody),
+      confirmLabel: tr(S.stopSession),
+      cancelLabel: tr(S.keepRecording),
+      danger: true,
     );
-    if (ok != true) return;
+    if (!ok) return;
     final record = await ref.read(sessionProvider.notifier).stop();
     if (!mounted) return;
     if (record == null) {
@@ -72,36 +60,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   }
 
   Future<void> _addNote() async {
-    final controller = TextEditingController();
-    final String? text;
-    try {
-      text = await showDialog<String>(
-        context: context,
-        builder: (c) => AlertDialog(
-          title: Text(tr(S.addNote)),
-          content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLines: 3,
-            style: const TextStyle(fontSize: 19),
-            decoration: InputDecoration(hintText: tr(S.notePlaceholder)),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(c),
-              child: Text(tr(S.cancel), style: TextStyle(fontSize: 18)),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
-              onPressed: () => Navigator.pop(c, controller.text),
-              child: Text(tr(S.save), style: TextStyle(fontSize: 18)),
-            ),
-          ],
-        ),
-      );
-    } finally {
-      controller.dispose();
-    }
+    final text = await showDialog<String>(context: context, builder: (_) => const _NoteDialog());
     if (text == null || text.trim().isEmpty) return;
     await ref.read(sessionProvider.notifier).addNote(text);
     showMessage(tr(S.noteSaved));
@@ -114,7 +73,20 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final live = ref.watch(liveProvider);
     final simulated = ref.watch(gloveSourceProvider.select((s) => s.isSimulated));
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
-    if (session == null) return const Scaffold();
+    if (session == null) {
+      return Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
+            children: [
+              BackHeader(title: tr(S.session)),
+              const SizedBox(height: 16),
+              const SkeletonCard(),
+            ],
+          ),
+        ),
+      );
+    }
     final p = live.stale ? null : live.packet;
     final muted = TextStyle(fontSize: 17, color: AppColors.textMuted);
 
@@ -130,7 +102,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               // Antet roșu: înregistrare + cronometru. Săgeata duce înapoi la Live, sesiunea continuă.
               Container(
                 constraints: const BoxConstraints(minHeight: 64),
-                padding: const EdgeInsets.only(left: 6, right: 16),
+                padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
                 decoration: BoxDecoration(
                   color: AppColors.recordingSoft,
                   borderRadius: BorderRadius.circular(AppSizes.radius),
@@ -140,13 +112,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                   children: [
                     IconButton(
                       iconSize: 26,
-                      constraints: const BoxConstraints(minWidth: 52, minHeight: 52),
+                      tooltip: tr('Înapoi la Live, sesiunea continuă'),
+                      constraints: const BoxConstraints(minWidth: AppSizes.touchTarget, minHeight: AppSizes.touchTarget),
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(
-                        Symbols.arrow_back_rounded,
-                        color: AppColors.recordingText,
-                        semanticLabel: tr('Înapoi la Live, sesiunea continuă'),
-                      ),
+                      icon: Icon(Icons.arrow_back_rounded, color: AppColors.recordingText),
                     ),
                     Container(
                       width: 14,
@@ -174,7 +143,12 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                         alignment: AlignmentDirectional.centerEnd,
                         child: Text(
                           Fmt.clock(DateTime.now().difference(session.startedAt)),
-                          style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, fontFeatures: tabular, color: AppColors.recordingText),
+                          style: TextStyle(
+                            fontSize: 34,
+                            fontWeight: FontWeight.w800,
+                            fontFeatures: tabular,
+                            color: AppColors.recordingText,
+                          ),
                         ),
                       ),
                     ),
@@ -217,7 +191,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                           ],
                         ),
                         Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                          crossAxisAlignment: MediaQuery.textScalerOf(context).scale(16) > 20
+                              ? CrossAxisAlignment.start
+                              : CrossAxisAlignment.end,
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (p != null) SeverityChip(Severity.fromIndex(p.tremorIndex)) else Text(tr(S.noData), style: muted),
@@ -278,6 +254,61 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Nota scrisă în timpul sesiunii; se închide cu textul ei sau cu `null`.
+class _NoteDialog extends StatefulWidget {
+  const _NoteDialog();
+
+  @override
+  State<_NoteDialog> createState() => _NoteDialogState();
+}
+
+class _NoteDialogState extends State<_NoteDialog> {
+  final _text = TextEditingController();
+
+  @override
+  void dispose() {
+    _text.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return AlertDialog(
+      scrollable: true,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+      title: ExcludeSemantics(child: FitWords.text(tr(S.addNote))),
+      content: Semantics(
+        container: true,
+        label: tr(S.addNote),
+        child: TextField(
+          controller: _text,
+          autofocus: true,
+          maxLines: 3,
+          style: const TextStyle(fontSize: 19),
+          decoration: InputDecoration(
+            hint: ExcludeSemantics(
+              child: FitWords.text(tr(S.notePlaceholder), style: TextStyle(fontSize: 19, color: AppColors.textMuted)),
+            ),
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          style: TextButton.styleFrom(minimumSize: const Size(96, 56)),
+          onPressed: () => Navigator.pop(context),
+          child: FitWords.text(tr(S.cancel), style: const TextStyle(fontSize: 18)),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
+          onPressed: () => Navigator.pop(context, _text.text),
+          child: FitWords.text(tr(S.save), style: const TextStyle(fontSize: 18)),
+        ),
+      ],
     );
   }
 }

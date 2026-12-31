@@ -1,7 +1,7 @@
 name: manusa_app
 description: "Aplicația mănușii pentru monitorizarea tremorului."
 publish_to: 'none'
-version: 0.4.0+4
+version: 0.5.0+5
 
 environment:
   sdk: ^3.13.4
@@ -37,6 +37,10 @@ dependencies:
   timezone: ^0.11.2
   uuid: ^4.6.0
   wakelock_plus: ^1.8.2
+  audioplayers: ^6.8.1
+  flutter_secure_storage: ^11.2.0
+  qr_flutter: ^4.1.0
+  printing: ^6.0.0
 
 dev_dependencies:
   flutter_test:
@@ -82,3 +86,6 @@ flutter:
     - family: NotoSansArabic
       fonts:
         - asset: assets/fonts/scripts/NotoSansArabic.ttf
+          weight: 500
+        - asset: assets/fonts/scripts/NotoSansArabic-Bold.ttf
+          weight: 800

@@ -1,5 +1,7 @@
 # Plan de finalizare — 5 decembrie 2026
 
+> Păstrat pentru istoric. Conturile publice de demonstrație descrise aici nu mai sunt folosite: exemplele merg pe telefon, fără cont. Starea de acum: [README](README.md).
+
 ## Obiectiv
 
 O aplicație Flutter în română pentru monitorizarea tremorului, cu un flux simplu pentru pacient și o vedere a evoluției pentru medic. Hardware: ESP32, MPU6050 și doi senzori flex (degetul mare și arătător), fără motor de vibrații. Aplicația trebuie să poată fi încercată din README pe iPhone și Android.
@@ -45,7 +47,7 @@ Agentul coordonator integrează modificările, verifică platformele și public�
 - Build iOS simulator: `xcodebuild` a încheiat cu `BUILD SUCCEEDED`; aplicația conține arhitecturile arm64 și x86_64, minimum iOS 15.5. Outputul generat este păstrat în cache local pentru a evita metadatele iCloud.
 - Aplicația iOS a fost instalată și lansată în simulator iPhone 17 Pro / iOS 26.5; ecranul de autentificare a fost inspectat și jurnalul nu a raportat erori Flutter la pornire. Aceasta nu este o probă pe telefon fizic.
 - Verificare GitHub pe checkout curat: analiza și cele 139 de teste au trecut pe Linux. Linkul local către outputul temporar iOS a fost exclus din versionare pentru portabilitate.
-- Capturile din `Aplicatie_Mobile/screenshots/accessibility/` au fost generate și inspectate, inclusiv pacient/medic la 320 px și text 200%.
+- Capturile ecranelor au fost generate și inspectate, inclusiv pacient/medic la 320 px și text 200%. Acum se refac la cerere, cu `flutter test tool/screenshots_test.dart`, în `Aplicatie_Mobile/build/screenshots/`.
 - Smoke web complet: **PASS în Chromium și WebKit cu profil iPhone 13**. Login real Supabase pentru ambele roluri, Live cu ambii senzori simulați, graficele medicului pe 7/30/90 zile, zero erori runtime/console/HTTP. Actualizarea preferinței `threshold=60` a primit răspuns local în test, fără trimitere la server; nicio scriere clinică nu a fost executată.
 - Publicare GitHub Pages: trecută. **https://seress26.github.io/Smart-Glove1/** este legată din README și din câmpul Website al repository-ului. Fluxul complet pacient/medic a trecut și pe adresa publică.
 - [Workflow-ul final pe `main`](https://github.com/SereSS26/Smart-Glove1/actions/runs/47501973338): **toate joburile trecute** — analiză/teste, Android release, iOS release fără semnare Apple, web și deploy Pages.

@@ -6,7 +6,9 @@ import 'package:manusa_app/data/motor_state.dart';
 import 'package:manusa_app/services/ai_progress_report.dart';
 import 'package:manusa_app/services/export_service.dart';
 import 'package:manusa_app/services/feedback.dart';
-import 'package:shared_preferences/shared_preferences.dart';
+import 'package:manusa_app/services/voice/voice_measures.dart';
+
+import 'helpers.dart';
 
 void main() {
   final now = DateTime(2026, 12, 12, 10, 0);
@@ -36,12 +38,7 @@ void main() {
 
     test('detectează valori crescute și oferă îndrumare sigură non-medicală', () {
       final report = AiProgressReportGenerator.generate(
-        AiSessionContext(
-          threshold: 55,
-          results: [result(TestKind.rest, 65)],
-          previousTestAverages: {TestKind.rest: 40},
-          tookMeds: false,
-        ),
+        AiSessionContext(threshold: 55, results: [result(TestKind.rest, 65)], previousTestAverages: {TestKind.rest: 40}, tookMeds: false),
       );
       expect(report.trend, ProgressTrend.elevated);
       expect(report.highlights.any((h) => h.contains('doza de azi')), isTrue);
@@ -80,18 +77,78 @@ void main() {
       expect(report.summary, contains('32'));
     });
 
-    test('testul vocal include modulația de 3–8 Hz și claritatea HNR când sunt prezente', () {
+    test('fiecare test se compară doar cu ce are aceeași scară', () {
+      SessionRecord session(int id, int index, {TestKind? test}) => SessionRecord(
+        id: id,
+        startedAt: now.subtract(Duration(days: 9 - id)),
+        endedAt: now,
+        activity: HandState.rest,
+        note: '',
+        avgFrequency: null,
+        avgIndex: index,
+        maxIndex: index,
+        alertCount: 0,
+        simulated: false,
+        kind: test == null ? SessionKind.free : SessionKind.test,
+        test: test,
+      );
+      final before = [session(1, 40), session(2, 10, test: TestKind.voice), session(3, 90, test: TestKind.spiral)];
+
+      // Vocea (10) și spirala (90) nu intră în media tremorului mâinii.
+      final free = AiProgressReportGenerator.generate(AiSessionContext(threshold: 60, session: session(4, 41), previousSessions: before));
+      expect(free.trend, ProgressTrend.stable);
+      expect(free.summary, contains('(40)'));
+
+      // Prima spirală nu are cu ce să se compare, chiar dacă există sesiuni cu mănușa.
+      final spiral = AiProgressReportGenerator.generate(
+        AiSessionContext(
+          threshold: 60,
+          session: session(4, 20, test: TestKind.spiral),
+          results: [result(TestKind.spiral, 20)],
+          previousSessions: before,
+        ),
+      );
+      expect(spiral.trend, ProgressTrend.baseline);
+
+      // La tapping se vorbește despre atingeri, nu despre indicele mâinii în timpul lor.
+      final tapping = AiProgressReportGenerator.generate(
+        AiSessionContext(
+          threshold: 60,
+          session: session(4, 55, test: TestKind.tappingGlove),
+          results: [result(TestKind.tappingGlove, 3.2)],
+          previousSessions: before,
+        ),
+      );
+      expect(tapping.summary, contains('3,2 atingeri/s'));
+    });
+
+    test('testul vocal se compară doar cu teste pe aceeași scară și spune ritmul tremorului', () {
       final report = AiProgressReportGenerator.generate(
         AiSessionContext(
           threshold: 60,
           results: [
-            result(TestKind.voice, 28, metrics: {'vocal_tremor_hz': 4.8, 'hnr_db': 18.4}),
+            result(
+              TestKind.voice,
+              28,
+              metrics: {
+                'index_version': voiceIndexVersion,
+                'tremor_hz': 4.8,
+                'pitch_points': 30,
+                'loudness_points': 22,
+                'steadiness_points': 20,
+              },
+            ),
           ],
           previousTestAverages: {TestKind.voice: 30},
         ),
       );
       expect(report.trend, ProgressTrend.stable);
-      expect(report.highlights.any((h) => h.contains('4,8 Hz') || h.contains('4.8 Hz')), isTrue);
+      expect(report.highlights.any((h) => h.contains('4,8')), isTrue);
+
+      final old = AiProgressReportGenerator.generate(
+        AiSessionContext(threshold: 60, results: [result(TestKind.voice, 88)], previousTestAverages: {TestKind.voice: 30}),
+      );
+      expect(old.trend, ProgressTrend.baseline);
     });
   });
 
@@ -114,13 +171,22 @@ void main() {
   group('Jurnal ON / OFF și raport AI în PDF', () {
     test('salvează și rezumă stările ON / OFF per utilizator și le include în raportul AI și PDF', () async {
       TestWidgetsFlutterBinding.ensureInitialized();
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
-      final store = MotorStateStore(prefs, userId: 'p-1');
-      await store.add(MotorStateKind.on, at: now.subtract(const Duration(hours: 3)));
-      await store.add(MotorStateKind.off, at: now.subtract(const Duration(hours: 1)));
-      final entries = await store.add(MotorStateKind.on, at: now);
-      final summary = MotorStateStore.summarize(entries, from: now.subtract(const Duration(days: 1)));
+      final db = await openTestDatabase();
+      for (final (hours, kind) in [(3, MotorStateKind.on), (1, MotorStateKind.off), (0, MotorStateKind.on)]) {
+        await db.addMotorState(
+          MotorStateEntry(
+            at: now.subtract(Duration(hours: hours)),
+            kind: kind,
+          ),
+          userId: 'p-1',
+        );
+      }
+      await db.addMotorState(
+        MotorStateEntry(at: now, kind: MotorStateKind.off),
+        userId: 'alt cont',
+      );
+      final entries = await db.motorStates(userId: 'p-1');
+      final summary = MotorStateSummary.of(entries, from: now.subtract(const Duration(days: 1)));
       expect(summary.onCount, 2);
       expect(summary.offCount, 1);
       expect(summary.latest?.kind, MotorStateKind.on);
@@ -137,14 +203,19 @@ void main() {
         alertCount: 0,
         simulated: false,
       );
-      final report = AiProgressReportGenerator.generate(
-        AiSessionContext(threshold: 60, session: session, motorSummary: summary),
-      );
+      final report = AiProgressReportGenerator.generate(AiSessionContext(threshold: 60, session: session, motorSummary: summary));
       expect(report.highlights.any((h) => h.contains('2 ON') && h.contains('1 OFF')), isTrue);
 
       final samples = [
         SampleRecord(at: now, frequency: 4.5, rms: 8, index: 26, state: HandState.rest, fingers: const [20, 30]),
-        SampleRecord(at: now.add(const Duration(minutes: 2)), frequency: 4.7, rms: 9, index: 30, state: HandState.rest, fingers: const [25, 35]),
+        SampleRecord(
+          at: now.add(const Duration(minutes: 2)),
+          frequency: 4.7,
+          rms: 9,
+          index: 30,
+          state: HandState.rest,
+          fingers: const [25, 35],
+        ),
       ];
       final pdfBytes = await ExportService.buildPdf(session, samples, const [], aiReport: report);
       expect(pdfBytes.length, greaterThan(1000));

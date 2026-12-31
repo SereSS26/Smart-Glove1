@@ -5,5 +5,16 @@ services:
     rootDir: voice_server
     dockerfilePath: ./Dockerfile
     plan: free
+    # In the EU, near the database. It cannot be changed after the service is created.
+    region: frankfurt
     healthCheckPath: /health
     autoDeploy: true
+    envVars:
+      # Same public values as in Aplicatie_Mobile/config/supabase.json. The server uses them to
+      # check that a request comes from a signed-in user.
+      - key: SUPABASE_URL
+        value: https://lalswqwzhxarjlcxkgpo.supabase.co
+      - key: SUPABASE_PUBLISHABLE_KEY
+        value: sb_publishable_8zwHb9GLedyv3tfGXLry1g_ZDRGk-i_
+      - key: ALLOWED_ORIGINS
+        value: https://seress26.github.io

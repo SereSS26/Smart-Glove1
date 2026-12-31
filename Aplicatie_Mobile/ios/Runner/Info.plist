@@ -24,22 +24,15 @@
 		<key>NSBluetoothPeripheralUsageDescription</key>
 		<string>Aplicația folosește Bluetooth ca să primească datele de la mănușă.</string>
 		<key>NSCameraUsageDescription</key>
-		<string>Camera se folosește pentru a fotografia rețeta, cutia de medicament sau codul QR/DataMatrix/de bare; citirea se face local pe telefon.</string>
+		<string>Camera se folosește pentru a fotografia rețeta, cutia de medicament sau codul QR al pacientului; citirea se face local pe telefon.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Alegi din galerie poza unei rețete, ca aplicația să citească medicamentele.</string>
 		<key>NSPhotoLibraryAddUsageDescription</key>
 		<string>Aplicația salvează temporar fotografia rețetei pentru citirea locală pe telefon.</string>
 		<key>NSMicrophoneUsageDescription</key>
-		<string>Microfonul înregistrează 5 secunde de voce pentru testul de tremor vocal.</string>
+		<string>Microfonul înregistrează câteva secunde de voce pentru testul de tremor vocal.</string>
 		<key>NSFaceIDUsageDescription</key>
 		<string>Folosim Face ID pentru a-ți debloca rapid și sigur contul, fără să tastezi parola.</string>
-		<key>NSLocalNetworkUsageDescription</key>
-		<string>Aplicația caută mănușa în rețeaua Wi-Fi și se leagă de ea; tot aici găsește serverul de analiză vocală.</string>
-		<key>NSAppTransportSecurity</key>
-		<dict>
-			<key>NSAllowsLocalNetworking</key>
-			<true/>
-		</dict>
 		<key>ITSAppUsesNonExemptEncryption</key>
 		<false/>
 		<key>CFBundleExecutable</key>

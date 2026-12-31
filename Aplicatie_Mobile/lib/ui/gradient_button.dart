@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../core/fit_words.dart';
 import '../core/theme.dart';
 import '../services/feedback.dart';
 
@@ -48,15 +49,6 @@ class _GradientButtonState extends State<GradientButton> {
   @override
   Widget build(BuildContext context) {
     final enabled = widget.onPressed != null;
-    final gradient = widget.danger
-        ? LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: AppColors.isDark
-                ? [AppColors.recording, const Color(0xFFD03845)]
-                : [const Color(0xFFD62B38), const Color(0xFFA81B26)],
-          )
-        : AppColors.gradient;
     final style = FilledButton.styleFrom(
       minimumSize: Size.fromHeight(widget.height),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
@@ -64,22 +56,20 @@ class _GradientButtonState extends State<GradientButton> {
       disabledBackgroundColor: AppColors.track,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
-      foregroundColor: widget.danger && !AppColors.isDark ? Colors.white : AppColors.onAccent,
+      foregroundColor: Colors.white,
       textStyle: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 20, fontWeight: FontWeight.w800),
     );
-    final label = Text(widget.label, textAlign: TextAlign.center);
+    // Pe două rânduri, textul e cât rândul cel mai lung: iconița rămâne lângă el.
+    final label = FitWords(
+      child: Text(widget.label, textAlign: TextAlign.center, textWidthBasis: TextWidthBasis.longestLine),
+    );
     final button = widget.icon != null
-        ? FilledButton.icon(
-            onPressed: enabled ? _activate : null,
-            style: style,
-            icon: Icon(widget.icon, size: 26),
-            label: label,
-          )
+        ? FilledButton.icon(onPressed: enabled ? _activate : null, style: style, icon: Icon(widget.icon, size: 26), label: label)
         : FilledButton(onPressed: enabled ? _activate : null, style: style, child: label);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
-        gradient: enabled ? gradient : null,
+        gradient: enabled ? (widget.danger ? AppColors.dangerGradient : AppColors.gradient) : null,
         boxShadow: enabled
             ? (widget.danger && !AppColors.isDark
                   ? const [BoxShadow(color: Color(0x2EA81B26), blurRadius: 14, offset: Offset(0, 5))]

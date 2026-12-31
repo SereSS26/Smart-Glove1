@@ -26,33 +26,70 @@ Interfața Smart Glove oferă română (implicit), engleză, franceză, germană
 
 Selectorul schimbă textele interfeței. Nu traduce datele personale, numele medicamentelor, identificatorii sau rețeta. Citirea imaginilor are propriile limite: model latin pe nativ, română și engleză în browser. [Recunoaștere, catalog și atribuiri](SCAN_RECOGNITION.md).
 
-La prima scanare în browser, workerul, codul WebAssembly și modelele OCR se încarcă la cerere de pe același site, fără un serviciu OCR extern. Aceste fișiere trebuie publicate împreună cu build-ul; nu elimina `web/scan/`. Fotografiile sunt procesate local. Confirmarea și salvarea unui medicament în cont folosesc sincronizarea normală a datelor.
+La prima scanare în browser, workerul, codul WebAssembly și modelele OCR se încarcă la cerere de pe același site, fără un serviciu OCR extern. La fel, rapoartele PDF se văd pe ecran cu pdf.js din `web/pdfjs/`, nu cu cod luat de pe un server străin. Aceste fișiere trebuie publicate împreună cu build-ul; nu elimina `web/scan/` și `web/pdfjs/`. Fotografiile sunt procesate local. Confirmarea și salvarea unui medicament în cont folosesc sincronizarea normală a datelor.
 
 ## Conturi și date
 
-Butoanele „Pacient” și „Medic” de pe autentificare folosesc conturile demonstrative existente din Supabase. Parolele acestora sunt publice în proiect și nu trebuie refolosite pentru conturi reale. Datele lor sunt fictive și conturile sunt partajate. Conturile personale se creează prin „Creează cont”. Rolul `doctor` se acordă numai de un administrator în baza de date, niciodată prin formularul de înscriere.
+Aplicația se publică împreună cu migrarea bazei. **Ordinea contează**, pentru că aplicația veche nu mai poate lega pacienți după migrare, iar cea nouă are nevoie de ea:
 
-`config/supabase.json` conține numai URL și cheie **publishable**. Protecția datelor este aplicată prin RLS, nu prin ascunderea acestei chei. Nu adăuga chei `service_role`, parole de administrare sau tokenuri GitHub în repository, build sau Pages.
+1. Încearcă întâi mănușa și aplicația nouă pe telefonul tău, cu exemplul fără cont. [Cum le instalezi](#pe-telefonul-tău-prin-cablu). Nu schimbă nimic din ce e publicat.
+2. Fă o copie de siguranță a bazei și aplică migrarea `20261230000005` (făcut pe proiectul live pe 31 decembrie 2026). [Pașii, comenzile pentru invitații și aprobări](../Aplicatie_Mobile/supabase/README.md)
+3. Integrează schimbările în `main`. Workflow-ul publică site-ul singur, în circa 12 minute.
+4. Publică serverul vocal din `main` și pune adresa lui în `Aplicatie_Mobile/config/supabase.json`, la `VOICE_SERVER_URL`. [Pașii pentru Render](../voice_server/README.md#publicare-pe-render)
+5. Instalează din nou aplicația, acum cu adresa serverului vocal, și publică versiunea pentru Android. [Pașii](#versiunea-pentru-ceilalți)
+6. Șterge conturile vechi de demonstrație: parolele lor au fost publice în versiunile vechi ale proiectului. [Comenzile](../Aplicatie_Mobile/supabase/README.md#conturile-vechi-de-demonstrație)
 
-Verificare reală a autentificării și izolării citirilor:
+În Dashboard mai verifică:
+
+- **Authentication › URL Configuration**: `https://seress26.github.io/Smart-Glove1/` și `ro.manusa.app://login-callback` sunt permise. Linkurile din e-mailuri se întorc acolo.
+- **Authentication › Emails › SMTP**: planul gratuit trimite e-mailuri doar către membrii organizației și puține pe oră. Pentru pacienți reali ai nevoie de un serviciu SMTP propriu și de **Confirm email** pornit.
+- **Authentication › Attack Protection**: pornește protecția împotriva parolelor compromise, dacă planul o include.
+
+`config/supabase.json` conține numai valori publice: adresa, cheia **publishable** și adresa serverului vocal. Datele sunt protejate de regulile din bază (RLS), nu de ascunderea cheii. Nu adăuga chei `service_role`, parole de administrare sau tokenuri în depozit.
+
+### Dovada că datele sunt separate
+
+Pe o bază locală, cu conturi create de test, prin același cod ca aplicația:
 
 ```sh
-flutter test tool/auth_live_readonly_test.dart --dart-define-from-file=config/supabase.json --reporter expanded
+cd Aplicatie_Mobile
+supabase start
+supabase test db
+COD=$(psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -Atc "select private.create_doctor_invite('test')")
+flutter test tool/rls_check_test.dart --reporter expanded --dart-define=SUPABASE_URL=http://127.0.0.1:54321 \
+  --dart-define=SUPABASE_PUBLISHABLE_KEY=CHEIA_DIN_SUPABASE_STATUS --dart-define=DOCTOR_INVITE=$COD
 ```
 
-Aceasta permite cererile de autentificare, dar blochează înainte de rețea orice scriere în tabelele clinice. Verifică pacientul și medicul, profilurile, pacienții asociați, evoluția și separarea datelor. Nu dovedește prin încercări reale că toate scrierile interzise sunt refuzate; pentru acestea se revizuiesc politicile din `supabase/migrations/` și se folosește o bază izolată de test.
+Testul refuză orice altă adresă decât calculatorul local. Pe proiectul live, după migrare, există o verificare care nu scrie nimic. Are nevoie de un pacient și de un medic de test, scriși într-un fișier care rămâne la tine:
 
-**Nu rula automat `tool/seed_supabase_test.dart` pe o bază cu date de păstrat:** recreează datele demonstrative.
-
-Pentru resetarea parolei, în Supabase → Authentication → URL Configuration trebuie să fie permise `https://seress26.github.io/Smart-Glove1/` și `ro.manusa.app://login-callback`. Codul revine la adresa web curentă sau la aplicația nativă, după platformă. Lista de redirecturi din administrarea serverului și livrarea emailurilor nu pot fi confirmate numai cu cheia publică.
+```sh
+flutter test tool/auth_live_readonly_test.dart --reporter expanded \
+  --dart-define-from-file=config/supabase.json --dart-define-from-file=conturi.json
+```
 
 ## Android
+
+### Pe telefonul tău, prin cablu
+
+Lucrează într-un folder din afara Desktop/iCloud. Din folderul proiectului, încarcă firmware-ul în mănușă, apoi aplicația pe telefon (pe Android, cu depanarea USB pornită):
+
+```sh
+~/.platformio/penv/bin/pio run -e glove -t upload
+cd Aplicatie_Mobile
+flutter run --release --dart-define-from-file=config/supabase.json
+```
+
+Aceeași comandă instalează și pe un iPhone legat prin cablu, după semnarea din Xcode.
+
+### Versiunea pentru ceilalți
 
 ```sh
 flutter build apk --release --dart-define-from-file=config/supabase.json
 ```
 
-APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`. Workflow-ul îl păstrează ca artifact `Manusa-Android-test`. Pe GitHub distribuim un APK de test semnat cu cheia de test a proiectului, pentru actualizare peste versiunea anterioară. Cheia unui runner CI temporar poate fi diferită.
+APK-ul este în `build/app/outputs/flutter-apk/app-release.apk`; încarcă-l într-o versiune nouă, la Releases. Construiește-l pe calculatorul de pe care s-a publicat 0.4.0: are aceeași cheie de test, deci se instalează peste versiunea veche.
+
+Workflow-ul păstrează și el un APK, ca artifact `Manusa-Android-test`, dar semnat de fiecare dată cu altă cheie. Android nu îl instalează peste o versiune existentă: dezinstaleaz-o întâi. Datele nesincronizate de pe telefon se pierd.
 
 Pentru **Google Play**, configurează cheia ta de upload în `android/key.properties`, ignorat de Git. Câmpurile citite de Gradle sunt `storeFile` (cale absolută sau relativă la `android/`), `storePassword`, `keyAlias` și `keyPassword`. Când fișierul există, Gradle folosește această semnare. În lipsa lui se construiește varianta de test cu cheia debug.
 
@@ -62,13 +99,11 @@ flutter build appbundle --release --dart-define-from-file=config/supabase.json
 
 Păstrează keystore-ul și parolele în afara depozitului. Pentru livrare în magazin verifică certificatul bundle-ului și încarcă fișierul în consola contului de dezvoltator. [Semnarea aplicațiilor Flutter pentru Android](https://docs.flutter.dev/deployment/android)
 
-Pentru mănușă, telefonul și ESP32 se conectează la aceeași rețea Wi-Fi. Wi-Fi este prima opțiune pentru mănușa reală atât pe Android, cât și pe iPhone. Puntea USB de dezvoltare folosește `tools/usb_bridge.py` și `adb reverse` pe Android. [Firmware și conexiune](HARDWARE.md)
-
-Android permite HTTP pentru serverul vocal local cu adresă IP dinamică. Autentificarea și sincronizarea Supabase folosesc HTTPS. Serverul vocal trebuie pornit separat; nu este găzduit de GitHub Pages.
+Aplicația publicată acceptă numai HTTPS. HTTP merge doar în versiunile de depanare, pentru un server vocal pornit pe calculator.
 
 ## iOS
 
-Pentru compilare sunt necesare macOS, Xcode și CocoaPods. Proiectul include permisiuni Bluetooth, microfon, cameră, galerie și rețea locală. Ținta minimă a Podfile este iOS 15.5, cerută de integrarea ML Kit. Sunt activate în `permission_handler` permisiunile pentru microfon și Bluetooth.
+Pentru compilare sunt necesare macOS, Xcode și CocoaPods. Proiectul cere permisiuni pentru Bluetooth, microfon, cameră, galerie și Face ID. Ținta minimă a Podfile este iOS 15.5, cerută de integrarea ML Kit. Sunt activate în `permission_handler` permisiunile pentru microfon și Bluetooth.
 
 Dacă proiectul este în Desktop/iCloud, rulează întâi `bash tool/prepare_ios_build.sh`. Scriptul păstrează artefactele existente și mută numai outputul iOS în cache local, în afara iCloud. Metadatele Finder adăugate automat în folderele sincronizate pot face să eșueze chiar și semnarea internă a unui build de simulator.
 
@@ -81,14 +116,16 @@ Build-ul fără semnare verifică compilarea; nu este un IPA instalabil direct. 
 
 ## Funcții pe platforme
 
-| Funcție | Web iPhone/Android | Android nativ | iOS nativ |
+| Funcție | Web | Android | iOS |
 |---|---|---|---|
-| Conturi pacient/medic și grafice | Da | Da | Da |
-| Senzori simulați și sesiuni | Da | Da | Da |
-| Mănușă Wi-Fi | Nu | Da | Da |
-| Punte USB cu `adb reverse` | Nu | Da | Nu |
-| Remindere în afara aplicației | Nu | Da, cu permisiuni | Da, cu permisiuni |
-| Fotografie cutie, cod sau rețetă | Da, cu acces la cameră sau fișier imagine | Da | Da |
-| Test vocal | Nu | Da, cu server vocal | Da, cu server vocal |
+| Conturi pacient și medic, grafice, rapoarte | Da | Da | Da |
+| Exemple fără cont, cu senzori simulați | Da | Da | Da |
+| Mănușa prin Bluetooth | Nu | Da | Da |
+| Punte USB pentru depanare | Nu | Doar versiunea de dezvoltare | Nu |
+| Notificări la ora dozei | Nu | Da, cu permisiuni | Da, cu permisiuni |
+| Fotografie cutie, cod sau rețetă | Da | Da | Da |
+| Test vocal | Da | Da | Da |
 
-Disponibilitatea funcțiilor native în cod nu înlocuiește o probă cu telefonul și mănușa fizică. Indicele de tremor este o măsură tehnică orientativă, nu un scor clinic validat pentru progresia bolii.
+Testul vocal folosește serverul, cu acordul pacientului. Fără server, telefonul calculează singur o estimare.
+
+Funcțiile native din cod nu înlocuiesc o probă cu telefonul și mănușa fizică. Indicele de tremor este o măsură tehnică orientativă, nu un scor clinic validat.

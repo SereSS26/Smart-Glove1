@@ -4,13 +4,17 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/adaptive_row.dart';
+import '../../core/fit_words.dart';
 import '../../core/format.dart';
+import '../../core/leave_guard.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/db/models.dart';
 import '../../data/motor_state.dart';
 import '../../services/ai_progress_report.dart';
+import '../../state/motor_state_provider.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import 'test_picker_screen.dart';
@@ -108,10 +112,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
         : ((tremorAvg - prevTremorAvg) / prevTremorAvg * 100).round();
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
     final simulated = ref.watch(settingsProvider.select((s) => s.demoMode));
-    final motorSummary = MotorStateStore.summarize(
-      ref.watch(motorStateProvider),
-      from: DateTime.now().subtract(const Duration(days: 7)),
-    );
+    final motorSummary = MotorStateSummary.of(ref.watch(motorStateProvider), from: DateTime.now().subtract(const Duration(days: 7)));
     final aiReport = AiProgressReportGenerator.generate(
       AiSessionContext(
         threshold: threshold,
@@ -124,116 +125,101 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
       ),
     );
 
-    return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(color: AppColors.okBg, shape: BoxShape.circle),
-                  child: Icon(Symbols.check_rounded, color: AppColors.ok, size: 30),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        widget.tests.length > 1 ? tr('Evaluare gata') : tr('{0}: gata', [widget.tests.first.title]),
-                        style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15),
-                      ),
-                      Text(
-                        Fmt.longDate(widget.outcomes.first.result.startedAt),
-                        style: TextStyle(fontSize: 15, color: AppColors.textMuted),
-                      ),
-                    ],
+    return LeaveGuard(
+      active: !_saving,
+      title: tr('Ieși fără să salvezi?'),
+      body: tr('Rezultatul nu ajunge în Istoric.'),
+      leaveLabel: tr('Nu salva'),
+      child: Scaffold(
+        body: SafeArea(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
+            children: [
+              BackHeader(
+                title: widget.tests.length > 1 ? tr('Evaluare gata') : tr('{0}: gata', [widget.tests.first.title]),
+                subtitle: Fmt.longDate(widget.outcomes.first.result.startedAt),
+              ),
+              const SizedBox(height: 16),
+              if (tremorAvg != null) ...[
+                AppCard(
+                  child: AdaptiveRow(
+                    minChildWidth: 130,
+                    spacing: 18,
+                    sideFirst: true,
+                    side: TremorRing(index: tremorAvg.round(), threshold: threshold, size: 112),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SectionLabel(tr('Tremor')),
+                        const SizedBox(height: 8),
+                        SeverityChip(Severity.fromIndex(tremorAvg.round())),
+                        const SizedBox(height: 8),
+                        if (tremorDelta != null) ...[
+                          DeltaBadge(percent: tremorDelta),
+                          const SizedBox(height: 4),
+                          FitWords.text(tr('față de evaluarea anterioară'), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                        ] else
+                          FitWords.text(
+                            tr('prima evaluare: baza de comparație'),
+                            style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
+                const SizedBox(height: 12),
               ],
-            ),
-            const SizedBox(height: 16),
-            if (tremorAvg != null) ...[
               AppCard(
-                child: Row(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Column(
                   children: [
-                    TremorRing(index: tremorAvg.round(), threshold: threshold, size: 112),
-                    const SizedBox(width: 18),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          SectionLabel(tr('Tremor')),
-                          const SizedBox(height: 8),
-                          SeverityChip(Severity.fromIndex(tremorAvg.round())),
-                          const SizedBox(height: 8),
-                          if (tremorDelta != null) ...[
-                            DeltaBadge(percent: tremorDelta),
-                            const SizedBox(height: 4),
-                            Text(tr('față de evaluarea anterioară'), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-                          ] else
-                            Text(tr('prima evaluare: baza de comparație'), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-                        ],
-                      ),
-                    ),
+                    for (var i = 0; i < widget.outcomes.length; i++) ...[
+                      if (i > 0) Divider(color: AppColors.divider),
+                      _row(widget.outcomes[i]),
+                    ],
                   ],
                 ),
               ),
               const SizedBox(height: 12),
-            ],
-            AppCard(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Column(
-                children: [
-                  for (var i = 0; i < widget.outcomes.length; i++) ...[
-                    if (i > 0) Divider(color: AppColors.divider),
-                    _row(widget.outcomes[i]),
+              AiReportCard(report: aiReport),
+              const SizedBox(height: 12),
+              AppCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FitWords.text(tr('Ai luat medicamentul azi?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    ChoiceTiles<bool?>(
+                      options: [Choice(true, tr('Da')), Choice(false, tr('Nu'))],
+                      selected: _tookMeds,
+                      onChanged: (v) => setState(() => _tookMeds = v),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(tr('Cum te simți?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 10),
+                    ChoiceTiles<String?>(
+                      height: 76,
+                      options: [
+                        Choice('bine', tr('Bine'), icon: Symbols.sentiment_satisfied_rounded),
+                        Choice('așa și așa', tr('Așa și așa'), icon: Symbols.sentiment_neutral_rounded),
+                        Choice('rău', tr('Rău'), icon: Symbols.sentiment_dissatisfied_rounded),
+                      ],
+                      selected: _feeling,
+                      onChanged: (v) => setState(() => _feeling = v),
+                    ),
                   ],
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            AiReportCard(report: aiReport),
-            const SizedBox(height: 12),
-            AppCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(tr('Ai luat medicamentul azi?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  ChoiceTiles<bool?>(
-                    options: [Choice(true, tr('Da')), Choice(false, tr('Nu'))],
-                    selected: _tookMeds,
-                    onChanged: (v) => setState(() => _tookMeds = v),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(tr('Cum te simți?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
-                  ChoiceTiles<String?>(
-                    height: 76,
-                    options: [
-                      Choice('bine', tr('Bine'), icon: Symbols.sentiment_satisfied_rounded),
-                      Choice('așa și așa', tr('Așa și așa'), icon: Symbols.sentiment_neutral_rounded),
-                      Choice('rău', tr('Rău'), icon: Symbols.sentiment_dissatisfied_rounded),
-                    ],
-                    selected: _feeling,
-                    onChanged: (v) => setState(() => _feeling = v),
-                  ),
-                ],
+              const SizedBox(height: 18),
+              GradientButton(
+                label: _saving ? tr('Se salvează…') : tr('Salvează'),
+                icon: Symbols.task_alt_rounded,
+                onPressed: _saving ? null : _save,
               ),
-            ),
-            const SizedBox(height: 18),
-            GradientButton(
-              label: _saving ? tr('Se salvează…') : tr('Salvează'),
-              icon: Symbols.task_alt_rounded,
-              onPressed: _saving ? null : _save,
-            ),
-            const SizedBox(height: 10),
-            OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).pop(), child: Text(tr('Renunță, nu salva'))),
-          ],
+              const SizedBox(height: 10),
+              OutlinedButton(onPressed: _saving ? null : () => Navigator.of(context).maybePop(), child: Text(tr('Renunță, nu salva'))),
+            ],
+          ),
         ),
       ),
     );
@@ -246,22 +232,23 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
         ? tr('indice {0} · {1}', [v.round(), Severity.fromIndex(v.round()).label])
         : '${formatTestValue(k, v)} · ${o.tapping?.rhythmLabel ?? ''}';
     final d = _delta(k, v);
+    final name = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        FitWords.text(k.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        FitWords.text(detail, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+      ],
+    );
     return ConstrainedBox(
       constraints: const BoxConstraints(minHeight: 60),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(k.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                Text(detail, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-              ],
+      child: d == null
+          ? name
+          : AdaptiveRow(
+              spacing: 8,
+              side: DeltaBadge(percent: d, lowerIsBetter: k.isTremor, showWord: false),
+              child: name,
             ),
-          ),
-          if (d != null) DeltaBadge(percent: d, lowerIsBetter: k.isTremor, showWord: false),
-        ],
-      ),
     );
   }
 }

@@ -70,7 +70,7 @@ void main() {
     await tester.pump();
     expect(find.text('Nu îl adaug'), findsOneWidget);
     final list = find.descendant(of: find.byType(ReviewMedicationsScreen), matching: find.byType(Scrollable)).first;
-    final strength = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Concentrație');
+    final strength = find.byKey(const ValueKey('medication-strength'));
     await tester.scrollUntilVisible(strength, 300, scrollable: list);
     expect(tester.widget<TextField>(strength).controller!.text, isEmpty);
     await tester.enterText(strength, '0,5 mg');

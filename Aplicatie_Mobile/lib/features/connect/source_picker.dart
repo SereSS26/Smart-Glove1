@@ -9,7 +9,7 @@ import '../../data/settings_store.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 
-/// Alegerea sursei de date disponibile pe platformă: Demo, USB sau Wi-Fi.
+/// De unde vin datele: mănușa prin Bluetooth sau date simulate (la dezvoltare, și prin USB).
 class SourcePicker extends ConsumerWidget {
   const SourcePicker({super.key, this.onChanged});
 
@@ -20,7 +20,12 @@ class SourcePicker extends ConsumerWidget {
     DataSource.demo: Symbols.auto_awesome_rounded,
     DataSource.usb: Symbols.usb_rounded,
     DataSource.ble: Symbols.bluetooth_rounded,
-    DataSource.wifi: Symbols.wifi_rounded,
+  };
+
+  static String _hint(DataSource source) => switch (source) {
+    DataSource.demo => tr('Mănușă simulată, fără hardware.'),
+    DataSource.usb => tr('Doar pentru dezvoltare: mănușa legată prin USB la calculator.'),
+    DataSource.ble => tr('Mănușa reală, prin Bluetooth.'),
   };
 
   @override
@@ -33,6 +38,7 @@ class SourcePicker extends ConsumerWidget {
         Text(tr(S.dataSource), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
         ChoiceTiles<DataSource>(
+          minTileWidth: 136,
           options: [for (final s in DataSource.visible) Choice(s, s.label, icon: _icons[s])],
           selected: source,
           onChanged: (v) {
@@ -41,7 +47,7 @@ class SourcePicker extends ConsumerWidget {
           },
         ),
         const SizedBox(height: 8),
-        Text(tr(S.dataSourceHints[source.index]), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+        Text(_hint(source), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
       ],
     );
   }
