@@ -346,7 +346,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                       // Pe Lună, calendarul are nevoie de loc; observația (din ultimele 30 de zile) rămâne la Zi și Săptămână.
                       if (d.insights.isNotEmpty && period != Period.month) ...[
                         const SizedBox(height: 8),
-                        _InsightStrip(insights: d.insights, curve: d.curve, threshold: threshold),
+                        _InsightStrip(insights: d.insights, curve: d.curve),
                       ],
                       const SizedBox(height: 14),
                     ],
@@ -622,10 +622,9 @@ class _MiniStat extends StatelessWidget {
 
 /// Prima observație, pe cel mult două rânduri; o atingere le deschide pe toate, cu nota că nu sunt sfaturi medicale.
 class _InsightStrip extends StatelessWidget {
-  const _InsightStrip({required this.insights, required this.curve, required this.threshold});
+  const _InsightStrip({required this.insights, required this.curve});
   final List<String> insights;
   final DoseCurve? curve;
-  final int threshold;
 
   void _open(BuildContext context) {
     showModalBottomSheet<void>(
@@ -655,7 +654,7 @@ class _InsightStrip extends StatelessWidget {
               if (curve case final curve? when curve.hasChart) ...[
                 Divider(color: AppColors.divider),
                 const SizedBox(height: 10),
-                DoseCurveCard(curve: curve, threshold: threshold, embedded: true),
+                DoseCurveCard(curve: curve, embedded: true),
                 const SizedBox(height: 12),
               ],
               Text(tr('Observații din datele tale, nu sfaturi medicale.'), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
@@ -676,31 +675,36 @@ class _InsightStrip extends StatelessWidget {
         side: BorderSide(color: AppColors.cardBorder),
       ),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _open(context),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 6, 9),
-          child: Row(
-            children: [
-              Icon(Symbols.lightbulb_rounded, size: 22, color: AppColors.accentDark),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _cramped(context)
-                    ? FitWords.text(insights.first, style: style)
-                    : Text(insights.first, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
-              ),
-              if (insights.length > 1)
-                Container(
-                  margin: const EdgeInsetsDirectional.only(start: 6),
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                  decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(999)),
-                  child: Text(
-                    '+${insights.length - 1}',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.accentDark),
-                  ),
+      // Pentru cititorul de ecran e un buton, nu o continuare a graficului de deasupra.
+      child: Semantics(
+        container: true,
+        button: true,
+        child: InkWell(
+          onTap: () => _open(context),
+          child: Padding(
+            padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 6, 9),
+            child: Row(
+              children: [
+                Icon(Symbols.lightbulb_rounded, size: 22, color: AppColors.accentDark),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _cramped(context)
+                      ? FitWords.text(insights.first, style: style)
+                      : Text(insights.first, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
                 ),
-              Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted),
-            ],
+                if (insights.length > 1)
+                  Container(
+                    margin: const EdgeInsetsDirectional.only(start: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(999)),
+                    child: Text(
+                      '+${insights.length - 1}',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+                    ),
+                  ),
+                Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted),
+              ],
+            ),
           ),
         ),
       ),

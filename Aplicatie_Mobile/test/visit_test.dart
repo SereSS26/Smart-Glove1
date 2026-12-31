@@ -85,7 +85,7 @@ void main() {
     final v = VisitSummary.of(record(), since: since, now: now);
     // Zece dimineți și nouă prânzuri de Madopar, trei dimineți de Azilect; patru prânzuri sărite.
     expect((v.doses, v.missedTotal, v.adherence), (22, 4, 82));
-    expect(missedText(v.missed.single), 'Madopar 250 mg: 4 din 19 doze sărite, mai ales la 14:00.');
+    expect(missedText(v.missed.single), 'Madopar 250 mg: doze sărite, 4 din 19, mai ales la 14:00.');
     expect(v.added.single.name, 'Azilect');
   });
 

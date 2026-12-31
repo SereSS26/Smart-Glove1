@@ -393,7 +393,7 @@ class Walkthrough {
       'asistent_17_intrebare',
       AssistantExample.question.phrase,
       then: () async {
-        await hear(tr('de exemplu: pot să beau cafea?'));
+        await hear(tr('de exemplu: pot să beau cafea?').split(RegExp('[:：]')).last.trim());
         await visit('asistent_18_notata');
       },
     );

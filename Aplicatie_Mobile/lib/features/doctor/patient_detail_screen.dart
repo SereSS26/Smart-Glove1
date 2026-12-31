@@ -206,7 +206,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             ],
           ),
         ),
-      if (curve.hasChart) ...[const SizedBox(height: 12), DoseCurveCard(curve: curve, threshold: threshold, forDoctor: true)],
+      if (curve.hasChart) ...[const SizedBox(height: 12), DoseCurveCard(curve: curve, forDoctor: true)],
       if (has((day) => day.voice) || has((day) => day.spiral))
         chart(
           EvolutionChart(

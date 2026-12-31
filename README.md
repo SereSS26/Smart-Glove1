@@ -8,9 +8,13 @@ O mănușă cu senzori și o aplicație pentru persoanele cu Parkinson și medic
 
 Filmul arată versiunea 0.4, cu date demonstrative. Interfața de acum:
 
-| Mâna, în timp real | Istoricul săptămânii | Testul vocal | Lista medicului |
-|---|---|---|---|
-| <img src="docs/media/ecran-live.webp" width="190" alt="Ecranul Live: inelul cu indicele de tremor 16 din 100, tremor ușor, și îndoirea degetelor"> | <img src="docs/media/ecran-istoric.webp" width="190" alt="Istoricul: media săptămânii, graficul pe zile cu pragul de alertă și sesiunile recente"> | <img src="docs/media/ecran-voce.webp" width="190" alt="Rezultatul testului vocal: indicele, comparația cu nivelul obișnuit și butonul de salvare"> | <img src="docs/media/ecran-medic.webp" width="190" alt="Lista medicului: pacienții care necesită atenție și motivul fiecăruia"> |
+| Mâna, în timp real | Istoricul săptămânii | Asistentul vocal |
+|---|---|---|
+| <img src="docs/media/ecran-live.webp" width="230" alt="Ecranul Live: inelul cu indicele de tremor 16 din 100, tremor ușor, și îndoirea degetelor"> | <img src="docs/media/ecran-istoric.webp" width="230" alt="Istoricul: media săptămânii, graficul pe zile cu pragul de alertă și observația că tremorul revine la cam 4 ore după doză"> | <img src="docs/media/ecran-asistent.webp" width="230" alt="Asistentul: lista cu ce poți spune sau apăsa și butonul mare cu microfon"> |
+
+| Testul vocal | Pagina pentru consultație | Lista medicului |
+|---|---|---|
+| <img src="docs/media/ecran-voce.webp" width="230" alt="Rezultatul testului vocal: indicele, comparația cu nivelul obișnuit și butonul de salvare"> | <img src="docs/media/ecran-consultatie.webp" width="230" alt="Consultația: întrebările pentru medic și ce s-a schimbat de la ultima vizită"> | <img src="docs/media/ecran-medic.webp" width="230" alt="Lista medicului: pacienții care necesită atenție și motivul fiecăruia"> |
 
 ## Încearcă aplicația, fără cont
 

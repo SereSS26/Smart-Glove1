@@ -1018,7 +1018,8 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
                 ),
                 AssistantControls(
                   listening: listening,
-                  speaking: _phase == _Phase.speaking,
+                  // „Apasă ca să răspunzi” numai unde se așteaptă un răspuns.
+                  speaking: _phase == _Phase.speaking && turn?.expect != _Expect.command,
                   level: _level,
                   onMic: _micPressed,
                   onType: _startTyping,

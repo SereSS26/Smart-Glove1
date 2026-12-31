@@ -9,10 +9,9 @@ import 'charts.dart';
 
 /// „Efectul dozei”: tremorul în orele de după medicament și ce se vede din el, la fel pentru pacient și pentru medic.
 class DoseCurveCard extends StatelessWidget {
-  const DoseCurveCard({super.key, required this.curve, required this.threshold, this.forDoctor = false, this.embedded = false});
+  const DoseCurveCard({super.key, required this.curve, this.forDoctor = false, this.embedded = false});
 
   final DoseCurve curve;
-  final int threshold;
   final bool forDoctor;
 
   /// Fără cartonaș propriu, într-o foaie de jos.
@@ -33,7 +32,6 @@ class DoseCurveCard extends StatelessWidget {
           const SizedBox(height: 10),
           IndexBarChart(
             height: 148,
-            threshold: threshold,
             bars: [
               BarDatum('-1', curve.before?.mean),
               for (final (h, hour) in curve.hours.indexed) BarDatum('$h', hour?.mean, highlight: rise != null && h >= rise, dose: h == 0),
@@ -41,7 +39,7 @@ class DoseCurveCard extends StatelessWidget {
             semanticsLabel: [
               if (curve.before case final before?) tr('Înainte de doză: {0}', [before.mean.round()]),
               for (final (h, hour) in curve.hours.indexed)
-                if (hour != null) tr('La {0} ore după doză: {1}', [h, hour.mean.round()]),
+                if (hour != null) tr('Ora {0} după doză: {1}', [h, hour.mean.round()]),
             ].join('. '),
           ),
           FitWords.text(tr('Media indicelui, după orele trecute de la doză (-1 = ora dinainte)'), style: muted),
@@ -49,7 +47,7 @@ class DoseCurveCard extends StatelessWidget {
         const SizedBox(height: 8),
         FitWords.text(
           forDoctor
-              ? tr('Din {0} doze cu măsurători. Nu separă efectul dozei de ora zilei.', [curve.doses])
+              ? tr('Doze cu măsurători: {0}. Graficul nu separă efectul dozei de ora zilei.', [curve.doses])
               : curve.hasChart
               ? tr('Arată-i graficul medicului. Nu schimba singur doza sau orele.')
               : tr('Poartă mănușa câteva minute, la o oră, la trei și la cinci ore după doză.'),

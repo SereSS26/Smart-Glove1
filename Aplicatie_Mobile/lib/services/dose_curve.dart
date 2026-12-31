@@ -45,7 +45,9 @@ class DoseCurve {
       return tr('Prea puține măsurători la ore diferite după doză. E nevoie de cel puțin {0} zile.', [_minDays]);
     }
     if (rise case final h?) {
-      return tr('În {0} din {1} zile, indicele crește din nou la cam {2} ore după doză.', [rising, days, h]);
+      return h == 1
+          ? tr('În {0} din {1} zile, indicele crește din nou la cam o oră după doză.', [rising, days])
+          : tr('În {0} din {1} zile, indicele crește din nou la cam {2} ore după doză.', [rising, days, h]);
     }
     final means = [for (final h in hours.nonNulls) h.mean]..sort();
     return means.last - means.first < 8

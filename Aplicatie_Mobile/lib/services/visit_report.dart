@@ -186,13 +186,13 @@ class VisitReport implements PrintableReport {
   }
 }
 
-/// „Madopar 250 mg: 7 din 90 sărite, mai ales la 14:00.” La fel pe ecran și pe hârtie.
+/// „Madopar 250 mg: doze sărite, 7 din 90, mai ales la 14:00.” La fel pe ecran și pe hârtie.
 String missedText(MissedDoses m) => m.often == null
-    ? tr('{0}: {1} din {2} doze sărite.', [latin(m.med.title), m.missed, m.scheduled])
-    : tr('{0}: {1} din {2} doze sărite, mai ales la {3}.', [latin(m.med.title), m.missed, m.scheduled, m.often]);
+    ? tr('{0}: doze sărite, {1} din {2}.', [latin(m.med.title), m.missed, m.scheduled])
+    : tr('{0}: doze sărite, {1} din {2}, mai ales la {3}.', [latin(m.med.title), m.missed, m.scheduled, m.often]);
 
 /// Stările notate de pacient, într-un rând.
-String motorText(VisitSummary v) => tr('Stări notate: bine (ON) de {0} ori, rigid (OFF) de {1} ori, mișcări involuntare de {2} ori.', [
+String motorText(VisitSummary v) => tr('Stări notate: bine (ON) {0}, rigid (OFF) {1}, mișcări involuntare {2}.', [
   v.motor.onCount,
   v.motor.offCount,
   v.motor.dyskinesiaCount,

@@ -78,7 +78,7 @@ class ConsultationScreen extends ConsumerWidget {
                     const SizedBox(height: 12),
                     _DosesCard(v),
                     const SizedBox(height: 12),
-                    DoseCurveCard(curve: v.curve, threshold: v.record.patient.threshold),
+                    DoseCurveCard(curve: v.curve),
                     const SizedBox(height: 12),
                     _EpisodesCard(v),
                     const SizedBox(height: 18),
@@ -335,7 +335,7 @@ class _ChangesCard extends StatelessWidget {
           SectionLabel(tr('Ce s-a schimbat')),
           const SizedBox(height: 2),
           FitWords.text(
-            tr('ultimele {0} zile, față de cele {0} dinainte', [visit.days]),
+            tr('de la {0} până azi, față de tot atâtea zile dinainte', [Fmt.dayMonth(visit.since)]),
             style: TextStyle(fontSize: 15, color: AppColors.textMuted),
           ),
           if (visit.changes.isEmpty)
