@@ -1,6 +1,6 @@
 # Smart Glove
 
-O mănușă cu senzori și o aplicație pentru persoanele cu Parkinson și medicii lor, în opt limbi. Pacientul urmărește tremorul mâinii și al vocii, își organizează medicamentele și păstrează un istoric. Medicul vede evoluția pacienților care i-au dat codul lor și scoate rapoarte PDF și CSV.
+O mănușă cu senzori și o aplicație pentru persoanele cu Parkinson și medicii lor, în opt limbi. Pacientul urmărește tremorul mâinii și al vocii, își organizează medicamentele, cere cu vocea ce are nevoie și păstrează un istoric. Medicul vede evoluția pacienților care i-au dat codul lor și scoate rapoarte PDF și CSV.
 
 [**Deschide aplicația**](https://seress26.github.io/Smart-Glove1/) · [Vezi prezentarea video](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) · [Versiuni pentru Android](https://github.com/SereSS26/Smart-Glove1/releases)
 
@@ -28,6 +28,12 @@ Din selectorul de limbă de pe autentificare sau din **Setări**, pacientul și 
 
 Denumirile medicamentelor, identificatorii, notițele și textul rețetei rămân în forma originală. Alegerea limbii interfeței nu traduce și nu interpretează rețeta.
 
+## Spune ce ai nevoie
+
+Butonul mare cu microfon stă pe toate filele pacientului. O apăsare și o propoziție: „Am luat doza de dimineață”, „Mă simt rigid”, „Fă raportul pentru medic”, „Mi-e rău, anunț-o pe fiica mea”. Același lucru se poate scrie sau apăsa.
+
+Asistentul repetă ce a înțeles și întreabă înainte să bifeze o doză. Un medicament dictat se salvează numai după ce îl verifici pe ecran. Nu dă sfaturi despre doze și nu trimite nimic singur. Vocea devine text cu dictarea telefonului sau a browserului, de obicei prin Apple sau Google, și numai cu acordul tău. [Ce înțelege, ce refuză și cum a fost probat](docs/ASISTENT.md)
+
 ## Medicamente și ore de administrare
 
 Din **Notificări**, poți adăuga un medicament în patru moduri.
@@ -50,6 +56,8 @@ Confirmi detaliile și stabilești programul primit de la medic: de câte ori pe
 | Date Live despre tremor și mișcarea degetului mare și a arătătorului | Lista pacienților, cu motivul pentru care merită văzuți: tremor în creștere, aderență mică, impact, lipsa datelor |
 | Teste ghidate: repaus, postură, mișcare, tapping, spirală și voce | Grafice pe 7, 30 sau 90 de zile și legătura dintre doze și tremor |
 | Programul medicamentelor și evidența dozelor | Rapoarte PDF cu grafice și exporturi CSV |
+| Efectul dozei: cum se schimbă tremorul în orele de după medicament | Același grafic, în fișa pacientului și în raport |
+| Pagina „Consultația”: întrebările tale și ce s-a schimbat de la ultima vizită, pe o singură pagină PDF | Pagina pe care pacientul o aduce la consultație |
 | Întrebarea „Ești bine?” după un impact simțit de mănușă | Pacienți adăugați numai cu codul lor, tastat sau scanat |
 
 Interfața folosește caractere Atkinson, ținte de atingere mari și text care poate fi mărit la 200 %, pe temă deschisă sau întunecată.
@@ -61,7 +69,8 @@ Mănușa folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Se
 - **Pacientul** își face singur cont și primește un cod. Medicul îl poate urmări doar cu acest cod. Pacientul oprește accesul oricând, iar codul se schimbă.
 - **Personalul medical** își face cont, dar nu vede niciun pacient până la verificare: cu o invitație de unică folosință sau după aprobarea unui administrator.
 - Regulile sunt aplicate de baza de date, nu de aplicație. Un cont poate fi șters definitiv din aplicație.
-- Fotografiile rețetelor se citesc pe dispozitiv. Vocea pleacă la server numai cu acordul pacientului și nu se păstrează.
+- Fotografiile rețetelor se citesc pe dispozitiv. Vocea din testul vocal pleacă la server numai cu acordul pacientului și nu se păstrează.
+- Întrebările pentru medic rămân pe telefon. Medicul le vede doar în pagina PDF pe care i-o arăți.
 
 ## Dezvoltare
 
@@ -71,6 +80,7 @@ Mănușa folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Se
 | Baza de date și rolurile Supabase | [Migrări, verificarea medicilor, teste](Aplicatie_Mobile/supabase/README.md) |
 | Mănușa și protocolul de date | [Firmware ESP32](src/glove.cpp) · [Montaj și protocol](docs/HARDWARE.md) |
 | Analiza vocii | [Server și instrucțiuni](voice_server/README.md) · [Ce măsoară și cât de bine](voice_server/EVALUATION.md) |
+| Asistentul vocal | [Comenzi, reguli și probe](docs/ASISTENT.md) |
 | Prezentarea live, în 3 minute | [Scenariu și plan de rezervă](docs/SCMUPT_DEMO.md) |
 | Ce urmează | [Propuneri pentru concurs și după el](docs/COMPETITION_ROADMAP.md) |
 | Verificări, semnare și publicare | [Ghidul proiectului](docs/DEPLOYMENT.md) · [Rezultate CI](https://github.com/SereSS26/Smart-Glove1/actions/workflows/verify-and-publish.yml) |
