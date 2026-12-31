@@ -1,19 +1,23 @@
 # Smart Glove
 
-O aplicație pentru persoanele cu Parkinson și medicii lor, disponibilă în opt limbi. Pacientul urmărește tremorul mâinii, își organizează medicamentele și păstrează un istoric al sesiunilor. Medicul poate deschide fișa unui pacient și urmări schimbările de la o săptămână la alta.
+O mănușă cu senzori și o aplicație pentru persoanele cu Parkinson și medicii lor, în opt limbi. Pacientul urmărește tremorul mâinii și al vocii, își organizează medicamentele și păstrează un istoric. Medicul vede evoluția pacienților care i-au dat codul lor și scoate rapoarte PDF și CSV.
 
-[**Deschide aplicația**](https://seress26.github.io/Smart-Glove1/) · [Vezi prezentarea video](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) · [Descarcă pentru Android](https://github.com/SereSS26/Smart-Glove1/releases/download/v0.4.0-test/Smart-Glove-test.apk)
+[**Deschide aplicația**](https://seress26.github.io/Smart-Glove1/) · [Vezi prezentarea video](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) · [Versiuni pentru Android](https://github.com/SereSS26/Smart-Glove1/releases)
 
 [![Redă prezentarea Smart Glove. Ecranul pacientului cu o sesiune simulată, indicele de tremor și doi senzori flex.](docs/media/prezentare.jpg)](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4)
 
-Filmul arată interfața aplicației cu date demonstrative. Poți urmări pașii și fără sunet.
+Filmul arată versiunea 0.4, cu date demonstrative. Interfața de acum:
 
-## Încearcă aplicația pe telefon
+| Mâna, în timp real | Istoricul săptămânii | Testul vocal | Lista medicului |
+|---|---|---|---|
+| <img src="docs/media/ecran-live.webp" width="190" alt="Ecranul Live: inelul cu indicele de tremor 16 din 100, tremor ușor, și îndoirea degetelor"> | <img src="docs/media/ecran-istoric.webp" width="190" alt="Istoricul: media săptămânii, graficul pe zile cu pragul de alertă și sesiunile recente"> | <img src="docs/media/ecran-voce.webp" width="190" alt="Rezultatul testului vocal: indicele, comparația cu nivelul obișnuit și butonul de salvare"> | <img src="docs/media/ecran-medic.webp" width="190" alt="Lista medicului: pacienții care necesită atenție și motivul fiecăruia"> |
 
-**[Deschide Smart Glove în browser](https://seress26.github.io/Smart-Glove1/)**. Pe pagina de autentificare, mergi la **Încearcă aplicația** și alege **Pacient** sau **Medic**. Aceste conturi sunt partajate și conțin date fictive. Folosește exemple fictive când le încerci.
+## Încearcă aplicația, fără cont
+
+**[Deschide Smart Glove în browser](https://seress26.github.io/Smart-Glove1/)**. Pe pagina de autentificare, alege **Pacient** sau **Personal medical**, apoi apasă **Vezi un exemplu**. Exemplele rulează doar pe dispozitivul tău, cu date fictive: nu cer parolă și nu trimit nimic.
 
 - **iPhone** — Deschide aplicația în Safari, apasă **Partajare → Adaugă pe ecranul principal → Adaugă**. Iconița Smart Glove va deschide aplicația web.
-- **Android** — Folosește browserul sau descarcă APK-ul de test din GitHub Releases. Pentru notificări locale și legătura cu mănușa prin Wi-Fi, instalează APK-ul. [Versiunea pentru Android](https://github.com/SereSS26/Smart-Glove1/releases/tag/v0.4.0-test)
+- **Android** — Folosește browserul sau instalează aplicația, când vrei notificări și legătura cu mănușa prin Bluetooth.
 - **De pe calculator** — Scanează acest cod cu telefonul pentru a deschide aplicația web.
 
 <img src="docs/media/descarca-qr.png" width="116" alt="Cod QR către aplicația web Smart Glove">
@@ -26,7 +30,7 @@ Denumirile medicamentelor, identificatorii, notițele și textul rețetei rămâ
 
 ## Medicamente și ore de administrare
 
-Din **Remindere**, poți adăuga un medicament în patru moduri.
+Din **Notificări**, poți adăuga un medicament în patru moduri.
 
 | Ce ai la îndemână | Ce faci în aplicație |
 |---|---|
@@ -43,22 +47,31 @@ Confirmi detaliile și stabilești programul primit de la medic: de câte ori pe
 
 | Pentru pacient | Pentru medic |
 |---|---|
-| Date Live despre tremor și mișcarea degetului mare și a arătătorului | Listă cu pacienții asociați contului |
-| Sesiuni, teste ghidate și istoric | Grafice pentru ultimele 7, 30 sau 90 de zile |
-| Programul medicamentelor și evidența dozelor | Rapoarte PDF și exporturi CSV |
+| Date Live despre tremor și mișcarea degetului mare și a arătătorului | Lista pacienților, cu motivul pentru care merită văzuți: tremor în creștere, aderență mică, impact, lipsa datelor |
+| Teste ghidate: repaus, postură, mișcare, tapping, spirală și voce | Grafice pe 7, 30 sau 90 de zile și legătura dintre doze și tremor |
+| Programul medicamentelor și evidența dozelor | Rapoarte PDF cu grafice și exporturi CSV |
+| Întrebarea „Ești bine?” după un impact simțit de mănușă | Pacienți adăugați numai cu codul lor, tastat sau scanat |
 
-Interfața folosește caractere Atkinson, ținte de atingere mari și spațiu între acțiuni. Un cont nou se creează din **Creează cont**. Rolul de medic este acordat în administrarea bazei de date.
+Interfața folosește caractere Atkinson, ținte de atingere mari și text care poate fi mărit la 200 %, pe temă deschisă sau întunecată.
 
-Mănușa fizică folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Conexiunea principală prevăzută pentru telefon este Wi-Fi. În browser poți încerca aceleași ecrane cu senzori simulați. Valorile sunt orientative. Proiectul nu este un dispozitiv medical.
+Mănușa folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Se leagă de telefon prin Bluetooth, fără internet. Valorile sunt orientative. Proiectul nu este un dispozitiv medical.
+
+## Conturi și date
+
+- **Pacientul** își face singur cont și primește un cod. Medicul îl poate urmări doar cu acest cod. Pacientul oprește accesul oricând, iar codul se schimbă.
+- **Personalul medical** își face cont, dar nu vede niciun pacient până la verificare: cu o invitație de unică folosință sau după aprobarea unui administrator.
+- Regulile sunt aplicate de baza de date, nu de aplicație. Un cont poate fi șters definitiv din aplicație.
+- Fotografiile rețetelor se citesc pe dispozitiv. Vocea pleacă la server numai cu acordul pacientului și nu se păstrează.
 
 ## Dezvoltare
 
 | Componentă | Unde o găsești |
 |---|---|
 | Aplicația Flutter pentru iOS, Android și web | [Cod și rulare locală](Aplicatie_Mobile/) |
-| Baza de date și rolurile Supabase | [Migrări](Aplicatie_Mobile/supabase/migrations/) |
+| Baza de date și rolurile Supabase | [Migrări, verificarea medicilor, teste](Aplicatie_Mobile/supabase/README.md) |
 | Mănușa și protocolul de date | [Firmware ESP32](src/glove.cpp) · [Montaj și protocol](docs/HARDWARE.md) |
-| Analiza vocală opțională în rețeaua locală | [Server și instrucțiuni](voice_server/README.md) |
+| Analiza vocii | [Server și instrucțiuni](voice_server/README.md) · [Ce măsoară și cât de bine](voice_server/EVALUATION.md) |
+| Prezentarea live, în 3 minute | [Scenariu și plan de rezervă](docs/SCMUPT_DEMO.md) |
 | Verificări, semnare și publicare | [Ghidul proiectului](docs/DEPLOYMENT.md) · [Rezultate CI](https://github.com/SereSS26/Smart-Glove1/actions/workflows/verify-and-publish.yml) |
 
 Proiect realizat de Artur, Solo și Alina.

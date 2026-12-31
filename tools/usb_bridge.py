@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Puntea USB: duce datele mănușii (legată prin USB la calculator) în aplicația de pe telefon sau din emulator.
+"""Puntea USB, doar pentru depanare: duce datele mănușii legate prin cablu la calculator în aplicația de pe un
+telefon Android sau din emulator. În folosirea obișnuită, mănușa se leagă de telefon prin Bluetooth.
 
 Mănușa (firmware-ul glove.cpp) scrie pe USB linii „P <28 cifre hex>” = pachetul Live din contract.
 Puntea le trimite aplicației printr-o conexiune TCP pe portul 8765, iar comenzile aplicației
@@ -99,11 +100,9 @@ class Bridge:
             buf += data
             while b"\n" in buf:
                 line, buf = buf.split(b"\n", 1)
-                if (line.startswith(b"C ") or line.startswith(b"W ")) and self.ser is not None:
+                if line.startswith(b"C ") and self.ser is not None:
                     self.ser.write(line + b"\n")
-                    # Parola Wi-Fi nu se afișează în terminal.
-                    shown = line.split(b";")[0] + b";***" if line.startswith(b"W ") else line
-                    print("  comandă către mănușă:", shown.decode(errors="replace"))
+                    print("  comandă către mănușă:", line.decode(errors="replace"))
         with self.lock:
             if self.client is conn:
                 self.client = None

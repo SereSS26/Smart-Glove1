@@ -1,77 +1,43 @@
-# Ghid de prezentare & Demo Live — SCMUPT
+# Prezentarea live, în 3 minute
 
-Acest ghid descrie pregătirea rapidă a mănușii inteligente **Smart Glove** și scenariul de prezentare live (3 minute) în fața juriului SCMUPT, folosind exclusiv hardware-ul existent (**ESP32 + MPU6050 + 2 senzori flex + baterie**).
+Ghidul pentru demonstrația Smart Glove în fața juriului SCMUPT, cu mănușa existentă: ESP32, MPU6050, doi senzori flex și baterie.
 
----
+## Înainte de prezentare
 
-## 1. Pregătirea înainte de prezentare (5 minute)
+**Cu câteva zile înainte**
 
-### A. Firmware ESP32 (o singură dată)
-```bash
-cd /Users/admin/Desktop/Manusa
-~/.platformio/penv/bin/pio run -e glove -t upload
-```
-- După pornire, ține mănușa nemișcată **2 secunde** (auto-calibrare giroscop).
-- Dacă nu găsește Wi-Fi-ul salvat în 12 secunde, mănușa pornește automat propria rețea Wi-Fi directă:
-  - **Rețea (SSID):** `Manusa-XXXX` (ultimii 4 octeți MAC ai plăcii)
-  - **Parolă unică:** `manusa-xxxx` (cu litere mici, afișată și în Serial Monitor la 115200 baud)
-  - **IP direct:** `192.168.4.1`, port TCP `8765`
+1. Aplică migrarea bazei, publică serverul vocal și aplicația, apoi încarcă firmware-ul. [Ordinea pașilor](DEPLOYMENT.md#conturi-și-date)
+2. Creează contul medicului în aplicație. Generează o invitație și activează-l cu ea. [Comanda](../Aplicatie_Mobile/supabase/README.md#conturi-de-personal-medical)
+3. Creează contul pacientului, leagă mănușa și fă câteva sesiuni în zile diferite, ca graficele să aibă ce arăta.
+4. Leagă pacientul de medic: medicul scanează codul QR de pe telefonul pacientului.
 
-### B. Server AI Vocal (opțional — local sau cloud HTTPS)
-- **Local (pe laptop în același Wi-Fi):**
-  ```bash
-  cd /Users/admin/Desktop/Manusa/voice_server
-  ./start_mac.sh
-  ```
-- **Cloud HTTPS (recomandat pentru prezentare fără laptop):**
-  Rulează aplicația mobilă cu `--dart-define=VOICE_SERVER_URL=https://<serverul-tau>` (și opțional `--dart-define=VOICE_API_KEY=<cheia>`).
+**În ziua prezentării**
 
-### C. Pornirea aplicației pe telefon (Android Studio / iPhone)
-- **Mod Demo + Conturi rapide pe ecranul de login:**
-  ```bash
-  flutter run --dart-define=DEMO_MODE=true
-  ```
-- **Cu server vocal HTTPS + cheie API:**
-  ```bash
-  flutter run --dart-define=DEMO_MODE=true \
-    --dart-define=VOICE_SERVER_URL=https://<serverul-tau> \
-    --dart-define=VOICE_API_KEY=<cheia>
-  ```
-  *(În Android Studio: `Run → Edit Configurations → Additional run args`.)*
+- [ ] Deschide o dată proiectul Supabase din Dashboard. Pe planul gratuit se oprește după 7 zile fără activitate.
+- [ ] Deschide `https://ADRESA-SERVERULUI/health`. Serverul vocal gratuit pornește în aproximativ un minut.
+- [ ] Încarcă bateria mănușii și ambele telefoane.
+- [ ] Pornește mănușa și ține-o nemișcată 2 secunde. Verifică pe Live că se mișcă ambele degete.
+- [ ] Fă calibrarea cu mâna celui care o poartă.
+- [ ] Oprește notificările altor aplicații.
 
----
+## Scenariul
 
-## 2. Scenariu Demo Live — 3 minute în fața juriului
+| Timp | Ce arăți | Ce spui |
+|---|---|---|
+| 0:00–0:30 | **Live** pe telefonul pacientului: mâna se mișcă, inelul arată tremorul și frecvența lui | „Între două consultații, medicul nu vede nimic. Mănușa măsoară acasă, prin Bluetooth, fără internet.” |
+| 0:30–1:10 | **Testul vocal**: un „Aaaa” de 6 secunde, cu nivelul sunetului în direct, apoi comparația cu nivelul obișnuit al persoanei | „Nu punem diagnostice. Arătăm ce s-a schimbat față de omul însuși și spunem cât de bună a fost înregistrarea.” |
+| 1:10–1:40 | **Notificări**: bifezi o doză, apoi scanezi o cutie | „Fotografia se citește pe telefon. Orele le alege pacientul, după rețetă.” |
+| 1:40–2:30 | **Telefonul medicului**: lista arată cine are nevoie de atenție și de ce; deschizi pacientul, 30 de zile, legătura dintre doze și tremor | „Medicul vede doar pacienții care i-au dat codul lor. Regula stă în baza de date, nu în aplicație.” |
+| 2:30–3:00 | **Raportul PDF** cu grafice, apoi pacientul oprește accesul medicului și lista se golește | „Datele rămân ale pacientului.” |
 
-1. **Conectare wireless fără cablu și fără laptop (20 s):**
-   - Pornește mănușa pe baterie.
-   - În aplicație → **Mănușă → Caută mănușa** (sau **Conectare directă** pe `Manusa-XXXX`).
-   - Arată ecranul **Live**: inelul de tremor 0–100, **banda de frecvență 4–6 Hz** specifică tremorului Parkinsonian și poziția în timp real a celor 2 degete (flex).
+Dacă juriul întreabă de precizie, arată [EVALUATION.md](../voice_server/EVALUATION.md). Acolo scrie și ce nu a mers: vechiul model de voce nu recunoștea vocile de pe telefoane adevărate, așa că nu îl mai folosim.
 
-2. **Testare multimodală completă (60 s):**
-   - **Test 1 — Tremor / Tapping** cu mănușa (MPU6050 + flex) + ghidaj vocal natural.
-   - **Test 2 — Spirala lui Arhimede** pe ecran (analiză deviație radială + spectru tremor 4–6 Hz).
-   - **Test 3 — Voce AI** („aaaa” 5 secunde → analiză acustică jitter / shimmer / HNR / F0 + ML).
-   - Arată **Raportul AI automat** la finalul sesiunii (limbaj empatic, non-diagnostic, cu buton *Vezi detalii*).
+## Dacă ceva nu merge
 
-3. **Monitorizare zilnică & Siguranță pacient (40 s):**
-   - Apasă pe un tile **Stare ON/OFF** (`Bine ON` / `Rigid OFF` / `Mișcări`) direct din ecranul principal.
-   - Arată în **Istoric → Profil motor multimodal**:
-     - **Graficul Radar cu 4 axe** (Tremor · Degete · Spirală · Voce).
-     - **Timeline-ul zilnic (06:00–22:00)** care corelează dozele de medicație luate cu tremorul și stările ON/OFF.
-   - Menționează detecția automată de **șoc / cădere** (±4g din MPU6050) cu fereastră de verificare SOS și apel rapid contact de urgență.
-
-4. **Portalul Medicului & Export Clinic (60 s):**
-   - Comută pe contul de **Medic** (din *Setări → Ieși din cont* sau pe al doilea telefon/tabletă).
-   - Deschide un pacient → arată **Profilul motor multimodal (4 axe)**, **Corelația zilnică Medicație ↔ Tremor ↔ ON/OFF**, **Stările ON/OFF raportate** și **Exportul PDF / CSV**.
-   - Subliniază securitatea: Supabase RLS per pacient/medic, biometrie Face ID / amprentă, parolă SoftAP unică per mănușă și ștergere automată a fișierelor temporare la deconectare.
-
----
-
-## 3. Plan de rezervă (dacă Wi-Fi-ul sălii pică)
-
-| Situație | Soluție instantă (0 secunde pierdute) |
+| Situație | Ce faci |
 |---|---|
-| Nu există router / Wi-Fi în sală | Conectează telefonul direct la rețeaua `Manusa-XXXX` (parolă `manusa-xxxx`) și apasă **Conectare directă**. |
-| Internetul lipsește complet | Pornește aplicația cu `--dart-define=SUPABASE_OFF=true` — toate funcțiile pacient + medic + 4 pacienți demo merg 100% offline. |
-| Mănușa rămâne fără baterie | Activează **Mod Demo (simulator)** din Setări — simulatorul generează pachete live identice pe același protocol v1. |
+| Mănușa nu se leagă | Repornește mănușa și apasă **Încearcă din nou**. Un telefon nou se poate asocia doar în primele 3 minute după pornire. |
+| Mănușa rămâne fără baterie | Setări → Mănușa → **Demo**. Aplicația arată clar că datele sunt simulate; spune și tu asta. |
+| Nu este internet în sală | Mănușa, testele, istoricul și rapoartele merg fără internet. Pentru medic, ieși din cont, alege **Personal medical** și **Vezi un exemplu de medic**: cinci pacienți fictivi, pe telefon. |
+| Serverul vocal nu răspunde | Apasă **Nu mai aștept: vreau estimarea telefonului**. Folosește aceeași formulă. |
+| Sala e prea zgomotoasă pentru voce | Aplicația refuză înregistrarea și explică de ce. Arată un test vocal salvat, din Istoric. |

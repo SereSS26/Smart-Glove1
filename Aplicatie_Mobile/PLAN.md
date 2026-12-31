@@ -1,5 +1,7 @@
 # Plan: aplicația mobilă pentru mănușa de monitorizare a tremorului
 
+> Primul plan, păstrat pentru istoric. Mănușa are acum doi senzori flex, nu cinci. Starea de acum: [README](README.md).
+
 ## Context
 Mănușa (ESP32 + MPU6050 + 5 senzori flex) măsoară deja frecvența și amplitudinea tremorului și îndoirea degetelor ([src/combo5.cpp](../src/combo5.cpp)). Lipsește aplicația de pe telefon, care primește datele prin Bluetooth (BLE), le arată live, înregistrează sesiuni, ține istoricul și produce un raport pentru medic. Planul de mai jos e pentru Artur și se construiește în `/Users/admin/Desktop/Manusa/Aplicatie_Mobile` (folder existent, gol). Urmează cele 5 etape din „Ghid Solo și Artur” și contractul BLE v1 de acolo.
 

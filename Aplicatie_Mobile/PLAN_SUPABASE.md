@@ -1,5 +1,7 @@
 # Plan: baza de date Supabase pentru aplicația Mănușa
 
+> Plan din noiembrie 2026, păstrat pentru istoric. De atunci medicii sunt verificați înainte să vadă pacienți, exemplele merg fără cont, iar scriptul care crea conturi demonstrative pe server a fost scos. Starea de acum: [supabase/README.md](supabase/README.md).
+
 ## Stare (22 noiembrie 2026)
 Codul e gata pentru toate cele 6 etape: `flutter analyze` nu are probleme, iar testele automate trec (cele 102 vechi și 13 noi). Proiectul Supabase `manusa` e creat și are schema. Mai rămân trei pași:
 
@@ -95,7 +97,7 @@ Toate tabelele au RLS pornit. Id-urile sunt `uuid`, generate pe telefon, ca o re
 - Se pornește cu `flutter test tool/seed_supabase_test.dart --dart-define-from-file=config/supabase.json`, la fel ca scriptul de capturi.
 - Creează `pacient@manusa.ro` și `medic@manusa.ro` (rol `doctor`), plus cei 4 pacienți fictivi. Îi leagă pe toți de medic și urcă datele pacienților fictivi, generate cu aceeași logică din `DemoClinic`, făcută publică. Poate fi rulat de mai multe ori.
 - Datele lui Ion vin de pe telefon: butonul existent „Adaugă date demo” → sincronizare.
-- Pacienții fictivi au e-mailuri `@demo.manusa.ro` (de ex. `maria.ionescu@demo.manusa.ro`) și parola `demo12345`.
+- Pacienții fictivi au e-mailuri `@demo.manusa.ro` (de ex. `maria.ionescu@demo.manusa.ro`).
 
 ## Etape
 La finalul fiecărei etape rulez `flutter analyze` și `flutter test`, iar tu primești mesajul de commit pentru branch-ul `artur`.

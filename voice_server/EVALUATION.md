@@ -1,6 +1,6 @@
 # Cât de bun este testul vocal
 
-Toate cifrele de mai jos, în afară de cele despre modelul vechi, se refac cu `python train.py` și sunt salvate în `artifacts/model_meta.json`.
+Toate cifrele de mai jos, în afară de cele despre modelul vechi și despre telefon, se refac cu `python train.py` și sunt salvate în `artifacts/model_meta.json`.
 
 ## Pe scurt
 
@@ -57,6 +57,12 @@ Jitter, shimmer, HNR și CPPS se raportează pentru medic, dar nu intră în ind
 
 - **Repetabilitate:** două înregistrări la rând ale aceleiași persoane diferă, de obicei, cu 4 puncte (239 de perechi; ICC 0,64). Serverul trimite `noticeable_change`, diferența sub care o schimbare poate fi doar întâmplare; 95 % dintre perechi se încadrează în ea.
 - **Același glas la telefon:** simularea unui telefon și a unei camere mută indicele cu 1 punct (mediana), rareori cu mai mult de 15.
+
+## Estimarea făcută pe telefon
+
+Fără server, telefonul calculează singur aceleași trei măsuri, cu aceleași limite. Pe cele 1.077 de înregistrări acceptate de ambele variante, indicele a diferit cu cel mult 1 punct. Comparația a rulat pe calculator, cu codul din aplicație.
+
+Telefonul nu calculează jitter, shimmer și CPPS. Fără verificarea prin CPPS, acceptă mai multe înregistrări zgomotoase: 49 dintre cele 495 de vocale trecute prin camera simulată au fost refuzate de server, dar nu și de telefon.
 
 ## Ce înregistrări refuză
 
