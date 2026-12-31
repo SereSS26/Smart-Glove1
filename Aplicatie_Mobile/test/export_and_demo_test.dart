@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/core/tests.dart';
+import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/data/demo_seed.dart';
+import 'package:manusa_app/services/dose_curve.dart';
 import 'package:manusa_app/services/export_service.dart';
 import 'package:manusa_app/services/voice/voice_analysis.dart';
 
@@ -88,6 +90,23 @@ void main() {
       final days = {for (final s in await db.sessions(simulated: true, limit: 1000)) s.startedAt.day * 100 + s.startedAt.month};
       expect(days.length, greaterThan(75));
       expect((await db.sessions(simulated: true, limit: 1)).single.startedAt.isAfter(now), isTrue);
+    });
+
+    test('un istoric din versiunea trecută primește măsurătorile dintre doze, o singură dată', () async {
+      final db = await openTestDatabase();
+      await fillDemoHistory(db, now: now);
+      final complete = (await db.sessions(simulated: true, limit: 1000)).length;
+      await db.raw.delete('sessions', where: 'ended_at - started_at = 120000');
+      Future<DoseCurve> curve() async {
+        final record = await localRecord(db, from: now.subtract(const Duration(days: 30)), to: now);
+        return DoseCurve.of(samples: record.samples, intakes: record.intakes, now: now);
+      }
+
+      expect((await curve()).rise, isNull);
+      expect(await fillDemoHistory(db, now: now), greaterThan(40));
+      expect((await curve()).rise, 4);
+      expect(await fillDemoHistory(db, now: now), 0);
+      expect((await db.sessions(simulated: true, limit: 1000)).length, closeTo(complete, 6));
     });
   });
 }

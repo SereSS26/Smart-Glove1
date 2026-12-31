@@ -48,7 +48,7 @@ class DoseCurveCard extends StatelessWidget {
         FitWords.text(
           forDoctor
               ? tr('Doze cu măsurători: {0}. Graficul nu separă efectul dozei de ora zilei.', [curve.doses])
-              : curve.hasChart
+              : curve.hasChart && !curve.gap
               ? tr('Arată-i graficul medicului. Nu schimba singur doza sau orele.')
               : tr('Poartă mănușa câteva minute, la o oră, la trei și la cinci ore după doză.'),
           style: muted,

@@ -8,7 +8,15 @@ typedef DoseHour = ({double mean, int doses});
 /// Curba dozei: tremorul la o oră, două, trei… după medicament. Arată cât ține efectul; ce e de făcut hotărăște
 /// medicul, iar aplicația nu propune nicio schimbare.
 class DoseCurve {
-  const DoseCurve._({required this.hours, required this.before, required this.doses, required this.days, required this.rising, this.rise});
+  const DoseCurve._({
+    required this.hours,
+    required this.before,
+    required this.doses,
+    required this.days,
+    required this.rising,
+    required this.gap,
+    this.rise,
+  });
 
   /// Câte zile din urmă intră în curbă.
   static const window = 14;
@@ -37,11 +45,14 @@ class DoseCurve {
   /// După câte ore crește de obicei indicele la loc; null = nu se vede așa ceva.
   final int? rise;
 
+  /// Indicele crește, dar după ore în care nu s-a măsurat: nu se știe când a început.
+  final bool gap;
+
   bool get hasChart => hours.nonNulls.length >= 3;
 
   /// Ce se vede, în cuvinte.
   String get finding {
-    if (!hasChart || days < _minDays) {
+    if (!hasChart || days < _minDays || gap) {
       return tr('Prea puține măsurători la ore diferite după doză. E nevoie de cel puțin {0} zile.', [_minDays]);
     }
     if (rise case final h?) {
@@ -119,13 +130,16 @@ class DoseCurve {
     });
     // Se spune doar ce se repetă: în cel puțin jumătate din zile și în media tuturor dozelor.
     final repeats = measured >= _minDays && rising * 2 >= measured;
+    // Cine măsoară numai dimineața și seara vede diferența, nu și ora la care a început.
+    final gap = repeats && rise != null && hours[rise - 1] == null;
     return DoseCurve._(
       hours: hours,
       before: average(ahead.values),
       doses: {for (final (dose, _) in after.keys) dose}.length,
       days: measured,
       rising: rising,
-      rise: repeats ? rise : null,
+      gap: gap,
+      rise: repeats && !gap ? rise : null,
     );
   }
 

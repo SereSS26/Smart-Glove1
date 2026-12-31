@@ -20,22 +20,30 @@ import 'safety_event.dart';
 /// Istoricul pacientului demonstrativ, ca graficele și rapoartele să se vadă fără mănușă: [days] zile de
 /// înregistrări, teste, doze și stări. Toate sunt marcate simulate și nu ajung niciodată într-un cont adevărat.
 ///
-/// Dacă există deja un istoric, adaugă doar zilele care lipsesc până azi. Întoarce câte sesiuni a adăugat.
+/// Dacă există deja un istoric, adaugă doar ce lipsește: zilele de până azi și, la unul făcut de o versiune mai veche,
+/// măsurătorile dintre doze. Întoarce câte sesiuni a adăugat.
 Future<int> fillDemoHistory(AppDatabase db, {int days = 90, int threshold = 60, DateTime? now}) async {
   final until = now ?? DateTime.now();
   final last = (await db.sessions(simulated: true, userId: AppDatabase.localPatient, limit: 1)).firstOrNull?.startedAt;
   final oldest = DateTime(until.year, until.month, until.day - days + 1);
   var day = last == null ? oldest : DateTime(last.year, last.month, last.day + 1);
   if (day.isBefore(oldest)) day = oldest;
-  if (day.isAfter(until)) return 0;
+  final recent = DateTime(until.year, until.month, until.day - DoseCurve.window + 1);
+  final between = last == null || await _hasMeasuresBetweenDoses(db, since: recent);
+  if (between && day.isAfter(until)) return 0;
 
-  final meds = await _demoMedications(db, since: day);
   final history = _DemoHistory(
     db.raw.batch(),
     until: until,
     threshold: threshold,
     lastId: Sqflite.firstIntValue(await db.raw.rawQuery('SELECT MAX(id) FROM sessions')) ?? 0,
   );
+  if (!between) {
+    for (var d = recent; d.isBefore(day) && !d.isAfter(until); d = DateTime(d.year, d.month, d.day + 1)) {
+      history.addAroundDoses(d, 0.82, Random(d.year * 10000 + d.month * 100 + d.day));
+    }
+  }
+  final meds = day.isAfter(until) ? const <Medication>[] : await _demoMedications(db, since: day);
   final total = DateTime(until.year, until.month, until.day).difference(day).inDays + 1;
   for (var i = 0; !day.isAfter(until); i++) {
     // Tremorul scade încet pe toată perioada, ca să se vadă o evoluție.
@@ -44,6 +52,17 @@ Future<int> fillDemoHistory(AppDatabase db, {int days = 90, int threshold = 60, 
   }
   await history.batch.commit(noResult: true);
   return history.sessions;
+}
+
+Future<bool> _hasMeasuresBetweenDoses(AppDatabase db, {required DateTime since}) async {
+  final found = await db.raw.query(
+    'sessions',
+    columns: ['id'],
+    where: 'user_id = ? AND simulated = 1 AND started_at >= ? AND ended_at - started_at = ?',
+    whereArgs: [AppDatabase.localPatient, since.millisecondsSinceEpoch, _DemoHistory.betweenDoses.inMilliseconds],
+    limit: 1,
+  );
+  return found.isNotEmpty;
 }
 
 /// Madopar de 3 ori pe zi (cu stocul pe terminate, ca să se vadă avertismentul), Rivotril seara și două
@@ -88,6 +107,9 @@ Future<List<Medication>> _demoMedications(AppDatabase db, {required DateTime sin
 class _DemoHistory {
   _DemoHistory(this.batch, {required this.until, required this.threshold, required this.lastId});
 
+  /// Cât ține o măsurătoare scurtă, dintre doze.
+  static const betweenDoses = Duration(minutes: 2);
+
   final Batch batch;
   final DateTime until;
   final int threshold;
@@ -114,12 +136,12 @@ class _DemoHistory {
       _addSpiral(DateTime(day.year, day.month, day.day, 11, 30 + random.nextInt(20)), level, random);
     }
     _addRecording(DateTime(day.year, day.month, day.day, 20, random.nextInt(40)), (50 + random.nextInt(12)) * level, random);
-    _addAroundDoses(day, level, random);
+    addAroundDoses(day, level, random);
   }
 
   /// Înainte de consultație, Ion a purtat mănușa și la ore diferite după dozele de la 8 și de la 14: medicamentul
   /// își face efectul cam trei ore, apoi tremorul revine.
-  void _addAroundDoses(DateTime day, double level, Random random) {
+  void addAroundDoses(DateTime day, double level, Random random) {
     if (until.difference(day).inDays >= DoseCurve.window) return;
     const around = [(11, 20, 41), (12, 20, 53), (13, 25, 57), (14, 35, 52), (15, 40, 37), (16, 45, 39), (17, 35, 47), (18, 40, 55)];
     for (var i = 0; i < 4; i++) {
@@ -129,7 +151,7 @@ class _DemoHistory {
         DateTime(day.year, day.month, day.day, hour, minute + random.nextInt(12)),
         (index + random.nextInt(7) - 3) * level,
         random,
-        length: 120,
+        length: betweenDoses.inSeconds,
       );
     }
   }

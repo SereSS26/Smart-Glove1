@@ -107,6 +107,8 @@ void main() {
 
   test('cu puține măsurători cere altele, fără concluzii', () {
     for (final data in [
+      // Dimineața și seara: între două și cinci ore după doză nu s-a măsurat nimic, deci ora nu se știe.
+      weeks(level: wearsOff, hours: const [1.4, 2.4, 5.3]),
       weeks(level: wearsOff, days: 3),
       weeks(level: wearsOff, hours: const [1.4]),
       weeks(level: wearsOff, taken: false),
