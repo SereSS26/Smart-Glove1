@@ -51,6 +51,8 @@ jobs:
       - uses: supabase/setup-cli@v1
         with:
           version: latest
+          # Fără token, căutarea ultimei versiuni lovește limita pentru cereri anonime.
+          github-token: ${{ github.token }}
       # Porturile bazei locale sunt în intervalul din care Linux alege la întâmplare pentru alte conexiuni.
       - run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,realtime,storage-api,supavisor,mailpit,postgres-meta

@@ -33,7 +33,7 @@ La prima scanare în browser, workerul, codul WebAssembly și modelele OCR se î
 Aplicația se publică împreună cu migrarea bazei. **Ordinea contează**, pentru că aplicația veche nu mai poate lega pacienți după migrare, iar cea nouă are nevoie de ea:
 
 1. Încearcă întâi mănușa și aplicația nouă pe telefonul tău, cu exemplul fără cont. [Cum le instalezi](#pe-telefonul-tău-prin-cablu). Nu schimbă nimic din ce e publicat.
-2. Fă o copie de siguranță a bazei și aplică migrarea `20261230000005`. [Pașii, comenzile pentru invitații și aprobări](../Aplicatie_Mobile/supabase/README.md)
+2. Fă o copie de siguranță a bazei și aplică migrarea `20261230000005` (făcut pe proiectul live pe 31 decembrie 2026). [Pașii, comenzile pentru invitații și aprobări](../Aplicatie_Mobile/supabase/README.md)
 3. Integrează schimbările în `main`. Workflow-ul publică site-ul singur, în circa 12 minute.
 4. Publică serverul vocal din `main` și pune adresa lui în `Aplicatie_Mobile/config/supabase.json`, la `VOICE_SERVER_URL`. [Pașii pentru Render](../voice_server/README.md#publicare-pe-render)
 5. Instalează din nou aplicația, acum cu adresa serverului vocal, și publică versiunea pentru Android. [Pașii](#versiunea-pentru-ceilalți)

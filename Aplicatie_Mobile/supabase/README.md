@@ -4,6 +4,8 @@ Migrările din `migrations/` se aplică în ordine. Nu modifica una deja aplicat
 
 ## Aplicarea migrării `20261230000005`
 
+**Pe proiectul live, toate cele cinci migrări sunt aplicate din 31 decembrie 2026.** Pașii de mai jos rămân pentru alt proiect sau ca model pentru următoarea migrare.
+
 Migrarea aduce conturile de medic verificate, limitele la coduri greșite, jurnalul de acces, tabelul impacturilor simțite de mănușă și ștergerea contului. Nu șterge și nu schimbă date existente despre pacienți.
 
 Pe planul gratuit, Supabase oprește proiectul după o săptămână aproape fără activitate. Cât e oprit, nimeni nu se poate autentifica. Deschide [proiectul](https://supabase.com/dashboard/project/lalswqwzhxarjlcxkgpo) și fă pașii în ordine:
@@ -41,7 +43,7 @@ end $$;
 select (select count(*) from copie_veche.auth_users) as conturi, (select count(*) from copie_veche.public_sessions) as sesiuni;
 ```
 
-După ce ai verificat că totul merge, șterge-o, pentru că păstrează și datele conturilor șterse între timp: `drop schema copie_veche cascade;`
+Pe proiectul live există o astfel de copie, făcută chiar înainte de migrare. După ce ai verificat că totul merge, șterge-o, pentru că păstrează și datele conturilor șterse între timp: `drop schema copie_veche cascade;`
 
 ## Conturile vechi de demonstrație
 
