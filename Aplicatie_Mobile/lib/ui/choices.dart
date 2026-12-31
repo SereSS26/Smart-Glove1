@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/fit_words.dart';
 import '../core/theme.dart';
 import '../services/feedback.dart';
 
@@ -11,7 +12,7 @@ class Choice<T> {
   final IconData? icon;
 }
 
-/// Plăci mari, una lângă alta, cu iconiță și etichetă (ex. USB · Wi-Fi · Demo).
+/// Plăci mari, una lângă alta, cu iconiță și etichetă (ex. Bluetooth · Demo).
 /// Cea aleasă are contur roz și fundal roz pal.
 class ChoiceTiles<T> extends StatelessWidget {
   const ChoiceTiles({
@@ -20,6 +21,7 @@ class ChoiceTiles<T> extends StatelessWidget {
     required this.selected,
     required this.onChanged,
     this.height = AppSizes.touchTarget,
+    this.minTileWidth = 112,
   });
 
   final List<Choice<T>> options;
@@ -27,12 +29,15 @@ class ChoiceTiles<T> extends StatelessWidget {
   final ValueChanged<T> onChanged;
   final double height;
 
+  /// Sub lățimea asta, plăcile trec una sub alta.
+  final double minTileWidth;
+
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
         final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
-        final columns = (c.maxWidth / (112 * scale)).floor().clamp(1, options.length);
+        final columns = (c.maxWidth / (minTileWidth * scale)).floor().clamp(1, options.length);
         final width = (c.maxWidth - 12 * (columns - 1)) / columns;
         return Wrap(
           spacing: 12,
@@ -68,11 +73,11 @@ class ChoiceTiles<T> extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
               child: Row(
-                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   if (o.icon != null) ...[Icon(o.icon, size: 22, color: fg), const SizedBox(width: 8)],
                   Flexible(
-                    child: Text(
+                    child: FitWords.text(
                       o.label,
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: fg),
@@ -121,14 +126,14 @@ class AppSegmented<T> extends StatelessWidget {
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(height: 8), _segment(options[i])],
+                    for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(height: 8), _segment(context, options[i])],
                   ],
                 )
               : Row(
                   children: [
                     for (var i = 0; i < options.length; i++) ...[
                       if (i > 0) const SizedBox(width: 8),
-                      Expanded(child: _segment(options[i])),
+                      Expanded(child: _segment(context, options[i])),
                     ],
                   ],
                 ),
@@ -137,17 +142,18 @@ class AppSegmented<T> extends StatelessWidget {
     );
   }
 
-  Widget _segment(Choice<T> o) {
+  Widget _segment(BuildContext context, Choice<T> o) {
     final on = o.value == selected;
     return Semantics(
       selected: on,
       button: true,
       inMutuallyExclusiveGroup: true,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 100),
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 100),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: on ? AppColors.surface : Colors.transparent,
+          // Pe tema întunecată fundalul cardului e mai închis decât șina, deci varianta aleasă se colorează.
+          color: on ? (AppColors.isDark ? AppColors.accentSoft : AppColors.surface) : Colors.transparent,
           borderRadius: BorderRadius.circular(14),
           boxShadow: on ? AppShadows.segment : null,
         ),
@@ -165,7 +171,7 @@ class AppSegmented<T> extends StatelessWidget {
               child: Center(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  child: Text(
+                  child: FitWords.text(
                     o.label,
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? AppColors.accentDark : AppColors.textMuted),

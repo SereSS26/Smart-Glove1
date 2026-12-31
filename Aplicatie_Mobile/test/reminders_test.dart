@@ -195,7 +195,7 @@ void main() {
     expect((await repo.medication(m.id!))!.stock, 40);
     await repo.snooze(m.id!, at, at.add(const Duration(minutes: 10)));
     expect((await repo.intakesBetween(at, at.add(const Duration(hours: 1)))).single.status, IntakeStatus.snoozed);
-    await addDemoMedications(db, days: 10);
+    await fillDemoHistory(db, days: 10);
     expect(await repo.medications(), hasLength(1), reason: 'datele demo nu se adaugă peste medicamentele existente');
     await db.close();
   });

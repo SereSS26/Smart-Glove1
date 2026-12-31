@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../auth/auth.dart';
+import '../auth/doctor_verification.dart';
 import '../auth/password_recovery.dart';
 import '../auth/supabase_auth.dart';
 import '../core/backend.dart';
@@ -15,7 +16,9 @@ import '../core/glove_source.dart';
 import '../core/live_packet.dart';
 import '../data/ble_glove.dart';
 import '../data/db/app_database.dart';
+import '../data/demo_seed.dart';
 import '../data/db/models.dart';
+import '../data/secure_store.dart';
 import '../data/settings_store.dart';
 import '../data/simulated_glove.dart';
 import '../data/usb_glove.dart';
@@ -35,76 +38,160 @@ final scannerProvider = Provider<GloveScanner>((ref) => GloveScanner(ref.watch(b
 // ---- Cont ----
 
 final authRepositoryProvider = Provider<AuthRepository>(
-  (ref) => Backend.enabled ? SupabaseAuth(Supabase.instance.client, ref.watch(prefsProvider)) : HardcodedAuth(ref.watch(prefsProvider)),
+  (ref) =>
+      Backend.enabled ? SupabaseAuth(Supabase.instance.client, ref.watch(prefsProvider), ref.watch(secureStoreProvider)) : OfflineAuth(),
 );
+
+/// Verificarea conturilor de personal medical (doar cu server).
+final doctorVerificationProvider = Provider<DoctorVerification?>(
+  (ref) => Backend.enabled ? DoctorVerification(Supabase.instance.client) : null,
+);
+
+final demoSessionProvider = Provider<DemoSession>((ref) => DemoSession(ref.watch(prefsProvider)));
 
 /// Contul autentificat; null = ecranul de autentificare.
 class AuthNotifier extends Notifier<AppUser?> {
+  /// Aplicația schimbă ea însăși sesiunea: evenimentele serverului nu aduc nimic nou.
+  bool _changing = false;
+
   @override
   AppUser? build() {
     final repo = ref.watch(authRepositoryProvider);
+    final events = repo.sessionEvents.listen(_onSession, onError: (_) {});
+    ref.onDispose(events.cancel);
     // O sesiune de recuperare nu este sesiunea veche memorată. Restaurarea
     // ar putea chiar s-o închidă dacă „Ține-mă minte” era oprit data trecută.
     final recovery = ref.watch(passwordRecoveryBootstrapProvider);
-    return _attach(recovery?.pending == true ? null : repo.restore());
+    final user = recovery?.pending == true ? null : (ref.watch(demoSessionProvider).restore() ?? repo.restore());
+    // Rolul sau codul se puteau schimba cât timp aplicația era închisă.
+    if (user != null && !user.isDemo) Future(refresh);
+    return _attach(user);
   }
 
   AuthRepository get _repo => ref.read(authRepositoryProvider);
 
-  Future<void> signIn(String email, String password, {bool remember = true}) async {
-    final user = await _repo.signIn(email, password, remember: remember);
-    ref.read(biometricUnlockedProvider.notifier).unlock();
-    state = _attach(user);
+  Future<T> _change<T>(Future<T> Function() run) async {
+    _changing = true;
+    try {
+      return await run();
+    } finally {
+      _changing = false;
+    }
   }
 
-  Future<void> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) async {
-    final user = await _repo.signUp(name: name, age: age, diagnosis: diagnosis, email: email, password: password);
-    ref.read(biometricUnlockedProvider.notifier).unlock();
-    state = _attach(user);
+  Future<void> _onSession(bool opened) async {
+    if (_changing || ref.read(passwordRecoveryProvider)) return;
+    if (opened && state == null) {
+      try {
+        _enter(await _repo.refresh());
+      } on AuthException {
+        // Rămâne ecranul de autentificare; omul poate intra cu parola.
+      }
+    } else if (!opened && state != null && !state!.isDemo) {
+      await _clearSession();
+      state = _attach(null);
+    }
+  }
+
+  Future<void> signIn(String email, String password, {bool remember = true}) =>
+      _change(() async => _enter(await _repo.signIn(email, password, remember: remember)));
+
+  Future<void> signUp({
+    required String name,
+    int? age,
+    String diagnosis = '',
+    required String email,
+    required String password,
+    bool medicalStaff = false,
+  }) => _change(() async {
+    // Un pacient nou trece prin pașii de început, chiar dacă telefonul a mai fost folosit de altcineva.
+    ref.read(settingsProvider.notifier).update((s) => s.copyWith(onboardingDone: false));
+    _enter(await _repo.signUp(name: name, age: age, diagnosis: diagnosis, email: email, password: password, medicalStaff: medicalStaff));
+  });
+
+  /// Intră în modul demonstrativ, fără parolă și fără server.
+  Future<void> enterDemo(UserRole role) async {
+    await fillDemoHistory(ref.read(databaseProvider));
+    // Datele demo sunt simulate; mănușa adevărată se poate alege oricând din Conectare.
+    ref.read(settingsProvider.notifier).update((s) => s.copyWith(source: DataSource.demo, onboardingDone: true));
+    _enter(await ref.read(demoSessionProvider).enter(role));
   }
 
   Future<void> sendResetLink(String email) => _repo.sendResetLink(email);
 
   /// Parola nouă, după linkul din e-mail. Închide ecranul „Parolă nouă” și intră în cont.
-  Future<void> setNewPassword(String password) async {
+  Future<void> setNewPassword(String password) => _change(() async {
     final user = await _repo.setNewPassword(password);
     ref.read(passwordRecoveryProvider.notifier).done();
+    _enter(user);
+  });
+
+  /// Recitește profilul: așa trece un medic aprobat între timp direct în aplicația medicului.
+  /// Fără internet rămâne profilul de pe telefon.
+  Future<void> refresh() async {
+    final before = state;
+    if (before == null || before.isDemo) return;
+    try {
+      final user = await _repo.refresh();
+      if (ref.mounted && state?.id == user.id) state = user;
+    } on AuthException {
+      // Se încearcă din nou la următoarea deschidere.
+    }
+  }
+
+  /// Codul vechi nu mai merge; medicii deja legați rămân legați.
+  Future<void> newPatientCode() async {
+    final code = await _repo.newPatientCode();
+    state = state?.copyWith(code: code);
+  }
+
+  Future<void> signOut() => _change(() async {
+    await _clearSession();
+    await ref.read(demoSessionProvider).leave();
+    if (state?.isDemo != true) await _repo.signOut();
+    state = _attach(null);
+  });
+
+  /// Șterge contul de pe server, apoi tot ce ține de el de pe acest telefon.
+  Future<void> deleteAccount(String password) => _change(() async {
+    final user = state!;
+    if (user.isDemo) {
+      await ref.read(demoSessionProvider).leave();
+    } else {
+      await _repo.deleteAccount(password);
+    }
+    await _clearSession();
+    await ref.read(databaseProvider).deleteUserData(user.id);
+    await ref.read(secureStoreProvider).removeWhere((key) => key.contains(user.id));
+    final prefs = ref.read(prefsProvider);
+    for (final key in prefs.getKeys().where((key) => key.contains(user.id)).toList()) {
+      await prefs.remove(key);
+    }
+    ref.read(settingsProvider.notifier).update((s) => s.copyWith(onboardingDone: false));
+    state = _attach(null);
+  });
+
+  void _enter(AppUser user) {
     ref.read(biometricUnlockedProvider.notifier).unlock();
     state = _attach(user);
   }
 
-  Future<void> signOut() async {
+  /// Oprește înregistrarea și notificările și șterge fișierele temporare cu date despre sănătate.
+  Future<void> _clearSession() async {
     if (ref.read(sessionProvider) != null) {
       await ref.read(sessionProvider.notifier).stop();
     }
     final notes = ref.read(notificationsProvider);
-    if (notes.ready) {
-      await notes.cancelAll();
-    }
-    await _repo.signOut();
+    if (notes.ready) await notes.cancelAll();
     unawaited(cleanTempExports());
     ref.read(biometricUnlockedProvider.notifier).lock();
-    state = _attach(null);
   }
 
-  /// Baza de pe telefon lucrează cu datele contului curent. Primul pacient care intră cu un cont
-  /// de pe server preia datele vechi de pe telefon (cele ale contului demo „p-ion”), o singură dată.
+  /// Baza de pe telefon arată și salvează doar datele contului curent.
   AppUser? _attach(AppUser? user) {
-    final db = ref.read(databaseProvider);
-    db.userId = user?.id ?? AppDatabase.localPatient;
-    if (user != null && !user.isDoctor && user.id != AppDatabase.localPatient) {
-      final prefs = ref.read(prefsProvider);
-      if (prefs.getBool(_legacyKey) != true) {
-        Future(() async {
-          await prefs.setBool(_legacyKey, true);
-          await db.claimLegacy(user.id);
-        });
-      }
-    }
+    ref.read(databaseProvider).userId = user?.id ?? AppDatabase.localPatient;
     return user;
   }
-
-  static const _legacyKey = 'db.legacyClaimed';
 }
 
 final authProvider = NotifierProvider<AuthNotifier, AppUser?>(AuthNotifier.new);
@@ -156,27 +243,21 @@ final settingsProvider = NotifierProvider<SettingsNotifier, AppSettings>(Setting
 
 // ---- Mănușa ----
 
-/// Mănușa curentă, după sursa aleasă: simulată, prin USB (puntea de pe calculator) sau prin Bluetooth.
+/// Mănușa curentă, după sursa aleasă: simulată, prin Bluetooth sau (la dezvoltare) prin USB.
 /// Când se schimbă sursa, cea veche se închide și se creează una nouă.
 final gloveSourceProvider = Provider<GloveSource>((ref) {
   final kind = ref.watch(settingsProvider.select((s) => s.source));
-  // Pe Wi-Fi, alegerea altei mănuși din rețea pornește o legătură nouă.
-  ref.watch(settingsProvider.select((s) => s.source == DataSource.wifi ? s.wifiHost : null));
   final settings = ref.read(settingsProvider);
   final GloveSource source = switch (kind) {
     DataSource.demo => SimulatedGlove(),
     DataSource.usb => UsbGlove(),
     DataSource.ble => BleGlove(ref.read(bleProvider)),
-    DataSource.wifi => UsbGlove.wifi(settings.wifiHost ?? '', name: settings.wifiName),
   };
   ref.onDispose(source.dispose);
   switch (kind) {
     case DataSource.demo:
     case DataSource.usb:
-      source.connect(kind.name);
-    case DataSource.wifi:
-      // Se leagă singură de mănușa găsită ultima dată în rețea.
-      if (settings.wifiHost != null) source.connect(settings.wifiHost!);
+      source.connect(kind.key);
     case DataSource.ble:
       // Se reconectează singură la ultima mănușă folosită.
       if (settings.lastDeviceId != null) source.connect(settings.lastDeviceId!, name: settings.lastDeviceName);
@@ -184,7 +265,13 @@ final gloveSourceProvider = Provider<GloveSource>((ref) {
   return source;
 });
 
-final connectionProvider = StreamProvider<GloveConnection>((ref) => ref.watch(gloveSourceProvider).connection);
+/// Legătura cu mănușa, cu tot cu motivul pentru care nu merge și puterea semnalului.
+final gloveLinkProvider = StreamProvider<GloveLink>((ref) => ref.watch(gloveSourceProvider).links);
+
+/// Doar starea legăturii, pentru ecranele care nu au nevoie de detalii.
+final connectionProvider = Provider<GloveConnection>(
+  (ref) => ref.watch(gloveLinkProvider.select((link) => link.value?.connection)) ?? GloveConnection.disconnected,
+);
 
 /// Ce arată ecranul Live: ultimul pachet, dacă datele sunt vechi și ultimele 30 s de indice.
 class LiveState {
@@ -237,7 +324,12 @@ final liveProvider = NotifierProvider<LiveNotifier, LiveState>(LiveNotifier.new)
 
 // ---- Istoric ----
 
-/// Sesiunile încheiate: în modul demonstrativ doar cele simulate, altfel doar cele reale.
+/// Vocea și spirala se măsoară cu telefonul: într-un cont adevărat nu sunt simulate nici când mănușa nu e conectată.
+final phoneTestsSimulatedProvider = Provider<bool>(
+  (ref) => ref.watch(settingsProvider.select((s) => s.demoMode)) && ref.watch(authProvider.select((user) => user?.isDemo ?? false)),
+);
+
+/// Sesiunile încheiate: în modul demonstrativ cele simulate, altfel cele reale, plus testele făcute cu telefonul.
 /// Urmărește și contul curent, ca la schimbarea utilizatorului să nu rămână sesiunile vechi în cache.
 final historyProvider = FutureProvider<List<SessionRecord>>((ref) {
   ref.watch(authProvider);
@@ -283,7 +375,7 @@ class SessionNotifier extends Notifier<ActiveSession?> {
     final simulated = ref.read(settingsProvider).demoMode;
     final id = await _db.startSession(at: now, activity: HandState.rest, simulated: simulated);
     state = ActiveSession(id: id, startedAt: now, activity: HandState.rest, notes: const [], marks: 0);
-    await ref.read(gloveSourceProvider).send(ControlCommand.startSession);
+    unawaited(ref.read(gloveSourceProvider).send(ControlCommand.startSession));
     await _wakelock(true);
     // Un eșantion pe secundă; se scriu în bază câte 10 deodată.
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _sample());
@@ -347,9 +439,7 @@ class SessionNotifier extends Notifier<ActiveSession?> {
     _timer?.cancel();
     await _flush();
     final record = await _db.finishSession(s.id, at: DateTime.now());
-    try {
-      await ref.read(gloveSourceProvider).send(ControlCommand.stopSession);
-    } catch (_) {}
+    unawaited(ref.read(gloveSourceProvider).send(ControlCommand.stopSession));
     await _wakelock(false);
     state = null;
     ref.invalidate(historyProvider);
@@ -405,10 +495,9 @@ final alertServiceProvider = Provider<AlertService>((ref) {
   final service = AlertService(ref);
   ref.listen<LiveState>(liveProvider, service.onLive);
   // La fiecare conectare, mănușa primește pragul curent (comanda 6).
-  ref.listen<AsyncValue<GloveConnection>>(connectionProvider, (prev, next) {
-    if (next.value == GloveConnection.connected && prev?.value != GloveConnection.connected) {
-      ref.read(gloveSourceProvider).send(ControlCommand.alertThreshold, ref.read(settingsProvider).alertThreshold);
-    }
+  // Abia după primul pachet: până atunci telefonul poate aștepta acordul pentru asociere.
+  ref.listen(liveProvider.select((live) => !live.stale), (_, receiving) {
+    if (receiving) ref.read(gloveSourceProvider).send(ControlCommand.alertThreshold, ref.read(settingsProvider).alertThreshold);
   });
   ref.onDispose(service.dispose);
   return service;

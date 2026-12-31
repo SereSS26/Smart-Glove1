@@ -5,13 +5,16 @@ import '../l10n/messages.dart';
 
 /// Localized display formats used by the interface and PDF reports.
 abstract final class Fmt {
-  static String decimal(num value) => NumberFormat('0.0', UiMessages.language).format(value);
+  static String decimal(num value) => fixed(value, 1);
+
+  /// Număr cu [decimals] zecimale, cu separatorul limbii alese.
+  static String fixed(num value, int decimals) =>
+      NumberFormat(decimals == 0 ? '0' : '0.${'0' * decimals}', UiMessages.language).format(value);
 
   static String hz(double hz) => hz <= 0 ? '—' : decimal(hz);
 
   /// Salutul după ora din zi, cu virgulă: deasupra numelui, pe ecranele de start.
-  static String greeting(DateTime now) =>
-      now.hour < 11 ? tr('Bună dimineața,') : (now.hour < 18 ? tr('Bună ziua,') : tr('Bună seara,'));
+  static String greeting(DateTime now) => now.hour < 11 ? tr('Bună dimineața,') : (now.hour < 18 ? tr('Bună ziua,') : tr('Bună seara,'));
 
   /// Cantități de medicament: 1, ½, 1½, ¼, 2,5 → „1”, „½”, „1½”, „¼”, „2,5”.
   static String qty(double v) {
@@ -50,7 +53,11 @@ abstract final class Fmt {
 
   /// „12 nov”
   static String shortDate(DateTime t) =>
-      UiMessages.language != 'ro' ? DateFormat.MMMd(UiMessages.language).format(t) : '${t.day} ${shortMonths[t.month - 1]}';
+      UiMessages.language != 'ro' ? DateFormat.MMMd(UiMessages.language).format(t) : '${t.day} ${_shortMonths[t.month - 1]}';
+
+  /// „12 nov 2026”
+  static String fullDate(DateTime t) =>
+      UiMessages.language != 'ro' ? DateFormat.yMMMd(UiMessages.language).format(t) : '${shortDate(t)} ${t.year}';
 
   /// „Azi, 09:14”, „Ieri, 20:30” sau „12 nov, 08:40”.
   static String dayAndTime(DateTime t, {DateTime? now}) {
@@ -58,43 +65,48 @@ abstract final class Fmt {
     final day = _day(t);
     final hm = time(t);
     if (day == today) return tr('Azi, {0}', [hm]);
-    if (day == today.subtract(const Duration(days: 1))) return tr('Ieri, {0}', [hm]);
+    if (day == DateTime(today.year, today.month, today.day - 1)) return tr('Ieri, {0}', [hm]);
     return '${shortDate(t)}, $hm';
   }
 
   /// „joi, 12 nov · 09:14”
-  static String longDate(DateTime t) => '${weekdays[t.weekday - 1]}, ${shortDate(t)} · ${time(t)}';
+  static String longDate(DateTime t) {
+    final weekday = weekdays[t.weekday - 1];
+    final day = switch (UiMessages.language) {
+      'zh' || 'ja' || 'hu' => weekdayDate(t),
+      'fr' => '$weekday ${shortDate(t)}',
+      _ => '$weekday, ${shortDate(t)}',
+    };
+    return '$day · ${time(t)}';
+  }
+
+  /// „12 noiembrie”
+  static String dayMonth(DateTime t) => DateFormat.MMMMd(UiMessages.language).format(t);
+
+  /// „12 – 18 noiembrie” sau „28 decembrie – 3 ianuarie”
+  static String dayRange(DateTime from, DateTime to) {
+    if (from.month != to.month) return '${dayMonth(from)} – ${dayMonth(to)}';
+    return switch (UiMessages.language) {
+      'en' => '${dayMonth(from)} – ${to.day}',
+      'hu' => '${dayMonth(from)} – ${to.day}.',
+      'zh' || 'ja' => '${dayMonth(from)} – ${to.day}日',
+      'de' => '${from.day}. – ${dayMonth(to)}',
+      _ => '${from.day} – ${dayMonth(to)}',
+    };
+  }
+
+  /// „Noiembrie 2026”
+  static String monthYear(DateTime t) => toBeginningOfSentenceCase(DateFormat.yMMMM(UiMessages.language).format(t));
 
   /// „sâmbătă, 21 noiembrie”
-  static String weekdayDate(DateTime t) => UiMessages.language != 'ro'
-      ? DateFormat.MMMMEEEEd(UiMessages.language).format(t)
-      : '${weekdays[t.weekday - 1]}, ${t.day} ${months[t.month - 1]}';
+  static String weekdayDate(DateTime t) => DateFormat.MMMMEEEEd(UiMessages.language).format(t);
 
   static DateSymbols get symbols => DateFormat.EEEE(UiMessages.language).dateSymbols;
 
   static List<String> get weekdays => UiMessages.language == 'ro'
       ? const ['luni', 'marți', 'miercuri', 'joi', 'vineri', 'sâmbătă', 'duminică']
       : [...symbols.WEEKDAYS.skip(1), symbols.WEEKDAYS.first];
-  static List<String> get months => UiMessages.language == 'ro'
-      ? const [
-          'ianuarie',
-          'februarie',
-          'martie',
-          'aprilie',
-          'mai',
-          'iunie',
-          'iulie',
-          'august',
-          'septembrie',
-          'octombrie',
-          'noiembrie',
-          'decembrie',
-        ]
-      : symbols.MONTHS;
-
-  static List<String> get shortMonths => UiMessages.language == 'ro'
-      ? const ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sept', 'oct', 'nov', 'dec']
-      : symbols.SHORTMONTHS;
+  static const _shortMonths = ['ian', 'feb', 'mar', 'apr', 'mai', 'iun', 'iul', 'aug', 'sept', 'oct', 'nov', 'dec'];
 
   static List<String> weekdayLabels({bool narrow = false}) {
     if (UiMessages.language == 'ro') {

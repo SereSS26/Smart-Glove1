@@ -1,6 +1,9 @@
 import 'package:sqflite/sqflite.dart';
 
 import '../../core/contract.dart';
+import '../../core/tests.dart';
+import '../motor_state.dart';
+import '../safety_event.dart';
 import 'models.dart';
 
 /// Baza de date de pe telefon: baza principală a aplicației. Cu serverul pornit, sesiunile,
@@ -10,10 +13,13 @@ class AppDatabase {
 
   final Database _db;
 
-  static const _version = 3;
+  static const _version = 4;
 
-  /// Pacientul contului demo scris în cod; sesiunile vechi îi aparțin lui.
+  /// Pacientul modului demonstrativ. Datele lui nu trec niciodată într-un cont adevărat.
   static const localPatient = 'p-ion';
+
+  /// Testele făcute cu telefonul sunt măsurători adevărate și cât timp mănușa e simulată, așa că apar și lângă datele ei.
+  static final _phoneTests = "(${TestKind.phoneIds.map((id) => "'$id'").join(', ')})";
 
   /// Contul autentificat: sesiunile noi îi aparțin, iar listele arată doar datele lui.
   String userId = localPatient;
@@ -29,6 +35,7 @@ class AppDatabase {
         onUpgrade: (db, from, to) async {
           if (from < 2) await _upgradeTo2(db);
           if (from < 3) await _upgradeTo3(db);
+          if (from < 4) await _upgradeTo4(db);
         },
         onCreate: (db, _) async {
           await db.execute('''
@@ -62,6 +69,7 @@ class AppDatabase {
           await db.execute('CREATE INDEX events_session ON events(session_id, t)');
           await _upgradeTo2(db);
           await _upgradeTo3(db);
+          await _upgradeTo4(db);
         },
       ),
     );
@@ -173,16 +181,94 @@ class AppDatabase {
       END''');
   }
 
-  /// Datele contului demo („p-ion”) trec la contul [newUserId], la prima intrare a unui pacient
-  /// cu cont pe server. Întoarce câte sesiuni și medicamente au trecut.
-  Future<int> claimLegacy(String newUserId) => _db.transaction((tx) async {
-    var n = 0;
-    for (final t in ['sessions', 'medications', 'reminders']) {
-      final changed = await tx.update(t, {'user_id': newUserId}, where: 'user_id = ?', whereArgs: [localPatient]);
-      if (t != 'reminders') n += changed;
+  /// Versiunea 4: stările ON / OFF și impacturile se țin aici, ca să urce în cont și după o perioadă fără internet.
+  static Future<void> _upgradeTo4(Database db) async {
+    await db.execute('''
+      CREATE TABLE motor_states (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        kind TEXT NOT NULL,
+        remote_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+        dirty INTEGER NOT NULL DEFAULT 1
+      )''');
+    await db.execute('CREATE INDEX motor_states_user ON motor_states(user_id, at)');
+    await db.execute('''
+      CREATE TABLE safety_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        at INTEGER NOT NULL,
+        outcome TEXT NOT NULL,
+        simulated INTEGER NOT NULL DEFAULT 0,
+        remote_id TEXT NOT NULL DEFAULT (lower(hex(randomblob(16)))),
+        dirty INTEGER NOT NULL DEFAULT 1
+      )''');
+    await db.execute('CREATE INDEX safety_events_user ON safety_events(user_id, at)');
+    await db.execute('CREATE INDEX sessions_user ON sessions(user_id, simulated, started_at)');
+    // Până acum, spirala și vocea unui cont adevărat erau marcate simulate dacă mănușa nu era conectată.
+    const wrong = "SELECT id FROM sessions WHERE simulated = 1 AND kind = 'test' AND user_id <> '$localPatient'";
+    final phoneSessions = 'SELECT session_id FROM test_results WHERE test IN $_phoneTests AND session_id IN ($wrong)';
+    await db.execute('UPDATE test_results SET dirty = dirty + 1 WHERE session_id IN ($phoneSessions)');
+    await db.execute('UPDATE sessions SET simulated = 0 WHERE id IN ($phoneSessions)');
+  }
+
+  /// Șterge de pe telefon tot ce ține de un cont (după ștergerea contului sau la cerere).
+  Future<void> deleteUserData(String userId) => _db.transaction((tx) async {
+    for (final table in ['sessions', 'medications', 'reminders', 'motor_states', 'safety_events', 'sync_deletes']) {
+      await tx.delete(table, where: 'user_id = ?', whereArgs: [userId]);
     }
-    return n;
+    // Declanșatoarele de mai sus notează ce s-a șters, ca să se șteargă și pe server; aici nu mai e cazul.
+    await tx.delete('sync_deletes', where: 'user_id = ?', whereArgs: [userId]);
   });
+
+  /// Stările motorii notate de pacient, cele mai noi primele.
+  Future<List<MotorStateEntry>> motorStates({DateTime? from, DateTime? to, int limit = 200, String? userId}) async {
+    final rows = await _db.query(
+      'motor_states',
+      where: 'user_id = ? AND at >= ? AND at < ?',
+      whereArgs: [userId ?? this.userId, from?.millisecondsSinceEpoch ?? 0, to?.millisecondsSinceEpoch ?? (1 << 52)],
+      orderBy: 'at DESC',
+      limit: limit,
+    );
+    return [
+      for (final r in rows)
+        if (MotorStateKind.byId(r['kind']! as String) case final kind?)
+          MotorStateEntry(at: DateTime.fromMillisecondsSinceEpoch(r['at']! as int), kind: kind),
+    ];
+  }
+
+  /// [uploaded]: intrări preluate din versiuni vechi, care au fost deja trimise în cont.
+  Future<void> addMotorState(MotorStateEntry entry, {String? userId, bool uploaded = false}) => _db.insert('motor_states', {
+    'user_id': userId ?? this.userId,
+    'at': entry.at.millisecondsSinceEpoch,
+    'kind': entry.kind.id,
+    if (uploaded) 'dirty': 0,
+  });
+
+  /// Un impact semnalat de mănușă și ce a răspuns omul la „Ești bine?”. Întoarce numărul lui, pentru [answerSafetyEvent].
+  Future<int> addSafetyEvent(SafetyEvent event, {required bool simulated}) => _db.insert('safety_events', {
+    'user_id': userId,
+    'at': event.at.millisecondsSinceEpoch,
+    'outcome': event.outcome.id,
+    'simulated': simulated ? 1 : 0,
+  });
+
+  /// Răspunsul venit după ce impactul a fost notat.
+  Future<void> answerSafetyEvent(int id, SafetyOutcome outcome) =>
+      _db.rawUpdate('UPDATE safety_events SET outcome = ?, dirty = dirty + 1 WHERE id = ?', [outcome.id, id]);
+
+  Future<List<SafetyEvent>> safetyEvents({required bool simulated, DateTime? from, DateTime? to, String? userId}) async {
+    final rows = await _db.query(
+      'safety_events',
+      where: 'user_id = ? AND simulated = ? AND at >= ? AND at < ?',
+      whereArgs: [userId ?? this.userId, simulated ? 1 : 0, from?.millisecondsSinceEpoch ?? 0, to?.millisecondsSinceEpoch ?? (1 << 52)],
+      orderBy: 'at DESC',
+    );
+    return [
+      for (final r in rows)
+        SafetyEvent(at: DateTime.fromMillisecondsSinceEpoch(r['at']! as int), outcome: SafetyOutcome.byId(r['outcome'])),
+    ];
+  }
 
   /// Baza de date brută, pentru depozitele care adaugă tabele (medicamente, remindere).
   Database get raw => _db;
@@ -209,10 +295,12 @@ class AppDatabase {
   }
 
   /// Rezultatele unui test în timp (cele mai noi primele), pentru comparații și grafice.
+  /// [simulated] alege felul datelor de la mănușă; testele adevărate făcute cu telefonul vin oricum.
   Future<List<TestResultRecord>> resultsOf(String test, {required bool simulated, int limit = 30, String? userId}) async {
     final rows = await _db.rawQuery(
       '''SELECT r.* FROM test_results r JOIN sessions s ON s.id = r.session_id
-         WHERE r.test = ? AND s.simulated = ? AND s.user_id = ? AND s.ended_at IS NOT NULL ORDER BY r.started_at DESC LIMIT ?''',
+         WHERE r.test = ? AND (s.simulated = ? OR (s.simulated = 0 AND r.test IN $_phoneTests)) AND s.user_id = ? AND s.ended_at IS NOT NULL
+         ORDER BY r.started_at DESC LIMIT ?''',
       [test, simulated ? 1 : 0, userId ?? this.userId, limit],
     );
     return rows.map(TestResultRecord.fromRow).toList();
@@ -242,7 +330,7 @@ class AppDatabase {
   Future<void> setNote(int sessionId, String note) => _db.update('sessions', {'note': note}, where: 'id = ?', whereArgs: [sessionId]);
 
   /// Închide sesiunea și calculează rezumatul din eșantioane și evenimente.
-  /// Pentru testele fără mănușă (ex. Spirală, Voce AI), unde `samples` este gol,
+  /// Pentru testele fără mănușă (ex. spirală, voce), unde `samples` este gol,
   /// folosește scorurile din `test_results` ca să nu salveze `avg_index = 0`.
   Future<SessionRecord> finishSession(int sessionId, {required DateTime at}) async {
     final stats = (await _db.rawQuery(
@@ -275,7 +363,8 @@ class AppDatabase {
     final activity = (await _db.rawQuery('SELECT state FROM samples WHERE session_id = ? GROUP BY state ORDER BY COUNT(*) DESC LIMIT 1', [
       sessionId,
     ]));
-    final alerts = Sqflite.firstIntValue(await _db.rawQuery("SELECT COUNT(*) FROM events WHERE session_id = ? AND kind = 'alert'", [sessionId])) ?? 0;
+    final alerts =
+        Sqflite.firstIntValue(await _db.rawQuery("SELECT COUNT(*) FROM events WHERE session_id = ? AND kind = 'alert'", [sessionId])) ?? 0;
     await _db.update(
       'sessions',
       {
@@ -292,16 +381,30 @@ class AppDatabase {
     return (await session(sessionId))!;
   }
 
+  /// La sesiunile cu un singur test, și care a fost.
+  static const _sessionColumns = [
+    '*',
+    "CASE WHEN kind = 'test' THEN (SELECT test FROM test_results WHERE session_id = sessions.id LIMIT 1) END AS test",
+  ];
+
+  /// Al cui e sesiunea: medicul demonstrativ deschide și sesiunile pacientului de pe acest telefon.
+  Future<String> sessionOwner(int id) async =>
+      (await _db.query('sessions', columns: ['user_id'], where: 'id = ?', whereArgs: [id])).single['user_id']! as String;
+
   Future<SessionRecord?> session(int id) async {
-    final rows = await _db.query('sessions', where: 'id = ?', whereArgs: [id]);
+    final rows = await _db.query('sessions', columns: _sessionColumns, where: 'id = ?', whereArgs: [id]);
     return rows.isEmpty ? null : SessionRecord.fromRow(rows.first);
   }
 
-  /// Sesiunile încheiate, cele mai noi primele. Sesiunile simulate și cele reale nu se amestecă.
+  /// Sesiunile încheiate, cele mai noi primele. Cele simulate nu se amestecă cu cele reale făcute cu mănușa;
+  /// testele adevărate făcute cu telefonul apar în ambele liste.
   Future<List<SessionRecord>> sessions({required bool simulated, DateTime? since, int limit = 200, String? userId}) async {
     final rows = await _db.query(
       'sessions',
-      where: 'ended_at IS NOT NULL AND simulated = ? AND user_id = ?${since != null ? ' AND started_at >= ?' : ''}',
+      columns: _sessionColumns,
+      where:
+          '''ended_at IS NOT NULL AND (simulated = ? OR (simulated = 0 AND id IN (SELECT session_id FROM test_results WHERE test IN $_phoneTests)))
+          AND user_id = ?${since != null ? ' AND started_at >= ?' : ''}''',
       whereArgs: [simulated ? 1 : 0, userId ?? this.userId, if (since != null) since.millisecondsSinceEpoch],
       orderBy: 'started_at DESC',
       limit: limit,

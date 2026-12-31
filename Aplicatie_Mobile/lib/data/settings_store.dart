@@ -1,36 +1,46 @@
-import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kDebugMode, kIsWeb;
 import 'package:flutter/material.dart' show ThemeMode;
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// De unde vin datele mănușii.
 enum DataSource {
   /// Mănușă simulată, fără hardware (modul demonstrativ).
-  demo('Demo'),
+  demo('demo', 'Demo'),
 
-  /// Mănușa legată prin USB la calculator, prin puntea tools/usb_bridge.py.
-  usb('USB'),
+  /// Numai pentru dezvoltare: mănușa legată prin USB la calculator, prin puntea tools/usb_bridge.py.
+  usb('usb', 'USB'),
 
-  /// Mănușa reală, prin Bluetooth Low Energy (BLE).
-  ble('Bluetooth'),
+  /// Mănușa reală, prin Bluetooth Low Energy.
+  ble('ble', 'Bluetooth');
 
-  /// Mănușa reală, prin Wi-Fi: aplicația se leagă direct de serverul mănușii (portul 8765).
-  wifi('Wi-Fi');
+  const DataSource(this.key, this.label);
 
-  /// Sursele vizibile pe fiecare platformă: Bluetooth și Wi-Fi pe mobil (+ USB pe Android), Demo în browser.
-  static List<DataSource> get visible =>
-      kIsWeb ? const [demo] : (isUsbAvailable ? const [ble, wifi, demo, usb] : const [ble, wifi, demo]);
+  /// Numele sub care se salvează. Nu se schimbă, chiar dacă ordinea sau eticheta se schimbă.
+  final String key;
+  final String label;
 
-  /// Legătura USB prin puntea de pe calculator merge doar pe Android (`adb reverse`).
-  static bool get isUsbAvailable => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  /// Sursele care se pot alege. USB apare doar la dezvoltare, pe Android; în browser rămâne Demo.
+  static List<DataSource> get visible => kIsWeb ? const [demo] : [ble, demo, if (_usbDebugging) usb];
+
+  static bool get _usbDebugging => kDebugMode && defaultTargetPlatform == TargetPlatform.android;
 
   /// Mănușa reală se poate lega doar din aplicația instalată (nu din browser).
   static bool get isRealGloveAvailable => !kIsWeb;
 
-  /// Sursa pentru „Am mănușa”: Wi-Fi în aplicația nativă, Demo în browser.
-  static DataSource get realGlove => kIsWeb ? demo : wifi;
+  /// Sursa pentru „Am mănușa”.
+  static DataSource get realGlove => kIsWeb ? demo : ble;
 
-  const DataSource(this.label);
-  final String label;
+  /// Până la versiunea 0.4 se salva poziția din listă. A patra era legătura prin rețea, scoasă între
+  /// timp: cine o folosea are mănușa reală, deci trece pe Bluetooth.
+  static const _oldPositions = [demo, usb, ble, ble];
+
+  static DataSource restore({String? key, int? oldPosition, bool? oldDemoMode}) {
+    final saved =
+        values.where((s) => s.key == key).firstOrNull ??
+        _oldPositions.asMap()[oldPosition] ??
+        (key == null && oldPosition == null && (oldDemoMode ?? true) ? demo : realGlove);
+    return visible.contains(saved) ? saved : realGlove;
+  }
 }
 
 /// Setările păstrate pe telefon între porniri.
@@ -39,16 +49,11 @@ class AppSettings {
     required this.source,
     required this.alertThreshold,
     required this.onboardingDone,
-    this.themeMode = ThemeMode.light,
+    this.themeMode = ThemeMode.system,
     this.lastDeviceId,
     this.lastDeviceName,
     this.lastCalibration,
-    this.wifiHost,
-    this.wifiName,
-    this.voiceServerUrl = defaultVoiceServerUrl,
   });
-
-  static const defaultVoiceServerUrl = 'http://127.0.0.1:8000';
 
   final DataSource source;
 
@@ -61,13 +66,6 @@ class AppSettings {
   final String? lastDeviceId;
   final String? lastDeviceName;
   final DateTime? lastCalibration;
-
-  /// Adresa mănușii în rețea (ex. 192.168.1.37) și numele ei (ex. Manusa-38E0).
-  final String? wifiHost;
-  final String? wifiName;
-
-  /// Adresa serverului Python FastAPI pentru analiza tremorului vocal.
-  final String voiceServerUrl;
 
   /// Datele sunt simulate: sesiunile se marchează și nu se amestecă cu cele reale.
   bool get demoMode => source == DataSource.demo;
@@ -84,9 +82,6 @@ class AppSettings {
     String? lastDeviceId,
     String? lastDeviceName,
     DateTime? lastCalibration,
-    String? wifiHost,
-    String? wifiName,
-    String? voiceServerUrl,
   }) => AppSettings(
     source: source ?? this.source,
     alertThreshold: alertThreshold ?? this.alertThreshold,
@@ -95,9 +90,6 @@ class AppSettings {
     lastDeviceId: lastDeviceId ?? this.lastDeviceId,
     lastDeviceName: lastDeviceName ?? this.lastDeviceName,
     lastCalibration: lastCalibration ?? this.lastCalibration,
-    wifiHost: wifiHost ?? this.wifiHost,
-    wifiName: wifiName ?? this.wifiName,
-    voiceServerUrl: voiceServerUrl ?? this.voiceServerUrl,
   );
 }
 
@@ -108,36 +100,35 @@ class SettingsStore {
 
   AppSettings load() {
     final cal = _prefs.getInt('lastCalibration');
-    final sourceIndex = _prefs.getInt('dataSource');
-    // Setările vechi aveau doar „demoMode”; până există mănușa, aplicația pornește cu date simulate.
-    var source = sourceIndex != null
-        ? DataSource.values[sourceIndex.clamp(0, DataSource.values.length - 1)]
-        : ((_prefs.getBool('demoMode') ?? true) ? DataSource.demo : DataSource.wifi);
-    if (!DataSource.visible.contains(source)) source = DataSource.realGlove;
     return AppSettings(
-      source: source,
-      alertThreshold: _prefs.getInt('alertThreshold') ?? 60,
+      source: DataSource.restore(
+        key: _prefs.getString('source'),
+        oldPosition: _prefs.getInt('dataSource'),
+        oldDemoMode: _prefs.getBool('demoMode'),
+      ),
+      alertThreshold: (_prefs.getInt('alertThreshold') ?? 60).clamp(AppSettings.minThreshold, AppSettings.maxThreshold),
       onboardingDone: _prefs.getBool('onboardingDone') ?? false,
-      themeMode: ThemeMode.light,
+      // Valoarea veche (număr) nu a fost niciodată aleasă de om: tema întunecată era oprită.
+      themeMode: ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system,
       lastDeviceId: _prefs.getString('lastDeviceId'),
       lastDeviceName: _prefs.getString('lastDeviceName'),
       lastCalibration: cal == null ? null : DateTime.fromMillisecondsSinceEpoch(cal),
-      wifiHost: _prefs.getString('wifiHost'),
-      wifiName: _prefs.getString('wifiName'),
-      voiceServerUrl: _prefs.getString('voiceServerUrl') ?? AppSettings.defaultVoiceServerUrl,
     );
   }
 
+  /// Cheile versiunilor vechi: poziția din listă, adresa din rețea a mănușii și a serverului vocal.
+  static const _oldKeys = ['dataSource', 'demoMode', 'themeMode', 'wifiHost', 'wifiName', 'voiceServerUrl'];
+
   Future<void> save(AppSettings s) async {
-    await _prefs.setInt('dataSource', s.source.index);
+    await _prefs.setString('source', s.source.key);
     await _prefs.setInt('alertThreshold', s.alertThreshold);
     await _prefs.setBool('onboardingDone', s.onboardingDone);
-    await _prefs.setInt('themeMode', s.themeMode.index);
+    await _prefs.setString('theme', s.themeMode.name);
     if (s.lastDeviceId != null) await _prefs.setString('lastDeviceId', s.lastDeviceId!);
     if (s.lastDeviceName != null) await _prefs.setString('lastDeviceName', s.lastDeviceName!);
     if (s.lastCalibration != null) await _prefs.setInt('lastCalibration', s.lastCalibration!.millisecondsSinceEpoch);
-    if (s.wifiHost != null) await _prefs.setString('wifiHost', s.wifiHost!);
-    if (s.wifiName != null) await _prefs.setString('wifiName', s.wifiName!);
-    await _prefs.setString('voiceServerUrl', s.voiceServerUrl);
+    for (final key in _oldKeys) {
+      if (_prefs.containsKey(key)) await _prefs.remove(key);
+    }
   }
 }

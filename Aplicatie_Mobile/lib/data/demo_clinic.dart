@@ -1,7 +1,5 @@
 import 'dart:math';
 
-import 'package:shared_preferences/shared_preferences.dart';
-
 import '../core/contract.dart';
 import 'clinic_repository.dart';
 import 'db/app_database.dart';
@@ -16,7 +14,7 @@ class _Profile {
     required this.base,
     required this.evening,
     this.recentRise = 0,
-    this.adherence = 0.93,
+    this.adherence = 0.95,
     this.silentDays = 0,
     required this.meds,
     this.tapping = 3.0,
@@ -25,7 +23,7 @@ class _Profile {
   final double base;
   final double evening;
 
-  /// Cât crește tremorul în ultima săptămână (0,18 = +18 %).
+  /// Cât crește tremorul până azi, treptat, în ultima săptămână (0,35 = +35 %).
   final double recentRise;
   final double adherence;
 
@@ -35,14 +33,13 @@ class _Profile {
   final double tapping;
 }
 
-/// Clinica demo: 4 pacienți fictivi, generați la fel la fiecare pornire, plus Ion Popescu cu datele de pe telefon.
-/// Nu sunt date reale; dispar odată cu Supabase.
+/// Clinica din modul demonstrativ: 4 pacienți fictivi, generați la fel la fiecare pornire, plus Ion Popescu,
+/// pacientul demonstrativ de pe acest telefon. Nu sunt date reale și nu pleacă nicăieri.
 class DemoClinic extends ClinicRepository {
-  DemoClinic(this._db, {DateTime Function()? clock, this.threshold = 60, this.prefs}) : _clock = clock ?? DateTime.now;
+  DemoClinic(this._db, {DateTime Function()? clock, this.threshold = 60}) : _clock = clock ?? DateTime.now;
 
   final AppDatabase _db;
   final DateTime Function() _clock;
-  final SharedPreferences? prefs;
 
   /// Pragul lui Ion (din setările telefonului).
   final int threshold;
@@ -54,7 +51,7 @@ class DemoClinic extends ClinicRepository {
       const ClinicPatient(id: 'p-maria', name: 'Maria Ionescu', age: 72, diagnosis: 'tremor esențial'),
       base: 46,
       evening: 8,
-      recentRise: 0.2,
+      recentRise: 0.35,
       meds: [
         Medication(
           id: 101,
@@ -71,8 +68,8 @@ class DemoClinic extends ClinicRepository {
     ),
     _Profile(
       const ClinicPatient(id: 'p-gheorghe', name: 'Gheorghe Dumitru', age: 65, diagnosis: 'boala Parkinson'),
-      base: 40,
-      evening: 10,
+      base: 37,
+      evening: 9,
       adherence: 0.76,
       meds: [
         Medication(
@@ -149,49 +146,54 @@ class DemoClinic extends ClinicRepository {
 
   @override
   Future<PatientRecord> record(String patientId, {required DateTime from, required DateTime to}) async {
-    if (patientId == localPatient.id) return localRecord(_db, from: from, to: to, threshold: threshold, prefs: prefs);
+    if (patientId == localPatient.id) return localRecord(_db, from: from, to: to, threshold: threshold);
     final p = _profiles.firstWhere((x) => x.patient.id == patientId);
     return _generate(p, from: from, to: to, now: _clock());
   }
 
   /// Datele zilnice ale pacientului: două sesiuni (dimineața, seara) și teste multimodale.
   PatientRecord _generate(_Profile p, {required DateTime from, required DateTime to, required DateTime now}) {
-    final today = DateTime(now.year, now.month, now.day);
+    final todayNumber = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
     final samples = <SampleRecord>[];
     final sessions = <SessionRecord>[];
-    final taps = <double>[];
-    final spirals = <double>[];
-    final voices = <double>[];
+    final taps = <TestPoint>[];
+    final spirals = <TestPoint>[];
+    final voices = <TestPoint>[];
     final motorStates = <MotorStateEntry>[];
     final intakes = <Intake>[];
     var sessionId = 1;
     for (var day = DateTime(from.year, from.month, from.day); day.isBefore(to); day = DateTime(day.year, day.month, day.day + 1)) {
-      // Același șir de numere pentru aceeași zi și același pacient, la fiecare pornire.
-      final r = Random(day.millisecondsSinceEpoch ~/ 86400000 * 31 + p.patient.id.hashCode);
-      final daysAgo = today.difference(day).inDays;
+      final dayNumber = DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+      final daysAgo = todayNumber - dayNumber;
+      // Același șir de numere pentru aceeași zi, același pacient și același fel de date: ce s-a arătat dimineața
+      // rămâne la fel și seara.
+      Random random(int kind) => Random((dayNumber * 31 + p.patient.id.hashCode) * 8 + kind);
       final rise = daysAgo < 7 ? 1 + p.recentRise * (7 - daysAgo) / 7 : 1.0;
       final silent = daysAgo < p.silentDays;
       for (final m in p.meds) {
-        for (final t in m.times) {
+        for (final (i, t) in m.times.indexed) {
           final at = atTime(day, t);
           if (at.isAfter(now) || at.isBefore(from)) continue;
-          if (r.nextDouble() < p.adherence) {
-            intakes.add(
-              Intake(
-                medId: m.id!,
-                scheduledAt: at,
-                status: IntakeStatus.taken,
-                at: at.add(Duration(minutes: r.nextInt(30))),
-              ),
-            );
-          }
+          // Dozele sărite sunt împrăștiate egal, ca aderența să fie aceeași în orice săptămână.
+          final dose = dayNumber * m.times.length + i, missed = 1 - p.adherence;
+          if (((dose + 1) * missed).floor() > (dose * missed).floor()) continue;
+          intakes.add(
+            Intake(
+              medId: m.id!,
+              scheduledAt: at,
+              status: IntakeStatus.taken,
+              at: at.add(Duration(minutes: dose * 7 % 30)),
+            ),
+          );
         }
       }
-      if (silent || r.nextDouble() < 0.06) continue;
+      // Mai lipsește câte o zi, dar nu în ultimele două săptămâni: acolo fiecare pacient are povestea lui.
+      if (silent || (daysAgo > 14 && random(0).nextDouble() < 0.06)) continue;
       for (final (hour, extra) in [(9, 0.0), (19, p.evening)]) {
+        final r = random(hour == 9 ? 1 : 2);
         final start = day.add(Duration(hours: hour, minutes: r.nextInt(50)));
         if (start.isAfter(now) || start.isBefore(from)) continue;
-        final level = (p.base + extra) * rise + (r.nextDouble() - 0.5) * 8;
+        final level = (p.base + extra) * rise + (r.nextDouble() - 0.5) * p.base / 6;
         var alerts = 0;
         var maxI = 0;
         var sum = 0;
@@ -207,7 +209,7 @@ class DemoClinic extends ClinicRepository {
               rms: idx * 0.3,
               index: idx,
               state: HandState.rest,
-              fingers: const [null, null, null, null, null],
+              fingers: [(34 + 9 * sin(daysAgo / 6) + r.nextInt(14)).round(), (41 + 8 * cos(daysAgo / 7) + r.nextInt(14)).round()],
             ),
           );
         }
@@ -227,30 +229,35 @@ class DemoClinic extends ClinicRepository {
           ),
         );
       }
-      if (r.nextDouble() < 0.7) taps.add(double.parse((p.tapping / rise + (r.nextDouble() - 0.5) * 0.4).toStringAsFixed(2)));
-      if (r.nextDouble() < 0.45) {
-        spirals.add(((p.base * 0.85 * rise) + (r.nextDouble() - 0.5) * 10).clamp(5, 95).roundToDouble());
-      }
-      if (r.nextDouble() < 0.4) {
-        voices.add(((p.base * 0.78 * rise) + (r.nextDouble() - 0.5) * 12).clamp(5, 95).roundToDouble());
-      }
-      if (daysAgo <= 7) {
-        final morningOn = day.add(const Duration(hours: 9, minutes: 30));
-        if (!morningOn.isAfter(now) && !morningOn.isBefore(from)) {
-          motorStates.add(MotorStateEntry(at: morningOn, kind: r.nextDouble() < 0.8 ? MotorStateKind.on : MotorStateKind.off));
+      final r = random(3);
+      final testAt = day.add(const Duration(hours: 9, minutes: 10));
+      if (!testAt.isAfter(now)) {
+        if (r.nextDouble() < 0.7) {
+          taps.add((at: testAt, value: double.parse((p.tapping / rise + (r.nextDouble() - 0.5) * 0.4).toStringAsFixed(2))));
         }
-        final eveningState = day.add(const Duration(hours: 18, minutes: 45));
-        if (!eveningState.isAfter(now) && !eveningState.isBefore(from) && r.nextDouble() < 0.65) {
-          motorStates.add(
-            MotorStateEntry(at: eveningState, kind: p.evening >= 9 ? MotorStateKind.off : MotorStateKind.on),
-          );
+        if (r.nextDouble() < 0.45) {
+          spirals.add((at: testAt, value: ((p.base * 0.85 * rise) + (r.nextDouble() - 0.5) * 10).clamp(5, 95).roundToDouble()));
         }
+        if (r.nextDouble() < 0.4) {
+          // Indicele vocal are scara lui: 10 e o voce sănătoasă obișnuită, peste 30 e crescut.
+          voices.add((at: testAt, value: ((p.base * 0.55 * rise) + (r.nextDouble() - 0.5) * 8).clamp(4, 80).roundToDouble()));
+        }
+      }
+      final morning = day.add(const Duration(hours: 9, minutes: 30));
+      final states = random(4);
+      if (!morning.isAfter(now) && !morning.isBefore(from)) {
+        motorStates.add(MotorStateEntry(at: morning, kind: states.nextDouble() < 0.8 ? MotorStateKind.on : MotorStateKind.off));
+      }
+      final evening = day.add(const Duration(hours: 18, minutes: 45));
+      if (!evening.isAfter(now) && !evening.isBefore(from) && states.nextDouble() < 0.65) {
+        motorStates.add(MotorStateEntry(at: evening, kind: p.evening >= 9 ? MotorStateKind.off : MotorStateKind.on));
       }
     }
     sessions.sort((a, b) => b.startedAt.compareTo(a.startedAt));
     motorStates.sort((a, b) => b.at.compareTo(a.at));
     return PatientRecord(
       patient: p.patient,
+      simulated: true,
       samples: samples,
       sessions: sessions,
       tapping: taps,

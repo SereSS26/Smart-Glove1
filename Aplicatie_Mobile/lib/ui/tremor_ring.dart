@@ -42,28 +42,33 @@ class TremorRing extends StatelessWidget {
       child: CustomPaint(
         painter: _RingPainter(value: shown, threshold: threshold, color: color, track: AppColors.track, tick: AppColors.text),
         child: Center(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  v == null ? '–' : '$v',
-                  style: TextStyle(
-                    fontSize: size * 0.33,
-                    fontWeight: FontWeight.w800,
-                    height: 1,
-                    fontFeatures: tabular,
-                    color: v == null ? AppColors.textMuted : AppColors.text,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Cifra crește odată cu inelul, nu cu textul; altfel ar trece peste el.
+              Text(
+                v == null ? '–' : '$v',
+                textScaler: TextScaler.noScaling,
+                style: TextStyle(
+                  fontSize: size * 0.33,
+                  fontWeight: FontWeight.w800,
+                  height: 1,
+                  fontFeatures: tabular,
+                  color: v == null ? AppColors.textMuted : AppColors.text,
+                ),
+              ),
+              if (caption != null)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: size * 0.56),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      tr(caption!),
+                      style: TextStyle(fontSize: size * 0.13, color: AppColors.textMuted),
+                    ),
                   ),
                 ),
-                if (caption != null)
-                  Text(
-                    tr(caption!),
-                    style: TextStyle(fontSize: size * 0.13, color: AppColors.textMuted),
-                  ),
-              ],
-            ),
+            ],
           ),
         ),
       ),

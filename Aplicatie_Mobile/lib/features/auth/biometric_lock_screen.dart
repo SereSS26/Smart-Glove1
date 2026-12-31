@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../core/fit_words.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../l10n/messages.dart';
@@ -68,10 +69,9 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
-              child: Padding(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.all(24),
                 child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     Center(
@@ -96,9 +96,7 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      user == null
-                          ? tr('Deblochează aplicația pentru a continua')
-                          : tr('Bine ai revenit, {0}', [user.shortName]),
+                      user == null ? tr('Deblochează aplicația pentru a continua') : tr('Bine ai revenit, {0}', [user.shortName]),
                       textAlign: TextAlign.center,
                       style: TextStyle(fontSize: 18, color: AppColors.textMuted),
                     ),
@@ -110,17 +108,14 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
                     ),
                     if (_failed) ...[
                       const SizedBox(height: 12),
-                      Text(
+                      FitWords.text(
                         tr('Nu s-a confirmat identitatea. Încearcă din nou sau intră cu parola.'),
                         textAlign: TextAlign.center,
                         style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.recordingText),
                       ),
                     ],
                     const SizedBox(height: 12),
-                    TextButton(
-                      onPressed: _checking ? null : _usePassword,
-                      child: Text(tr('Intră cu e-mail și parolă')),
-                    ),
+                    TextButton(onPressed: _checking ? null : _usePassword, child: Text(tr('Intră cu e-mail și parolă'))),
                   ],
                 ),
               ),

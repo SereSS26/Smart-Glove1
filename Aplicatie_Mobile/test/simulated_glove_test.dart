@@ -10,7 +10,7 @@ void main() {
     final packets = <LivePacket>[];
     final sub = glove.packets.listen(packets.add);
     await glove.connect('demo');
-    expect(glove.currentConnection, GloveConnection.connected);
+    expect(glove.link.connection, GloveConnection.connected);
     await Future<void>.delayed(const Duration(milliseconds: 1050));
     expect(packets.length, inInclusiveRange(9, 11));
     expect(packets.every((p) => p.tremorIndex >= 0 && p.tremorIndex <= 100), isTrue);

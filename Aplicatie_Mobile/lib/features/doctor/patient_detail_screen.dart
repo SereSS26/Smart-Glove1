@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
@@ -12,11 +13,13 @@ import '../../data/clinic_repository.dart';
 import '../../data/db/models.dart';
 import '../../data/medications.dart';
 import '../../data/motor_state.dart';
+import '../../data/safety_event.dart';
+import '../../services/period_days.dart';
 import '../../state/clinic_providers.dart';
 import '../../ui/ui.dart';
-import '../history/charts.dart';
 import '../history/history_screen.dart';
 import '../history/session_detail_screen.dart';
+import '../report_preview_screen.dart';
 import 'doctor_export.dart';
 import 'doctor_prefs.dart';
 
@@ -42,45 +45,12 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
 
   Future<void> _export() async {
     if (_exporting) return;
-    final pdf = await showModalBottomSheet<bool>(
-      context: context,
-      showDragHandle: true,
-      builder: (c) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(tr('Exportă · ultimele {0} zile', [_days]), style: Theme.of(c).textTheme.titleLarge),
-              const SizedBox(height: 12),
-              SettingsGroup(
-                children: [
-                  NavRow(
-                    icon: Symbols.picture_as_pdf_rounded,
-                    title: tr('Raport PDF'),
-                    subtitle: tr('cifrele, graficul cu pragul, sesiunile, medicația'),
-                    onTap: () => Navigator.pop(c, true),
-                  ),
-                  NavRow(
-                    icon: Symbols.table_rows_rounded,
-                    title: tr('Date CSV'),
-                    subtitle: tr('un rând pe zi, pentru Excel'),
-                    onTap: () => Navigator.pop(c, false),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-    if (pdf == null || !mounted) return;
     setState(() => _exporting = true);
     try {
-      await exportPatients(ref, [widget.patient], ExportOptions(days: _days, pdf: pdf));
-    } catch (e) {
-      showMessage(tr('Nu am putut face exportul: {0}', [e]));
+      final report = await patientReport(ref, widget.patient, ExportOptions(days: _days));
+      if (mounted) await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReportPreviewScreen(report: report)));
+    } catch (_) {
+      showMessage(tr('Nu am putut face raportul. Verifică internetul și încearcă din nou.'));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }
@@ -96,61 +66,60 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
-      children: [
-        BackHeader(
-          showBack: !widget.embedded,
-          title: p.name,
-          subtitle: p.local ? tr('{0} · date de pe acest telefon', [p.details]) : p.details,
-          trailing: IconButton.filledTonal(
-            tooltip: tr('Exportă'),
-            onPressed: _export,
-            style: IconButton.styleFrom(
-              minimumSize: const Size(56, 56),
-              backgroundColor: AppColors.accentSoft,
-              foregroundColor: AppColors.accentDark,
-            ),
-            icon: const Icon(Symbols.ios_share_rounded),
-          ),
-        ),
-        const SizedBox(height: 12),
-        AppSegmented<_Tab>(
-          options: [Choice(_Tab.overview, tr('Prezentare')), Choice(_Tab.sessions, tr('Sesiuni')), Choice(_Tab.meds, tr('Medicație'))],
-          selected: _tab,
-          onChanged: (t) => setState(() => _tab = t),
-        ),
-        const SizedBox(height: 10),
-        AppSegmented<int>(
-          options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
-          selected: _days,
-          height: 46,
-          onChanged: (d) => setState(() => _days = d),
-        ),
-        const SizedBox(height: 14),
-        ...async.when(
-          data: (d) => switch (_tab) {
-            _Tab.overview => _overview(d),
-            _Tab.sessions => _sessions(d),
-            _Tab.meds => _meds(d),
-          },
-          loading: () => [
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          ],
-          error: (e, _) => [
-            AppCard(
-              child: EmptyState(
-                icon: Symbols.cloud_off_rounded,
-                text: tr('Datele pacientului nu s-au putut încărca. Verifică internetul și încearcă din nou.'),
-                actionLabel: tr('Încearcă din nou'),
-                onAction: () => ref.invalidate(patientDetailProvider((p.id, _days))),
+        children: [
+          BackHeader(
+            showBack: !widget.embedded,
+            title: p.name,
+            subtitle: p.local ? tr('{0} · date de pe acest telefon', [p.details]) : p.details,
+            trailing: IconButton.filledTonal(
+              tooltip: tr('Raport PDF sau CSV'),
+              onPressed: _exporting ? null : _export,
+              style: IconButton.styleFrom(
+                minimumSize: const Size(56, 56),
+                backgroundColor: AppColors.accentSoft,
+                foregroundColor: AppColors.accentDark,
               ),
+              icon: _exporting
+                  ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.6))
+                  : const Icon(Symbols.description_rounded),
             ),
-          ],
-        ),
-      ],
-    ),
+          ),
+          const SizedBox(height: 12),
+          AppSegmented<_Tab>(
+            options: [Choice(_Tab.overview, tr('Prezentare')), Choice(_Tab.sessions, tr('Sesiuni')), Choice(_Tab.meds, tr('Medicație'))],
+            selected: _tab,
+            onChanged: (t) => setState(() => _tab = t),
+          ),
+          const SizedBox(height: 10),
+          AppSegmented<int>(
+            options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
+            selected: _days,
+            height: 46,
+            onChanged: (d) => setState(() => _days = d),
+          ),
+          const SizedBox(height: 14),
+          ...async.when(
+            data: (d) => switch (_tab) {
+              _Tab.overview => _overview(d),
+              _Tab.sessions => _sessions(d),
+              _Tab.meds => _meds(d),
+            },
+            loading: () => const [SkeletonCard(lines: 3), SizedBox(height: 12), SkeletonCard(lines: 6)],
+            error: (e, _) => [
+              AppCard(
+                child: EmptyState(
+                  icon: Symbols.cloud_off_rounded,
+                  text: e is ClinicException
+                      ? e.message
+                      : tr('Datele pacientului nu s-au putut încărca. Verifică internetul și încearcă din nou.'),
+                  actionLabel: tr('Încearcă din nou'),
+                  onAction: () => ref.invalidate(patientDetailProvider((p.id, _days))),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
     if (widget.embedded) return list;
     return Scaffold(body: SafeArea(child: list));
@@ -159,7 +128,9 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
   List<Widget> _overview(PatientDetail d) {
     final s = d.stats;
     final threshold = d.record.patient.threshold;
-    if (s.mean == null) {
+    // Un pacient fără mănușă poate avea doar teste făcute cu telefonul: vocea și spirala.
+    final mean = s.mean;
+    if (mean == null && s.sessions == 0) {
       return [
         AppCard(
           child: EmptyState(icon: Symbols.monitoring_rounded, text: tr('Nicio înregistrare în această perioadă.')),
@@ -172,56 +143,99 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       motorStates: d.record.motorStates,
       threshold: threshold,
     );
-    final motorSummary = MotorStateStore.summarize(d.record.motorStates);
+    final motorSummary = MotorStateSummary.of(d.record.motorStates, from: s.range.start, to: s.range.end);
+    final days = summarizeDays(d.record, from: s.range.start, to: s.range.end, now: DateTime.now());
+    final dates = [for (final day in days) day.day];
+    final impacts = d.record.safetyEvents.where((e) => s.range.contains(e.at)).toList();
+    final alerts = alertEpisodes(d.record.sessions.where((x) => s.range.contains(x.startedAt)).toList());
+    bool has(double? Function(DaySummary day) value) => days.where((day) => value(day) != null).length >= 2;
+    ChartSeries series(
+      String label,
+      double? Function(DaySummary day) value,
+      Color color, {
+      String unit = '',
+      int decimals = 0,
+      bool bars = false,
+    }) => ChartSeries(label: label, values: [for (final day in days) value(day)], color: color, unit: unit, decimals: decimals, bars: bars);
+    Widget chart(EvolutionChart chart) => Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: AppCard(child: chart),
+    );
+    final tremorSeries = series(tr('Tremor'), (day) => day.tremor, AppColors.accent);
     return [
+      if (d.record.simulated) ...[SimulatedBanner(tr('Date simulate · mod demonstrativ')), const SizedBox(height: 10)],
+      if (impacts.isNotEmpty || alerts.isNotEmpty) ...[_EpisodesCard(impacts: impacts, alerts: alerts), const SizedBox(height: 12)],
       MetricGrid(
         children: [
           MetricTile(
             label: tr('Media indicelui'),
-            value: '${s.mean!.round()}',
+            value: mean == null ? '—' : '${mean.round()}',
             badge: s.deltaPercent == null ? null : DeltaBadge(percent: s.deltaPercent!, showWord: false),
-            sub: s.deltaPercent == null ? tr('fără comparație') : tr('față de cele {0} zile dinainte', [_days]),
+            sub: mean == null
+                ? tr('fără măsurători cu mănușa')
+                : s.deltaPercent == null
+                ? tr('fără comparație')
+                : tr('față de cele {0} zile dinainte', [_days]),
           ),
-          MetricTile(label: tr('Peste prag'), value: '${s.overThreshold!.round()} %', sub: tr('din timp · prag {0}', [threshold])),
+          MetricTile(
+            label: tr('Peste prag'),
+            value: s.overThreshold == null ? '—' : '${s.overThreshold!.round()} %',
+            sub: tr('din timp · prag {0}', [threshold]),
+          ),
           MetricTile(label: tr('Aderență'), value: d.adherence == null ? '—' : '${d.adherence} %', sub: tr('doze luate la timp')),
-          MetricTile(label: tr('Sesiuni'), value: '${s.sessions}', sub: tr('{0} zile cu evaluare', [s.testDays])),
+          MetricTile(
+            label: tr('Sesiuni'),
+            value: '${s.sessions}',
+            sub: s.testDays == 1 ? tr('o zi cu evaluare') : tr('{0} zile cu evaluare', [s.testDays]),
+          ),
         ],
       ),
-      const SizedBox(height: 12),
-      AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              _days == 90 ? tr('Indicele pe săptămâni') : tr('Indicele pe zile'),
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 10),
-            IndexBarChart(
-              bars: [for (final b in s.bars) BarDatum(b.label, b.value, highlight: b.highlight)],
-              threshold: threshold,
-              semanticsLabel: tr('Indicele de tremor, ultimele {0} zile', [_days]),
-            ),
-          ],
-        ),
-      ),
-      if (s.cells.length >= 7) ...[
-        const SizedBox(height: 12),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(tr('Ultimele {0} zile', [s.cells.length]), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 10),
-              MonthHeatmap(cells: s.cells, leadingBlanks: s.leadingBlanks),
+      if (mean != null)
+        chart(EvolutionChart(title: tr('Indicele de tremor'), days: dates, bands: true, threshold: threshold, series: [tremorSeries])),
+      if (mean != null && has((day) => day.adherence))
+        chart(
+          EvolutionChart(
+            title: tr('Medicamente și tremor'),
+            days: dates,
+            series: [
+              series(tr('Doze luate'), (day) => day.adherence, AppColors.accent.withValues(alpha: 0.14), unit: '%', bars: true),
+              tremorSeries,
             ],
           ),
         ),
-      ],
-      if (d.record.tapping.length >= 2) ...[
-        const SizedBox(height: 12),
-        TappingCard(rates: d.record.tapping.length > 12 ? d.record.tapping.sublist(d.record.tapping.length - 12) : d.record.tapping),
-      ],
+      if (has((day) => day.voice) || has((day) => day.spiral))
+        chart(
+          EvolutionChart(
+            title: tr('Vocea și spirala'),
+            days: dates,
+            series: [
+              series(tr('Voce'), (day) => day.voice, AppColors.chartBlue),
+              series(tr('Spirală'), (day) => day.spiral, AppColors.accent),
+            ],
+          ),
+        ),
+      if (has((day) => day.tapping))
+        chart(
+          EvolutionChart(
+            title: tr('Viteza la tapping'),
+            days: dates,
+            max: 6,
+            height: 130,
+            series: [series(tr('Atingeri/s'), (day) => day.tapping, AppColors.accent, decimals: 1)],
+          ),
+        ),
+      if (has((day) => day.thumb) || has((day) => day.indexFinger))
+        chart(
+          EvolutionChart(
+            title: tr('Îndoirea degetelor'),
+            days: dates,
+            height: 130,
+            series: [
+              series(tr('Deget mare'), (day) => day.thumb, AppColors.accent, unit: '%'),
+              series(tr('Arătător'), (day) => day.indexFinger, AppColors.chartBlue, unit: '%'),
+            ],
+          ),
+        ),
       const SizedBox(height: 12),
       AppCard(
         child: Column(
@@ -231,16 +245,16 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             const SizedBox(height: 6),
             MultimodalRadarChart(
               profile: MultimodalProfile.clinic(
-                tremorAvg: s.mean,
-                previousTremorAvg: (s.mean != null && s.deltaPercent != null && s.deltaPercent! > -100)
-                    ? (s.mean! / (1 + s.deltaPercent! / 100.0)).clamp(0.0, 100.0)
+                tremorAvg: mean,
+                previousTremorAvg: (mean != null && s.deltaPercent != null && s.deltaPercent! > -100)
+                    ? (mean / (1 + s.deltaPercent! / 100.0)).clamp(0.0, 100.0)
                     : null,
-                tappingRate: d.record.tapping.isEmpty ? null : d.record.tapping.last,
-                previousTappingRate: d.record.tapping.length >= 2 ? d.record.tapping[d.record.tapping.length - 2] : null,
-                spiralIndex: d.record.spirals.isEmpty ? null : d.record.spirals.last,
-                previousSpiralIndex: d.record.spirals.length >= 2 ? d.record.spirals[d.record.spirals.length - 2] : null,
-                voiceIndex: d.record.voices.isEmpty ? null : d.record.voices.last,
-                previousVoiceIndex: d.record.voices.length >= 2 ? d.record.voices[d.record.voices.length - 2] : null,
+                tappingRate: d.record.tapping.lastOrNull?.value,
+                previousTappingRate: d.record.tapping.reversed.elementAtOrNull(1)?.value,
+                spiralIndex: d.record.spirals.lastOrNull?.value,
+                previousSpiralIndex: d.record.spirals.reversed.elementAtOrNull(1)?.value,
+                voiceIndex: d.record.voices.lastOrNull?.value,
+                previousVoiceIndex: d.record.voices.reversed.elementAtOrNull(1)?.value,
                 adherencePercent: d.adherence?.toDouble(),
                 overThresholdPercent: s.overThreshold,
               ),
@@ -249,37 +263,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           ],
         ),
       ),
-      if (timeline.hasData) ...[
-        const SizedBox(height: 12),
-        MedicationTimelineCard(data: timeline),
-      ],
-      if (motorSummary.total > 0) ...[
-        const SizedBox(height: 12),
-        AppCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SectionLabel(tr('Stare ON / OFF raportată')),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: _MotorCountTile(label: tr('Bine (ON)'), count: motorSummary.onCount, color: AppColors.ok),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _MotorCountTile(label: tr('Rigid (OFF)'), count: motorSummary.offCount, color: AppColors.bad),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: _MotorCountTile(label: tr('Mișcări'), count: motorSummary.dyskinesiaCount, color: AppColors.mod),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ],
+      if (timeline.hasData) ...[const SizedBox(height: 12), MedicationTimelineCard(data: timeline)],
+      if (motorSummary.total > 0) ...[const SizedBox(height: 12), MotorStatesCard(summary: motorSummary)],
       if (d.insights.isNotEmpty) ...[
         const SizedBox(height: 12),
         AppCard(
@@ -308,61 +293,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     ];
   }
 
-  Future<void> _openRemoteSession(SessionRecord s) async {
-    final kind = switch (s.kind) {
-      SessionKind.assessment => tr('Evaluare completă'),
-      SessionKind.test => tr('Test'),
-      SessionKind.free => tr('Înregistrare liberă'),
-    };
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      builder: (c) => SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(kind, style: Theme.of(c).textTheme.titleLarge),
-              const SizedBox(height: 2),
-              Text('${Fmt.longDate(s.startedAt)} · ${s.activity.label}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-              const SizedBox(height: 14),
-              MetricGrid(
-                children: [
-                  MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),
-                  MetricTile(label: tr(S.avgFrequency), value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)])),
-                  MetricTile(label: tr(S.avgIndex), value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
-                  MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
-                ],
-              ),
-              if (s.alertCount > 0) ...[
-                const SizedBox(height: 10),
-                Text(
-                  s.alertCount == 1 ? tr('1 alertă peste prag') : tr('{0} alerte peste prag', [s.alertCount]),
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.recordingText),
-                ),
-              ],
-              if (s.note.trim().isNotEmpty) ...[
-                const SizedBox(height: 12),
-                AppCard(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tr(S.note), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-                      const SizedBox(height: 2),
-                      Text(s.note, style: const TextStyle(fontSize: 16)),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  Future<void> _openRemoteSession(SessionRecord s) =>
+      showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _RemoteSessionSheet(s));
 
   List<Widget> _sessions(PatientDetail d) {
     final list = d.record.sessions.where((s) => d.stats.range.contains(s.startedAt)).toList();
@@ -379,7 +311,9 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
           session: s,
           readOnly: !d.record.patient.local,
           onTap: d.record.patient.local
-              ? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SessionDetailScreen(sessionId: s.id, readOnly: true)))
+              ? () =>
+                    Navigator.of(context)
+                        .push(MaterialPageRoute<void>(builder: (_) => SessionDetailScreen(sessionId: s.id, readOnly: true)))
               : () => _openRemoteSession(s),
         ),
         const SizedBox(height: 8),
@@ -468,9 +402,10 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             ),
             const SizedBox(height: 6),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(tr('acum 2 săpt.'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                Expanded(
+                  child: FitWords.text(tr('acum 2 săpt.'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+                ),
                 Text(tr('azi'), style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
               ],
             ),
@@ -491,8 +426,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(m.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                        Text('${m.doseShort} · ${m.times.join(', ')}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                        FitWords.text(m.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        FitWords.text('${m.doseShort} · ${m.times.join(', ')}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                       ],
                     ),
                   ),
@@ -521,36 +456,127 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
   }
 }
 
-class _MotorCountTile extends StatelessWidget {
-  const _MotorCountTile({required this.label, required this.count, required this.color});
-  final String label;
-  final int count;
-  final Color color;
+/// Ce merită întrebat la consultație: impacturile și sesiunile cu alerte, cele mai noi primele.
+class _EpisodesCard extends StatelessWidget {
+  const _EpisodesCard({required this.impacts, required this.alerts});
+
+  final List<SafetyEvent> impacts;
+  final List<SessionRecord> alerts;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
-      ),
+    final tr = translationsOf(context);
+    final rows = [
+      for (final e in impacts.take(3))
+        (Symbols.emergency_rounded, tr('{0}: impact detectat, {1}', [Fmt.dayAndTime(e.at), e.outcome.label])),
+      for (final s in alerts.take(3))
+        (Symbols.error_rounded, tr('{0}: tremor peste prag de {1} ori, vârf {2}', [Fmt.dayAndTime(s.startedAt), s.alertCount, s.maxIndex])),
+    ];
+    final fg = impacts.isEmpty ? AppColors.warningFg : AppColors.badFg;
+    return AppCard(
+      color: impacts.isEmpty ? AppColors.warningBg : AppColors.badBg,
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            '$count',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: color),
+            tr('Episoade de urmărit'),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: fg),
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: AppColors.textMuted),
-          ),
+          for (final (icon, text) in rows)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(text, style: TextStyle(fontSize: 16, height: 1.3, color: fg)),
+                  ),
+                ],
+              ),
+            ),
+          if (alerts.length > 3)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(tr('și încă {0} sesiuni cu alerte', [alerts.length - 3]), style: TextStyle(fontSize: 15, color: fg)),
+            ),
         ],
+      ),
+    );
+  }
+}
+
+/// O sesiune de pe telefonul pacientului: rezumatul ei și rezultatul fiecărui test, citite de pe server.
+class _RemoteSessionSheet extends ConsumerWidget {
+  const _RemoteSessionSheet(this.session);
+
+  final SessionRecord session;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tr = translationsOf(context);
+    final s = session;
+    // Testele cu telefonul au doar rezultatul lor, fără frecvență, medie și maxim.
+    final glove = s.usesGlove;
+    final remoteId = s.kind == SessionKind.free ? null : s.remoteId;
+    final results = remoteId == null ? null : ref.watch(sessionResultsProvider(remoteId));
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FitWords.text(s.title, style: Theme.of(context).textTheme.titleLarge),
+            const SizedBox(height: 2),
+            FitWords.text(
+              [Fmt.longDate(s.startedAt), if (glove) s.activity.label].join(' · '),
+              style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 14),
+            if (glove)
+              MetricGrid(
+                children: [
+                  MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),
+                  MetricTile(label: tr(S.avgFrequency), value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)])),
+                  MetricTile(label: tr(S.avgIndex), value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
+                  MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
+                ],
+              ),
+            if (s.alertCount > 0) ...[
+              const SizedBox(height: 10),
+              Text(
+                s.alertCount == 1 ? tr('1 alertă peste prag') : tr('{0} alerte peste prag', [s.alertCount]),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.recordingText),
+              ),
+            ],
+            if (results != null) ...[
+              if (glove) const SizedBox(height: 12),
+              results.when(
+                data: (r) => r.isEmpty ? const SizedBox.shrink() : TestResultsCard(results: r),
+                loading: () => const SkeletonCard(lines: 2),
+                error: (_, _) => ErrorCard(
+                  message: tr('Rezultatele testelor nu s-au putut încărca.'),
+                  onRetry: () => ref.invalidate(sessionResultsProvider(remoteId!)),
+                ),
+              ),
+            ],
+            if (s.note.trim().isNotEmpty) ...[
+              const SizedBox(height: 12),
+              AppCard(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(tr(S.note), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                    const SizedBox(height: 2),
+                    FitWords.text(s.note, style: const TextStyle(fontSize: 16)),
+                  ],
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }

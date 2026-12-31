@@ -39,6 +39,10 @@
       if (el) el.remove();
     });
   </script>
+  <script>
+    // Previzualizarea PDF ia pdf.js (6.2.108, de la npm) de pe site-ul aplicației, nu de pe un server străin.
+    window.dartPdfJsBaseUrl = new URL('pdfjs/', document.baseURI).href;
+  </script>
   <script src="scan/scan_bridge.js"></script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../l10n/messages.dart';
+import '../../core/fit_words.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -26,9 +27,9 @@ class _TextPage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(heading, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    FitWords.text(heading, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
-                    Text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
+                    FitWords.text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
                   ],
                 ),
               ),
@@ -78,7 +79,7 @@ class InstructionsScreen extends StatelessWidget {
         (
           tr('2. Conectează'),
           tr(
-            'În aplicația instalată, conectează telefonul la aceeași rețea Wi-Fi ca mănușa. Din Setări alege Wi-Fi și caută mănușa. În browser poți încerca sesiuni cu date simulate.',
+            'Pornește Bluetooth-ul telefonului, apoi deschide Setări › Mănușă și apasă „Caută mănușa”. De data viitoare se leagă singură. În browser poți încerca aplicația cu date simulate.',
           ),
         ),
         (tr('3. Calibrează'), tr('O dată pe zi sau când pui mănușa: mână deschisă, pumn strâns, apoi mâna nemișcată 2 secunde.')),

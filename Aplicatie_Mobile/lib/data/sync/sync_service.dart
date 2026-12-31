@@ -44,6 +44,8 @@ class SyncService {
           'SELECT COUNT(*) FROM test_results r JOIN sessions s ON s.id = r.session_id '
           'WHERE s.user_id = ? AND s.ended_at IS NOT NULL AND r.dirty > 0',
         ) +
+        await count('SELECT COUNT(*) FROM motor_states WHERE user_id = ? AND dirty > 0') +
+        await count('SELECT COUNT(*) FROM safety_events WHERE user_id = ? AND dirty > 0') +
         await count('SELECT COUNT(*) FROM sync_deletes WHERE user_id = ?');
   }
 
@@ -65,6 +67,8 @@ class SyncService {
       after = last;
     }
     final tests = await _pushTests();
+    await _pushSimple('motor_states', (r) => {'kind': r['kind']});
+    await _pushSimple('safety_events', (r) => {'outcome': r['outcome'], 'simulated': r['simulated'] == 1});
     return SyncReport(medications: meds, intakes: intakes, sessions: sessions, minutes: minutes, tests: tests, deletes: deletes);
   }
 
@@ -137,6 +141,15 @@ class SyncService {
     ], 'id');
     await _markClean('test_results', rows);
     return rows.length;
+  }
+
+  /// Tabelele cu un rând pe eveniment (stări ON / OFF, impacturi).
+  Future<void> _pushSimple(String table, Map<String, Object?> Function(Map<String, Object?> row) values) async {
+    final rows = await _db.rawQuery('SELECT rowid AS rid, * FROM $table WHERE user_id = ? AND dirty > 0', [userId]);
+    await _upsert(table, [
+      for (final r in rows) {'id': uuidOf(r['remote_id']), 'user_id': userId, 'recorded_at': _ts(r['at']), ...values(r)},
+    ], 'id');
+    await _markClean(table, rows);
   }
 
   Future<int> _pushDeletes() async {

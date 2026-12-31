@@ -90,27 +90,11 @@ abstract final class S {
 
   // Conectare
   static const connectTitle = 'Conectare';
-  static const bluetoothOn = 'Bluetooth pornit';
-  static const bluetoothOff = 'Bluetooth oprit. Pornește-l din setările telefonului.';
-  static const bluetoothUnsupported = 'Acest dispozitiv nu are Bluetooth Low Energy (de exemplu emulatorul). Folosește modul demonstrativ.';
-  static const bluetoothNoPermission = 'Aplicația nu are permisiunea de Bluetooth. Dă-i permisiunea din setările telefonului.';
-  static const checkingBluetooth = 'Verific Bluetooth-ul…';
-  static const searching = 'Caut mănuși în apropiere…';
   static const foundGloves = 'Mănuși găsite';
-  static const noGloves = 'Nicio mănușă găsită încă.';
   static const searchAgain = 'Caută din nou';
   static const connect = 'Conectează';
   static const keepClose = 'Ține mănușa pornită, la cel mult 2 metri de telefon.';
-  static const demoMode = 'Mod demonstrativ';
-  static const demoModeHint = 'Date simulate, fără mănușă';
   static const dataSource = 'Sursa datelor';
-  static const dataSourceHints = [
-    'Mănușă simulată, fără hardware.',
-    'Mănușa legată prin USB la calculator; datele vin prin puntea de pe calculator.',
-    'Mănușa reală, prin Bluetooth.',
-    'Mănușa reală, prin Wi-Fi: telefonul și mănușa sunt în aceeași rețea (acasă sau hotspotul telefonului).',
-  ];
-  static const usbTitle = 'Mănușa prin USB';
   static const usbSteps = [
     'Leagă mănușa prin cablul USB la calculator.',
     'Închide monitorul serial, dacă e deschis.',
@@ -177,7 +161,7 @@ abstract final class S {
   /// Textul despre date, după cum aplicația are server sau nu.
   static String get dataPolicy => Backend.enabled ? dataSynced : dataStaysLocal;
   static const understood = 'Am înțeles';
-  static const haveGlove = 'Conectez mănușa prin Wi-Fi';
+  static const haveGlove = 'Conectez mănușa';
   static const tryDemo = 'Încerc cu date simulate';
   static const pdfFooter = 'Generat de aplicația Smart Glove. Nu este dispozitiv medical; valorile sunt orientative.';
 }

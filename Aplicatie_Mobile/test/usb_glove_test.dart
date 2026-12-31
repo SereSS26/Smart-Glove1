@@ -21,7 +21,7 @@ void main() {
     final packets = <LivePacket>[];
     final sub = glove.packets.listen(packets.add);
     await glove.connect('usb');
-    expect(glove.currentConnection, GloveConnection.connected);
+    expect(glove.link.connection, GloveConnection.connected);
     await Future<void>.delayed(const Duration(milliseconds: 200));
 
     expect(packets, hasLength(1));
@@ -44,7 +44,7 @@ void main() {
   test('fără punte pornită rămâne în „se conectează” și reîncearcă', () async {
     final glove = UsbGlove(port: 1); // portul 1 nu ascultă nimic
     await glove.connect('usb');
-    expect(glove.currentConnection, GloveConnection.connecting);
+    expect(glove.link.connection, GloveConnection.connecting);
     glove.dispose();
   });
 }

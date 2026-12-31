@@ -11,13 +11,11 @@ import 'doctor_prefs.dart';
 
 const weeklySummaryId = 50000;
 
-/// Textul rezumatului: câți pacienți, câți de urmărit și de ce.
+/// Textul rezumatului. Fără nume: notificarea se vede și cu telefonul blocat.
 String weeklySummaryText(List<PatientSummary> all) {
-  final watch = all.where((s) => s.needsAttention).toList();
-  final head =
-      '${all.length} ${all.length == 1 ? tr('pacient') : tr('pacienți')} · ${watch.isEmpty ? tr('niciunul de urmărit') : tr('{0} de urmărit', [watch.length])}';
-  if (watch.isEmpty) return '$head.';
-  return '$head: ${watch.map((s) => '${s.patient.name} (${s.reasons.first})').join(', ')}.';
+  final watch = all.where((s) => s.needsAttention).length;
+  final patients = '${all.length} ${all.length == 1 ? tr('pacient') : tr('pacienți')}';
+  return '$patients · ${watch == 0 ? tr('niciunul de urmărit') : tr('{0} de urmărit', [watch])}.';
 }
 
 /// Programează (sau oprește) rezumatul de luni, 09:00, din datele de acum. Se reface la fiecare deschidere.

@@ -1,10 +1,13 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/adaptive_row.dart';
+import '../../core/fit_words.dart';
 import '../../core/glove_source.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
@@ -40,7 +43,7 @@ class TestPickerScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = translationsOf(context);
     final last = ref.watch(lastResultsProvider).value ?? const {};
-    final connected = ref.watch(connectionProvider).value == GloveConnection.connected && !ref.watch(liveProvider).stale;
+    final connected = ref.watch(connectionProvider) == GloveConnection.connected && !ref.watch(liveProvider).stale;
 
     void openConnection() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConnectScreen()));
     void needGlove(String message) => showMessage(message, actionLabel: tr('Conectează'), onAction: openConnection);
@@ -70,8 +73,6 @@ class TestPickerScreen extends ConsumerWidget {
       if (context.mounted) Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const SessionScreen()));
     }
 
-    // În browser, înregistrarea WAV nativă nu este suportată, deci ascundem testul vocal.
-    final tests = TestKind.values.where((t) => !(kIsWeb && t.isVoice)).toList();
     return Scaffold(
       body: SafeArea(
         child: ListView(
@@ -86,7 +87,7 @@ class TestPickerScreen extends ConsumerWidget {
             const SizedBox(height: 6),
             _TestGrid(
               tiles: [
-                for (final t in tests)
+                for (final t in TestKind.values)
                   _TestTile(
                     icon: testIcon(t),
                     title: t.title,
@@ -123,7 +124,10 @@ class _GloveBanner extends StatelessWidget {
     final fg = AppColors.warningFg;
     return Material(
       color: AppColors.warningBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18), side: BorderSide(color: AppColors.warningBorder)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: AppColors.warningBorder),
+      ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -136,10 +140,16 @@ class _GloveBanner extends StatelessWidget {
                 Icon(Symbols.link_off_rounded, color: fg),
                 const SizedBox(width: 10),
                 Expanded(
-                  child: Text(tr('Mănușa nu e conectată'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg)),
+                  child: Text(
+                    tr('Mănușa nu e conectată'),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
+                  ),
                 ),
                 const SizedBox(width: 8),
-                Text(tr('Conectează'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: fg)),
+                Text(
+                  tr('Conectează'),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: fg),
+                ),
                 Icon(Symbols.chevron_right_rounded, color: fg),
               ],
             ),
@@ -171,12 +181,18 @@ class _AssessmentCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('Evaluare completă'), style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: white, height: 1.15)),
+          FitWords.text(
+            tr('Evaluare completă'),
+            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: white, height: 1.15),
+          ),
           const SizedBox(height: 2),
-          Text(tr('4 teste · 3 min'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: soft)),
+          Text(
+            tr('4 teste · 3 min'),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: soft),
+          ),
           if (average != null) ...[
             const SizedBox(height: 6),
-            Text(
+            FitWords.text(
               tr('Ultima: tremor {0} · {1}', [average, Severity.fromIndex(average).label]),
               style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: white),
             ),
@@ -188,8 +204,9 @@ class _AssessmentCard extends StatelessWidget {
             child: InkWell(
               borderRadius: BorderRadius.circular(18),
               onTap: onStart,
-              child: SizedBox(
+              child: Container(
                 height: 52,
+                padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -198,7 +215,10 @@ class _AssessmentCard extends StatelessWidget {
                     Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: Text(tr('Începe evaluarea'), style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: buttonText)),
+                        child: Text(
+                          tr('Începe evaluarea'),
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: buttonText),
+                        ),
                       ),
                     ),
                   ],
@@ -219,25 +239,30 @@ class _TestGrid extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const perRow = 2;
     const gap = 10.0;
-    return Column(
-      children: [
-        for (var start = 0; start < tiles.length; start += perRow) ...[
-          if (start > 0) const SizedBox(height: gap),
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = start; i < start + perRow; i++) ...[
-                  if (i > start) const SizedBox(width: gap),
-                  Expanded(child: i < tiles.length ? tiles[i] : const SizedBox()),
-                ],
-              ],
-            ),
-          ),
-        ],
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final perRow = AdaptiveRow.columns(context, constraints.maxWidth, 125).clamp(1, 2);
+        return Column(
+          children: [
+            for (var start = 0; start < tiles.length; start += perRow) ...[
+              if (start > 0) const SizedBox(height: gap),
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    // Un test rămas singur pe ultimul rând se întinde pe toată lățimea.
+                    for (var i = start; i < min(start + perRow, tiles.length); i++) ...[
+                      if (i > start) const SizedBox(width: gap),
+                      Expanded(child: tiles[i]),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ],
+        );
+      },
     );
   }
 }
@@ -273,7 +298,10 @@ class _TestTile extends StatelessWidget {
           decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppShadows.card),
           child: Material(
             color: AppColors.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: AppColors.cardBorder)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(color: AppColors.cardBorder),
+            ),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
@@ -291,14 +319,20 @@ class _TestTile extends StatelessWidget {
                           child: Icon(icon, size: 22, color: AppColors.accentDark),
                         ),
                         const Spacer(),
-                        Text('$seconds s', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.textMuted, fontFeatures: tabular)),
+                        Text(
+                          '$seconds s',
+                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMuted, fontFeatures: tabular),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                    Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.15)),
+                    FitWords.text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.15)),
                     if (noGlove) ...[
                       const SizedBox(height: 2),
-                      Text(tr('fără mănușă'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.okFg)),
+                      Text(
+                        tr('fără mănușă'),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.okFg),
+                      ),
                     ],
                   ],
                 ),
@@ -328,7 +362,10 @@ class _TestRow extends StatelessWidget {
         decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppShadows.card),
         child: Material(
           color: AppColors.surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: AppColors.cardBorder)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+            side: BorderSide(color: AppColors.cardBorder),
+          ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -349,8 +386,8 @@ class _TestRow extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                          Text(subtitle, style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                          FitWords.text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                          FitWords.text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                         ],
                       ),
                     ),

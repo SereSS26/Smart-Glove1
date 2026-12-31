@@ -27,7 +27,7 @@ enum TestKind {
     15,
     HandState.action,
   ),
-  voice('voice', 'Tremor vocal (AI)', 'Spune „Aaaa” pe un ton constant timp de 5 secunde, cu telefonul aproape.', 5, HandState.rest);
+  voice('voice', 'Tremor vocal', 'Ține un „Aaaa” pe același ton timp de 6 secunde, cu telefonul la o palmă de gură.', 6, HandState.rest);
 
   const TestKind(this.id, this._title, this._instruction, this.seconds, this.state);
 
@@ -45,6 +45,12 @@ enum TestKind {
   bool get isVoice => this == voice;
   bool get isScore => isTremor || isVoice || isSpiral;
   bool get needsGlove => this != tappingScreen && this != voice && this != spiral;
+
+  /// Testele făcute doar cu telefonul: măsurători adevărate și când datele mănușii sunt simulate.
+  static final phoneIds = [
+    for (final t in values)
+      if (!t.needsGlove) t.id,
+  ];
 
   /// Unitatea rezultatului: indicele 0–100 sau atingeri pe secundă.
   String get unit => isScore ? '' : tr('atingeri/s');

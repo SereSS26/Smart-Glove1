@@ -4,50 +4,68 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/adaptive_row.dart';
+import '../../core/fit_words.dart';
 import '../../core/format.dart';
+import '../../core/leave_guard.dart';
 import '../../core/tests.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../data/db/app_database.dart';
 import '../../data/db/models.dart';
 import '../../data/motor_state.dart';
 import '../../services/ai_progress_report.dart';
 import '../../services/export_service.dart';
+import '../../state/motor_state_provider.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
+import '../../services/voice/voice_analysis.dart';
+import '../../services/voice/voice_measures.dart';
+import '../../services/voice/voice_texts.dart';
 import '../tests/test_picker_screen.dart';
+import '../tests/voice_details.dart';
 import 'charts.dart';
 
+/// Rezultatele unei sesiuni și ce a fost înaintea ei, pe aceeași scară: din ele se face raportul automat.
+typedef SessionBackground = ({List<TestResultRecord> results, List<SessionRecord> previous, Map<TestKind, double> averages});
+
+Future<SessionBackground> sessionBackground(AppDatabase db, SessionRecord s) async {
+  final owner = await db.sessionOwner(s.id);
+  final results = await db.testResults(s.id);
+  final averages = <TestKind, double>{};
+  for (final kind in {for (final r in results) ?TestKind.byId(r.test)}) {
+    final before = (await db.resultsOf(
+      kind.id,
+      simulated: s.simulated,
+      limit: 12,
+      userId: owner,
+    )).where((x) => x.startedAt.isBefore(s.startedAt) && (!kind.isVoice || VoiceAnalysis.isComparable(x.metrics))).take(5).toList();
+    if (before.isNotEmpty) averages[kind] = before.map((e) => e.value).reduce((a, b) => a + b) / before.length;
+  }
+  final previous = (await db.sessions(
+    simulated: s.simulated,
+    limit: 40,
+    userId: owner,
+  )).where((x) => x.startedAt.isBefore(s.startedAt)).toList();
+  return (results: results, previous: previous, averages: averages);
+}
+
 class _Detail {
-  const _Detail(this.session, this.samples, this.events, this.results, this.previousSessions, this.previousTestAverages);
+  const _Detail(this.session, this.samples, this.events, this.background);
   final SessionRecord session;
   final List<SampleRecord> samples;
   final List<EventRecord> events;
-  final List<TestResultRecord> results;
-  final List<SessionRecord> previousSessions;
-  final Map<TestKind, double> previousTestAverages;
+  final SessionBackground background;
+
+  List<TestResultRecord> get results => background.results;
 }
 
 final _detailProvider = FutureProvider.autoDispose.family<_Detail?, int>((ref, id) async {
   final db = ref.watch(databaseProvider);
   final s = await db.session(id);
   if (s == null) return null;
-  final all = await db.sessions(simulated: s.simulated, limit: 20);
-  final previous = all.where((x) => x.id != s.id && x.startedAt.isBefore(s.startedAt)).take(7).toList();
-  final results = await db.testResults(id);
-  final prevAverages = <TestKind, double>{};
-  for (final r in results) {
-    final k = TestKind.byId(r.test);
-    if (k == null || prevAverages.containsKey(k)) continue;
-    final hist = (await db.resultsOf(k.id, simulated: s.simulated, limit: 12))
-        .where((x) => x.startedAt.isBefore(s.startedAt))
-        .take(5)
-        .toList();
-    if (hist.isNotEmpty) {
-      prevAverages[k] = hist.map((e) => e.value).reduce((a, b) => a + b) / hist.length;
-    }
-  }
-  return _Detail(s, await db.samples(id), await db.events(id), results, previous, prevAverages);
+  return _Detail(s, await db.samples(id), await db.events(id), await sessionBackground(db, s));
 });
 
 /// Rezumatul unei sesiuni, graficul ei și trimiterea raportului.
@@ -68,41 +86,31 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     setState(() => _busy = true);
     try {
       await action();
-    } catch (e) {
-      showMessage(tr('Nu a mers: {0}', [e]));
+    } catch (_) {
+      showMessage(tr('Nu a mers. Încearcă din nou.'));
     } finally {
       if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _delete(int id) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        content: Text(tr(S.deleteConfirm), style: TextStyle(fontSize: 19)),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(c, false),
-            child: Text(tr(S.cancel), style: TextStyle(fontSize: 18)),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(110, 56),
-              backgroundColor: AppColors.recording,
-              foregroundColor: AppColors.isDark ? AppPalette.dark.onAccent : Colors.white,
-            ),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr(S.delete), style: TextStyle(fontSize: 18)),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final ok = await confirmDialog(context, title: tr(S.deleteConfirm), confirmLabel: tr(S.delete), danger: true);
+    if (!ok) return;
     await ref.read(databaseProvider).deleteSession(id);
     ref.invalidate(historyProvider);
     ref.invalidate(lastResultsProvider);
     if (mounted) Navigator.of(context).pop();
   }
+
+  /// Antetul cu „înapoi” rămâne și când sesiunea se încarcă, lipsește sau nu se poate citi.
+  Widget _missing(Widget child) => ListView(
+    padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
+    children: [
+      BackHeader(title: tr(S.session)),
+      const SizedBox(height: 16),
+      child,
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -113,14 +121,16 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     return Scaffold(
       body: SafeArea(
         child: detail.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => Center(child: Text('$e')),
+          loading: () => _missing(const SkeletonCard(lines: 6)),
+          error: (_, _) => _missing(
+            ErrorCard(message: tr('Sesiunea nu s-a putut încărca.'), onRetry: () => ref.invalidate(_detailProvider(widget.sessionId))),
+          ),
           data: (d) {
-            if (d == null) return Center(child: Text(tr('Sesiunea nu mai există.')));
+            if (d == null) return _missing(EmptyState(icon: Symbols.history_rounded, text: tr('Sesiunea nu mai există.')));
             final s = d.session;
             final duration = s.duration.inSeconds.clamp(1, 1 << 30);
             final alerts = d.events.where((e) => e.kind == EventKind.alert).toList();
-            final motorSummary = MotorStateStore.summarize(
+            final motorSummary = MotorStateSummary.of(
               ref.watch(motorStateProvider),
               from: s.startedAt.subtract(const Duration(days: 7)),
               to: s.startedAt.add(const Duration(days: 1)),
@@ -130,8 +140,8 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                 threshold: threshold,
                 session: s,
                 results: d.results,
-                previousSessions: d.previousSessions,
-                previousTestAverages: d.previousTestAverages,
+                previousSessions: d.background.previous,
+                previousTestAverages: d.background.averages,
                 simulated: s.simulated,
                 motorSummary: motorSummary,
               ),
@@ -141,53 +151,33 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
               children: [
                 BackHeader(
                   title: tr(S.session),
-                  subtitle: '${Fmt.longDate(s.startedAt)} · ${s.activity.label}',
+                  subtitle: [Fmt.longDate(s.startedAt), if (s.usesGlove) s.activity.label].join(' · '),
                   trailing: s.simulated ? _Tag(tr(S.simulatedTag)) : null,
                 ),
                 const SizedBox(height: 14),
                 AiReportCard(report: aiReport),
                 const SizedBox(height: 12),
-                MetricGrid(
-                  children: [
-                    MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),
-                    MetricTile(label: tr(S.avgFrequency), value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)])),
-                    MetricTile(label: tr(S.avgIndex), value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
-                    MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
-                  ],
-                ),
+                // Testele fără mănușă nu au frecvență, medie și maxim: au doar rezultatul lor, mai jos.
+                if (d.samples.isNotEmpty)
+                  MetricGrid(
+                    children: [
+                      MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),
+                      MetricTile(label: tr(S.avgFrequency), value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)])),
+                      MetricTile(label: tr(S.avgIndex), value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
+                      MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
+                    ],
+                  ),
                 if (d.samples.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   AppCard(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(tr(S.indexOverTime), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                            ),
-                            const SizedBox(width: 8),
-                            Flexible(
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 11,
-                                    height: 11,
-                                    decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Flexible(
-                                    child: Text(
-                                      alerts.length == 1 ? tr('1 alertă') : '${alerts.length} ${tr(S.alerts)}',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.recordingText),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                        AdaptiveRow(
+                          minChildWidth: 140,
+                          spacing: 8,
+                          side: _AlertCount(alerts.length),
+                          child: FitWords.text(tr(S.indexOverTime), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
                         ),
                         const SizedBox(height: 8),
                         SessionChart(
@@ -210,7 +200,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                     ),
                   ),
                 ],
-                if (d.results.isNotEmpty) ...[const SizedBox(height: 12), _TestResults(results: d.results)],
+                if (d.results.isNotEmpty) ...[const SizedBox(height: 12), TestResultsCard(results: d.results)],
                 if (s.note.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   AppCard(
@@ -219,7 +209,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(tr(S.note), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-                        Text(s.note, style: const TextStyle(fontSize: 18)),
+                        FitWords.text(s.note, style: const TextStyle(fontSize: 18)),
                       ],
                     ),
                   ),
@@ -259,8 +249,8 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
 }
 
 /// Rezultatele testelor unei evaluări; la tapping, mișcarea degetului.
-class _TestResults extends StatelessWidget {
-  const _TestResults({required this.results});
+class TestResultsCard extends StatelessWidget {
+  const TestResultsCard({super.key, required this.results});
   final List<TestResultRecord> results;
 
   @override
@@ -270,7 +260,10 @@ class _TestResults extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(tr('Testele evaluării'), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+          FitWords.text(
+            results.length > 1 ? tr('Testele evaluării') : tr('Rezultatul testului'),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 6),
           for (final r in results) ...[
             Builder(
@@ -280,12 +273,9 @@ class _TestResults extends StatelessWidget {
                 final isSpiral = k == TestKind.spiral;
                 final tremor = k?.isTremor ?? (!isVoice && !isSpiral);
                 final value = (tremor || isVoice || isSpiral) ? r.value.round() : null;
+                final voice = isVoice && VoiceAnalysis.isComparable(r.metrics) ? VoiceBand.of(r.value) : null;
                 final subtitle = isVoice
-                    ? tr('Jitter {0}% · Shimmer {1}% · HNR {2} dB', [
-                        (r.metrics['jitter_pct'] ?? 0).toStringAsFixed(2),
-                        (r.metrics['shimmer_pct'] ?? 0).toStringAsFixed(2),
-                        (r.metrics['hnr_db'] ?? 0).toStringAsFixed(1),
-                      ])
+                    ? voiceSummary(r.metrics)
                     : isSpiral
                     ? tr('deviație {0} % · oscilație {1} %', [
                         (r.metrics['radial_err_pct'] ?? 0).toStringAsFixed(1),
@@ -299,22 +289,24 @@ class _TestResults extends StatelessWidget {
                             : tr('fără tremor măsurabil'),
                       ])
                     : tr('{0} atingeri · {1} atingeri/s', [r.metrics['taps'] ?? 0, Fmt.decimal(r.value)]);
-                return ConstrainedBox(
+                final name = Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FitWords.text(k?.title ?? r.test, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                    FitWords.text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                  ],
+                );
+                final chip = voice != null
+                    ? SeverityChip(voice.severity, prefix: '$value', label: voice.label)
+                    : value != null && !isVoice
+                    ? SeverityChip(Severity.fromIndex(value), prefix: '$value')
+                    : null;
+                return Container(
                   constraints: const BoxConstraints(minHeight: 56),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(k?.title ?? r.test, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                            Text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                          ],
-                        ),
-                      ),
-                      if (value != null) SeverityChip(Severity.fromIndex(value), prefix: '$value'),
-                    ],
-                  ),
+                  alignment: AlignmentDirectional.centerStart,
+                  padding: const EdgeInsets.symmetric(vertical: 4),
+                  child: chip == null ? name : AdaptiveRow(minChildWidth: 130, spacing: 10, side: chip, child: name),
                 );
               },
             ),
@@ -324,6 +316,13 @@ class _TestResults extends StatelessWidget {
                 height: 56,
                 lastDot: false,
                 semanticsLabel: tr('Mișcarea degetului la tapping'),
+              ),
+            if (r.test == TestKind.voice.id && VoiceAnalysis.isComparable(r.metrics))
+              ExpansionTile(
+                tilePadding: EdgeInsets.zero,
+                shape: const Border(),
+                title: Text(tr('Detalii pentru medic'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                children: [VoiceMeasuresGrid(metrics: r.metrics)],
               ),
             Divider(color: AppColors.divider),
           ],
@@ -351,6 +350,38 @@ class _Tag extends StatelessWidget {
         text,
         style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.warningFg),
       ),
+    );
+  }
+}
+
+/// Câte alerte au fost: punct roșu ca pe grafic, sau bifă verde când n-a fost niciuna.
+class _AlertCount extends StatelessWidget {
+  const _AlertCount(this.count);
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (count == 0)
+          Icon(Symbols.check_circle_rounded, size: 18, fill: 1, color: AppColors.okFg)
+        else
+          Container(
+            width: 11,
+            height: 11,
+            decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
+          ),
+        const SizedBox(width: 7),
+        Flexible(
+          child: FitWords.text(switch (count) {
+            0 => tr('fără alerte'),
+            1 => tr('1 alertă'),
+            _ => tr('{0} alerte', [count]),
+          }, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: count == 0 ? AppColors.okFg : AppColors.recordingText)),
+        ),
+      ],
     );
   }
 }

@@ -2,10 +2,13 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
+import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/data/medication_repository.dart';
 import 'package:manusa_app/data/medications.dart';
+import 'package:manusa_app/data/motor_state.dart';
+import 'package:manusa_app/data/safety_event.dart';
 import 'package:manusa_app/data/sync/remote_store.dart';
 import 'package:manusa_app/data/sync/sync_service.dart';
 import 'package:path/path.dart' as p;
@@ -78,18 +81,26 @@ void main() {
     return id;
   }
 
-  test('urcă sesiunile încheiate, cu media pe minut, testele, medicamentele și dozele', () async {
+  test('urcă sesiunile încheiate, cu media pe minut, testele, medicamentele, dozele, stările și impacturile', () async {
     final s = await recordSession();
     await db.startSession(at: t0, activity: HandState.rest, simulated: false); // neterminată: nu urcă
     await db.addTestResult(
       s,
-      TestResultRecord(test: 'tapping', startedAt: t0, endedAt: t0.add(const Duration(seconds: 15)), value: 3.2, metrics: const {'taps': 48}),
+      TestResultRecord(
+        test: 'tapping',
+        startedAt: t0,
+        endedAt: t0.add(const Duration(seconds: 15)),
+        value: 3.2,
+        metrics: const {'taps': 48},
+      ),
     );
     final repo = MedicationRepository(db.raw, userId: me);
     final med = await repo.save(Medication(name: 'Madopar', times: const ['08:00'], createdAt: t0));
     await repo.markTaken(med.id!, DateTime(2026, 11, 20, 8));
+    await db.addMotorState(MotorStateEntry(at: t0, kind: MotorStateKind.off));
+    final impactId = await db.addSafetyEvent(SafetyEvent(at: t0, outcome: SafetyOutcome.noAnswer), simulated: false);
 
-    expect(await sync.pending(), 4);
+    expect(await sync.pending(), 6);
     final report = await sync.push(threshold: 55);
     expect((report.sessions, report.minutes, report.tests, report.medications, report.intakes), (1, 2, 1, 1, 1));
     expect(remote.profile['threshold'], 55);
@@ -112,7 +123,17 @@ void main() {
     expect(remote.rows('test_results').single['metrics'], {'taps': 48});
     expect(remote.rows('medications').single['times'], ['08:00']);
     expect(remote.rows('intakes').single['med_id'], remote.rows('medications').single['id']);
+
+    final state = remote.rows('motor_states').single;
+    expect((state['user_id'], state['recorded_at'], state['kind']), (me, t0.toUtc().toIso8601String(), 'off'));
+    final impact = remote.rows('safety_events').single;
+    expect((impact['user_id'], impact['outcome'], impact['simulated']), (me, 'no_answer', false));
     expect(await sync.pending(), 0);
+
+    // Omul a răspuns după ce impactul a urcat: se corectează același rând.
+    await db.answerSafetyEvent(impactId, SafetyOutcome.ok);
+    await sync.push();
+    expect(remote.rows('safety_events').single, {...impact, 'outcome': 'ok'});
   });
 
   test('a doua sincronizare nu mai trimite nimic; o schimbare urcă același rând, fără dubluri', () async {
@@ -156,18 +177,64 @@ void main() {
     await repo.delete(med.id!);
     final report = await sync.push();
     expect(report.deletes, 3);
-    expect(remote.deletes.map((d) => '${d.$1} ${d.$2}'), unorderedEquals([
-      'sessions {id: $sessionId}',
-      'medications {id: $medId}',
-      'intakes {med_id: $medId, scheduled_at: ${at.toUtc().toIso8601String()}}',
-    ]));
+    expect(
+      remote.deletes.map((d) => '${d.$1} ${d.$2}'),
+      unorderedEquals([
+        'sessions {id: $sessionId}',
+        'medications {id: $medId}',
+        'intakes {med_id: $medId, scheduled_at: ${at.toUtc().toIso8601String()}}',
+      ]),
+    );
     expect(await sync.pending(), 0);
   });
 
-  test('datele altui cont de pe telefon nu urcă', () async {
-    await recordSession(userId: AppDatabase.localPatient);
+  test('datele altui cont de pe telefon nu urcă și nu se văd', () async {
+    const other = AppDatabase.localPatient;
+    final s = await recordSession(userId: other);
+    await db.addTestResult(s, TestResultRecord(test: 'voice', startedAt: t0, endedAt: t0, value: 20));
+    final med = await MedicationRepository(db.raw, userId: other).save(Medication(name: 'Madopar', userId: other, createdAt: t0));
+    await MedicationRepository(db.raw, userId: other).markTaken(med.id!, DateTime(2026, 11, 20, 8));
+    await db.addMotorState(
+      MotorStateEntry(at: t0, kind: MotorStateKind.on),
+      userId: other,
+    );
+    db.userId = other;
+    await db.addSafetyEvent(SafetyEvent(at: t0, outcome: SafetyOutcome.ok), simulated: false);
+    db.userId = me;
+
     expect(await sync.pending(), 0);
-    expect((await sync.push()).total, 0);
+    expect((await sync.push(threshold: 60)).total, 0);
+    expect(remote.tables.values.expand((rows) => rows.values), isEmpty);
+
+    final to = t0.add(const Duration(days: 1));
+    expect(await db.sessions(simulated: false), isEmpty);
+    expect(await db.samplesBetween(t0, to, simulated: false), isEmpty);
+    expect(await db.resultsOf('voice', simulated: false), isEmpty);
+    expect(await db.motorStates(), isEmpty);
+    expect(await db.safetyEvents(simulated: false), isEmpty);
+    expect(await MedicationRepository(db.raw, userId: me).medications(activeOnly: false), isEmpty);
+  });
+
+  test('ștergerea contului golește doar datele lui și nu lasă nimic de urcat', () async {
+    const other = 'bbbbbbbb-0000-0000-0000-00000000000b';
+    await recordSession();
+    await recordSession(userId: other);
+    final med = await MedicationRepository(db.raw, userId: me).save(Medication(name: 'Madopar', userId: me, createdAt: t0));
+    await MedicationRepository(db.raw, userId: me).markTaken(med.id!, DateTime(2026, 11, 20, 8));
+    await db.addMotorState(MotorStateEntry(at: t0, kind: MotorStateKind.on));
+
+    await db.deleteUserData(me);
+    expect(await sync.pending(), 0);
+    for (final table in ['sessions', 'medications', 'motor_states', 'safety_events', 'sync_deletes']) {
+      expect(
+        await db.raw.query(table, where: 'user_id = ?', whereArgs: [me]),
+        isEmpty,
+        reason: table,
+      );
+    }
+    expect(await db.raw.query('intakes'), isEmpty);
+    expect(await db.sessions(simulated: false, userId: other), hasLength(1));
+    expect(await db.raw.query('samples'), hasLength(90));
   });
 
   test('fără internet: ce a urcat rămâne urcat, restul așteaptă', () async {
@@ -182,7 +249,7 @@ void main() {
     expect(await sync.pending(), 0);
   });
 
-  test('migrarea v2 → v3 păstrează datele, le dă id de server și le marchează de urcat', () async {
+  test('baza unei versiuni vechi se actualizează fără pierderi, iar datele ei nu trec în contul nou', () async {
     final dir = await Directory.systemTemp.createTemp('manusa_v2');
     final path = p.join(dir.path, 'v2.db');
     final old = await databaseFactoryFfi.openDatabase(
@@ -194,9 +261,11 @@ void main() {
             activity INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', avg_freq REAL, avg_index INTEGER NOT NULL DEFAULT 0,
             max_index INTEGER NOT NULL DEFAULT 0, alert_count INTEGER NOT NULL DEFAULT 0, simulated INTEGER NOT NULL,
             user_id TEXT NOT NULL DEFAULT 'p-ion', kind TEXT NOT NULL DEFAULT 'free')''');
-          await d.execute('''CREATE TABLE samples (session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, t INTEGER NOT NULL,
+          await d.execute(
+            '''CREATE TABLE samples (session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, t INTEGER NOT NULL,
             freq REAL NOT NULL, rms REAL NOT NULL, idx INTEGER NOT NULL, state INTEGER NOT NULL,
-            f1 INTEGER, f2 INTEGER, f3 INTEGER, f4 INTEGER, f5 INTEGER)''');
+            f1 INTEGER, f2 INTEGER, f3 INTEGER, f4 INTEGER, f5 INTEGER)''',
+          );
           await d.execute('''CREATE TABLE events (session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE, t INTEGER NOT NULL,
             kind TEXT NOT NULL, text TEXT NOT NULL DEFAULT '')''');
           await d.execute('''CREATE TABLE test_results (session_id INTEGER NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
@@ -209,7 +278,9 @@ void main() {
             note TEXT NOT NULL DEFAULT '', active INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL)''');
           await d.execute('''CREATE TABLE intakes (med_id INTEGER NOT NULL REFERENCES medications(id) ON DELETE CASCADE,
             scheduled_at INTEGER NOT NULL, status TEXT NOT NULL, taken_at INTEGER, PRIMARY KEY (med_id, scheduled_at))''');
-          await d.execute('CREATE TABLE stock_events (med_id INTEGER NOT NULL, t INTEGER NOT NULL, delta REAL NOT NULL, reason TEXT NOT NULL)');
+          await d.execute(
+            'CREATE TABLE stock_events (med_id INTEGER NOT NULL, t INTEGER NOT NULL, delta REAL NOT NULL, reason TEXT NOT NULL)',
+          );
           await d.execute('''CREATE TABLE reminders (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT NOT NULL, kind TEXT NOT NULL,
             title TEXT NOT NULL, time TEXT NOT NULL, days TEXT NOT NULL DEFAULT '[1,2,3,4,5,6,7]', enabled INTEGER NOT NULL DEFAULT 1)''');
         },
@@ -219,20 +290,39 @@ void main() {
     await old.insert('sessions', {'started_at': ms, 'ended_at': ms + 60000, 'activity': 0, 'simulated': 0});
     await old.insert('medications', {'user_id': 'p-ion', 'name': 'Madopar', 'color': 0, 'created_at': ms});
     await old.insert('intakes', {'med_id': 1, 'scheduled_at': ms, 'status': 'taken', 'taken_at': ms});
+    // Un cont adevărat fără mănușă: spirala desenată pe telefon era marcată greșit ca simulată.
+    for (final test in ['spiral', 'tapping_glove']) {
+      final id = await old.insert('sessions', {
+        'started_at': ms,
+        'ended_at': ms + 15000,
+        'activity': 2,
+        'simulated': 1,
+        'user_id': 'u-vechi',
+        'kind': 'test',
+      });
+      await old.insert('test_results', {'session_id': id, 'test': test, 'started_at': ms, 'ended_at': ms + 15000, 'value': 30});
+    }
     await old.close();
 
-    final v3 = await AppDatabase.open(path, factory: databaseFactoryFfi);
-    final row = (await v3.raw.query('sessions')).single;
+    final updated = await AppDatabase.open(path, factory: databaseFactoryFfi);
+    final row = (await updated.raw.query('sessions', where: "user_id = 'p-ion'")).single;
     expect(row['remote_id'], matches(RegExp(r'^[0-9a-f]{32}$')));
     expect(row['dirty'], greaterThan(0));
-    expect(await v3.sessions(simulated: false), hasLength(1)); // contul demo le vede în continuare
+    expect(await updated.sessions(simulated: false), hasLength(1)); // modul demonstrativ le vede în continuare
 
-    expect(await v3.claimLegacy(me), 2);
-    expect(await v3.sessions(simulated: false), isEmpty);
-    expect(await v3.sessions(simulated: false, userId: me), hasLength(1));
-    v3.userId = me;
-    expect(await SyncService(v3.raw, remote, userId: me).pending(), 3);
-    await v3.close();
+    final phoneTest = (await updated.sessions(simulated: false, userId: 'u-vechi')).single;
+    expect((phoneTest.test, phoneTest.simulated), (TestKind.spiral, false));
+    expect((await updated.sessions(simulated: true, userId: 'u-vechi')).map((s) => s.simulated), unorderedEquals([true, false]));
+
+    // Un cont adevărat deschis pe același telefon pornește gol.
+    updated.userId = me;
+    expect(await updated.sessions(simulated: false), isEmpty);
+    expect(await MedicationRepository(updated.raw, userId: me).medications(), isEmpty);
+    expect(await SyncService(updated.raw, remote, userId: me).pending(), 0);
+
+    await updated.addMotorState(MotorStateEntry(at: t0, kind: MotorStateKind.on));
+    expect(await updated.motorStates(), hasLength(1));
+    await updated.close();
     await dir.delete(recursive: true);
   });
 }

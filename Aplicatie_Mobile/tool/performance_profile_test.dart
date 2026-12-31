@@ -40,7 +40,7 @@ class _Settings extends SettingsNotifier {
 
 class _Auth extends AuthNotifier {
   @override
-  AppUser? build() => HardcodedAuth.patient;
+  AppUser? build() => DemoSession.patient;
 }
 
 void main() {
@@ -80,10 +80,9 @@ void main() {
         liveProvider.overrideWith(_Live.new),
         settingsProvider.overrideWith(_Settings.new),
         authProvider.overrideWith(_Auth.new),
-        connectionProvider.overrideWith((ref) => Stream.value(GloveConnection.connected)),
+        gloveLinkProvider.overrideWithValue(const AsyncData(GloveLink(GloveConnection.connected))),
       ],
     );
-    addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -136,5 +135,6 @@ void main() {
     expect(hiddenBuilds, 0, reason: 'Graficele din fila ascunsă nu consumă cadre.');
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
+    container.dispose();
   });
 }

@@ -8,15 +8,18 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import '../../l10n/messages.dart';
 import '../../core/contract.dart';
+import '../../core/fit_words.dart';
 import '../../core/glove_source.dart';
 import '../../core/live_packet.dart';
 import '../../core/format.dart';
+import '../../core/leave_guard.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/db/models.dart';
 import '../../data/simulated_glove.dart';
 import '../../services/tapping.dart';
+import '../../state/hold.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import 'test_result_screen.dart';
@@ -60,6 +63,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
   int _next = 0;
   final _tapTimes = <double>[];
   int _misses = 0;
+  String? _problem;
 
   TestKind get _kind => widget.tests[_step];
 
@@ -70,7 +74,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
   void initState() {
     super.initState();
     _glove = ref.read(gloveSourceProvider);
-    _voice = ref.read(voiceGuideProvider);
+    _voice = ref.hold(voiceGuideProvider);
     _wakelock(true);
     WidgetsBinding.instance.addPostFrameCallback((_) => _announce());
   }
@@ -105,6 +109,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
 
   void _startCountdown() {
     setState(() {
+      _problem = null;
       _phase = _Phase.countdown;
       _count = 3;
     });
@@ -162,6 +167,14 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     final end = DateTime.now();
     final kind = _kind;
     final packets = [..._packets];
+    final problem = _missingData(kind, [for (final p in packets) p.$2]);
+    if (problem != null) {
+      setState(() {
+        _problem = problem;
+        _phase = _Phase.intro;
+      });
+      return;
+    }
 
     // Un eșantion pe secundă, ca la sesiunile obișnuite.
     final samples = <SampleRecord>[
@@ -223,6 +236,18 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
     setState(() => _phase = _Phase.result);
   }
 
+  /// Fără destule date de la mănușă, rezultatul ar fi zero și ar părea că nu există tremor.
+  String? _missingData(TestKind kind, List<LivePacket> packets) {
+    if (!kind.needsGlove) return null;
+    if (packets.length < kind.seconds * GloveContract.packetsPerSecond * 0.6) {
+      return tr('Mănușa nu a trimis destule date. Ține-o aproape de telefon și repetă pasul.');
+    }
+    if (kind.isTapping && packets.every((p) => p.fingers.every((f) => f == null))) {
+      return tr('Senzorii degetelor nu sunt calibrați. Fă calibrarea din Setări, apoi repetă pasul.');
+    }
+    return null;
+  }
+
   void _nextStep() {
     if (_step < widget.tests.length - 1) {
       setState(() {
@@ -245,23 +270,16 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       return;
     }
     _paused = true;
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: Text(tr('Renunți la test?')),
-        content: Text(tr('Ce ai înregistrat până acum nu se salvează.')),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Continui testul'))),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(120, 52)),
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr('Renunț')),
-          ),
-        ],
-      ),
+    final leave = await confirmDialog(
+      context,
+      title: tr('Renunți la test?'),
+      body: tr('Ce ai înregistrat până acum nu se salvează.'),
+      confirmLabel: tr('Renunț'),
+      cancelLabel: tr('Continui testul'),
+      danger: true,
     );
     _paused = false;
-    if (ok == true && mounted) Navigator.of(context).pop();
+    if (leave && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -282,31 +300,32 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         body: SafeArea(
           child: FillOrScroll(
             padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 10, AppSizes.pagePadding, 14),
-            minHeight: 500,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
-                  children: [
-                    Expanded(
+                BackHeader(
+                  title: _kind.title,
+                  subtitle: multi
+                      ? tr('Evaluare · pasul {0} din {1}', [_step + 1, widget.tests.length])
+                      : tr('{0} secunde', [_kind.seconds]),
+                  onBack: _close,
+                ),
+                const SizedBox(height: 12),
+                if (multi) ...[StepBar(count: widget.tests.length, current: _step, progress: stepProgress), const SizedBox(height: 12)],
+                if (_problem case final problem?) ...[
+                  Semantics(
+                    liveRegion: true,
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(16)),
                       child: Text(
-                        multi ? tr('Evaluare · pasul {0} din {1}', [_step + 1, widget.tests.length]) : tr('Test'),
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                        problem,
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.warningFg),
                       ),
                     ),
-                    IconButton.outlined(
-                      iconSize: 22,
-                      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                      style: IconButton.styleFrom(side: BorderSide(color: AppColors.border)),
-                      onPressed: _close,
-                      icon: Icon(Symbols.close_rounded, semanticLabel: tr('Închide testul')),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                if (multi) ...[StepBar(count: widget.tests.length, current: _step, progress: stepProgress), const SizedBox(height: 10)],
-                Text(_kind.title, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, height: 1.15)),
-                const SizedBox(height: 6),
+                  ),
+                  const SizedBox(height: 12),
+                ],
                 Text(_kind.instruction, style: const TextStyle(fontSize: 18, height: 1.32)),
                 const SizedBox(height: 10),
                 Expanded(child: _body()),
@@ -399,7 +418,9 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       case _Phase.result:
         final o = _outcomes.firstWhere((o) => o.kind == _kind);
         final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
-        return Center(child: _StepResult(outcome: o, threshold: threshold));
+        return Center(
+          child: _StepResult(outcome: o, threshold: threshold),
+        );
     }
   }
 
@@ -454,9 +475,11 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       children: [
         Icon(icon, size: 18, color: AppColors.textMuted),
         const SizedBox(width: 6),
-        Text(
-          text,
-          style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+        Flexible(
+          child: FitWords.text(
+            text,
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+          ),
         ),
       ],
     ),

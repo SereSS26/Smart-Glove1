@@ -9,14 +9,8 @@ import 'package:manusa_app/data/motor_state.dart';
 import 'package:manusa_app/ui/ui.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-SampleRecord _sample(DateTime at, int index) => SampleRecord(
-      at: at,
-      frequency: 4.8,
-      rms: 1.0,
-      index: index,
-      state: HandState.rest,
-      fingers: const [null, null, null, null, null],
-    );
+SampleRecord _sample(DateTime at, int index) =>
+    SampleRecord(at: at, frequency: 4.8, rms: 1.0, index: index, state: HandState.rest, fingers: const [null, null, null, null, null]);
 
 void main() {
   sqfliteFfiInit();
@@ -50,12 +44,7 @@ void main() {
         MotorStateEntry(at: day.add(const Duration(hours: 9, minutes: 30)), kind: MotorStateKind.on),
       ];
 
-      final data = DailyCorrelationData.fromRecords(
-        samples: samples,
-        intakes: intakes,
-        motorStates: states,
-        threshold: 60,
-      );
+      final data = DailyCorrelationData.fromRecords(samples: samples, intakes: intakes, motorStates: states, threshold: 60);
 
       expect(data.hasData, isTrue);
       expect(data.hourlyTremor[8], closeTo(58, 0.01));
@@ -92,9 +81,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: SingleChildScrollView(
-              child: MedicationTimelineCard(data: data),
-            ),
+            body: SingleChildScrollView(child: MedicationTimelineCard(data: data)),
           ),
         ),
       );

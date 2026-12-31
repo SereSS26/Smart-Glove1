@@ -2,29 +2,25 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
+import '../l10n/messages.dart';
 
 /// Linia cu arie a indicelui (0–100, cea mai nouă valoare la dreapta), cu banda pragului.
 /// Bucățile de peste prag se colorează în roșu, ca să se vadă dintr-o privire.
 class TrendChart extends StatelessWidget {
-  const TrendChart({
-    super.key,
-    required this.values,
-    this.threshold,
-    this.height = 72,
-    this.semanticsLabel = 'Intensitatea tremorului în ultimele 30 de secunde',
-    this.lastDot = true,
-  });
+  const TrendChart({super.key, required this.values, this.threshold, this.height = 72, this.semanticsLabel, this.lastDot = true});
 
   final List<double> values;
   final int? threshold;
   final double height;
-  final String semanticsLabel;
+
+  /// Implicit: tremorul din ultimele 30 de secunde.
+  final String? semanticsLabel;
   final bool lastDot;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: semanticsLabel,
+      label: semanticsLabel ?? translationsOf(context)('Intensitatea tremorului în ultimele 30 de secunde'),
       excludeSemantics: true,
       child: SizedBox(
         height: height,

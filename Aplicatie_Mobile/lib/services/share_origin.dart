@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -27,7 +28,30 @@ Future<XFile> shareFile(String name, Uint8List bytes, String mimeType) async {
   return XFile(f.path, mimeType: mimeType);
 }
 
-/// Șterge rapoartele PDF/CSV temporare din cache (apelat la deconectare pentru confidențialitate).
+/// Deschide meniul de partajare și, după ce se închide, șterge fișierele temporare. Aplicația care le
+/// primește le poate citi încă puțin timp după aceea, de aceea ștergerea așteaptă un minut.
+Future<void> shareAndClean(List<XFile> files, {required String subject}) async {
+  try {
+    await SharePlus.instance.share(ShareParams(files: files, subject: subject, sharePositionOrigin: shareOrigin()));
+  } catch (_) {
+    await _delete(files);
+    rethrow;
+  }
+  unawaited(Future<void>.delayed(const Duration(minutes: 1), () => _delete(files)));
+}
+
+Future<void> _delete(List<XFile> files) async {
+  if (kIsWeb) return;
+  for (final file in files) {
+    try {
+      await File(file.path).delete();
+    } on FileSystemException {
+      // Deja șters la ieșirea din cont.
+    }
+  }
+}
+
+/// Șterge rapoartele rămase în folderul temporar: la pornire, la ieșirea din cont și la ștergerea lui.
 Future<void> cleanTempExports() async {
   if (kIsWeb) return;
   try {

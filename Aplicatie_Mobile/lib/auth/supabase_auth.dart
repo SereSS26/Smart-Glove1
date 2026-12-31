@@ -3,19 +3,22 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:http/http.dart' show ClientException;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' as sb;
 
+import '../data/secure_store.dart';
 import '../l10n/messages.dart';
 import 'auth.dart';
 
-/// Conturile din Supabase. Profilul (nume, rol, cod) se ține și în telefon,
+/// Conturile din Supabase. Profilul (nume, rol, cod) se ține criptat și în telefon,
 /// ca aplicația să pornească autentificată și fără internet.
 class SupabaseAuth extends AuthRepository {
-  SupabaseAuth(this._client, this._prefs);
+  SupabaseAuth(this._client, this._prefs, this._secure);
 
   final sb.SupabaseClient _client;
   final SharedPreferences _prefs;
+  final SecureStore _secure;
 
   static const _profileKey = 'auth.profile';
   static const _rememberKey = 'auth.remember';
@@ -26,7 +29,7 @@ class SupabaseAuth extends AuthRepository {
   @override
   AppUser? restore() {
     final session = _client.auth.currentSession;
-    final cached = _prefs.getString(_profileKey);
+    final cached = _secure.read(_profileKey);
     if (session == null || cached == null) return null;
     if (_prefs.getBool(_rememberKey) == false) {
       // „Ține-mă minte” oprit: sesiunea ține doar până la închiderea aplicației.
@@ -38,10 +41,10 @@ class SupabaseAuth extends AuthRepository {
       return user.id == session.user.id ? user : null;
     } on FormatException {
       // Un profil local deteriorat nu trebuie să împiedice deschiderea aplicației.
-      unawaited(_prefs.remove(_profileKey));
+      unawaited(_secure.write(_profileKey, null));
       return null;
     } on TypeError {
-      unawaited(_prefs.remove(_profileKey));
+      unawaited(_secure.write(_profileKey, null));
       return null;
     }
   }
@@ -51,14 +54,21 @@ class SupabaseAuth extends AuthRepository {
     final e = email.trim().toLowerCase();
     if (e.isEmpty || password.isEmpty) throw AuthException(tr('Scrie e-mailul și parola.'));
     if (!AuthValidation.isValidEmail(e)) throw AuthException(tr('E-mailul nu pare corect.'));
-    return _guard(() async {
+    return _guard(email: e, () async {
       await _client.auth.signInWithPassword(email: e, password: password);
       return _loadProfile(remember: remember);
     });
   }
 
   @override
-  Future<AppUser> signUp({required String name, int? age, String diagnosis = '', required String email, required String password}) async {
+  Future<AppUser> signUp({
+    required String name,
+    int? age,
+    String diagnosis = '',
+    required String email,
+    required String password,
+    bool medicalStaff = false,
+  }) async {
     final e = email.trim().toLowerCase();
     if (name.trim().isEmpty) throw AuthException(tr('Scrie numele tău.'));
     if (age != null && (age < 1 || age > 130)) throw AuthException(tr('Vârsta trebuie să fie între 1 și 130 de ani.'));
@@ -69,16 +79,59 @@ class SupabaseAuth extends AuthRepository {
       final res = await _client.auth.signUp(
         email: e,
         password: password,
-        data: {'full_name': name.trim(), 'age': ?age?.toString(), 'diagnosis': diagnosis.trim()},
+        emailRedirectTo: resetRedirect,
+        // „medical_staff” e doar o cerere: serverul face un cont neverificat, fără acces la pacienți.
+        data: medicalStaff
+            ? {'full_name': name.trim(), 'account_type': 'medical_staff'}
+            : {'full_name': name.trim(), 'age': ?age?.toString(), 'diagnosis': diagnosis.trim()},
       );
-      if (res.session == null) {
-        throw AuthException(tr('Contul e creat. Deschide e-mailul de confirmare, apoi intră în cont.'));
-      }
+      if (res.session == null) throw ConfirmEmailException(e);
       return _loadProfile(remember: true);
     });
   }
 
-  /// Pe telefon se deschide aplicația; în browser se revine la adresa curentă,
+  @override
+  Future<void> resendConfirmation(String email) =>
+      _guard(() => _client.auth.resend(type: sb.OtpType.signup, email: email.trim().toLowerCase(), emailRedirectTo: resetRedirect));
+
+  @override
+  Future<AppUser> refresh() => _guard(() async {
+    // Rolul se citește din profil, nu din token, deci sesiunea nu trebuie înnoită.
+    if (_client.auth.currentUser == null) throw AuthException(tr('Sesiunea a expirat. Intră din nou în cont.'));
+    return _loadProfile();
+  });
+
+  @override
+  Future<String> newPatientCode() => _guard(() async {
+    final code = await _client.rpc<String>('rotate_patient_code');
+    await _loadProfile();
+    return code;
+  });
+
+  @override
+  Future<void> deleteAccount(String password) => _guard(() async {
+    final email = _client.auth.currentUser?.email;
+    if (email == null) throw AuthException(tr('Sesiunea a expirat. Intră din nou în cont.'));
+    // Serverul șterge doar după o autentificare făcută chiar acum.
+    await _client.auth.signInWithPassword(email: email, password: password);
+    final reply = await _client.rpc<Map<String, dynamic>>('delete_my_account');
+    if (reply['status'] != 'deleted') throw AuthException(tr('Nu am putut șterge contul. Încearcă din nou.'));
+    await signOut();
+  });
+
+  @override
+  Future<String?> accessToken({bool refresh = false}) async {
+    final session = _client.auth.currentSession;
+    if (session == null) return null;
+    if (!refresh && !session.isExpired) return session.accessToken;
+    try {
+      return (await _client.auth.refreshSession()).session?.accessToken;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Unde duc linkurile din e-mailuri: pe telefon se deschide aplicația; în browser se revine la adresa curentă,
   /// inclusiv subfolderul GitHub Pages. Ambele se adaugă în Supabase Redirect URLs.
   static String get resetRedirect => passwordResetRedirect(web: kIsWeb, base: Uri.base);
 
@@ -95,6 +148,11 @@ class SupabaseAuth extends AuthRepository {
       _client.auth.onAuthStateChange.where((s) => s.event == sb.AuthChangeEvent.passwordRecovery).map((_) {});
 
   @override
+  Stream<bool> get sessionEvents => _client.auth.onAuthStateChange
+      .where((s) => s.event == sb.AuthChangeEvent.signedIn || s.event == sb.AuthChangeEvent.signedOut)
+      .map((s) => s.event == sb.AuthChangeEvent.signedIn);
+
+  @override
   Future<AppUser> setNewPassword(String newPassword) async {
     final passwordError = AuthValidation.validateNewPassword(newPassword);
     if (passwordError != null) throw AuthException(passwordError);
@@ -106,7 +164,7 @@ class SupabaseAuth extends AuthRepository {
 
   @override
   Future<void> signOut() async {
-    await _prefs.remove(_profileKey);
+    await _secure.write(_profileKey, null);
     await _prefs.remove(_rememberKey);
     try {
       await _client.auth.signOut();
@@ -115,20 +173,22 @@ class SupabaseAuth extends AuthRepository {
     }
   }
 
-  Future<AppUser> _loadProfile({required bool remember}) async {
+  /// [remember] null = alegerea „Ține-mă minte” rămâne cum era.
+  Future<AppUser> _loadProfile({bool? remember}) async {
     final id = _client.auth.currentUser!.id;
     final row = await _client.from('profiles').select().eq('id', id).single();
-    await _prefs.setString(_profileKey, jsonEncode(row));
-    await _prefs.setBool(_rememberKey, remember);
+    await _secure.write(_profileKey, jsonEncode(row));
+    if (remember != null) await _prefs.setBool(_rememberKey, remember);
     return appUserFromProfile(row);
   }
 
-  Future<T> _guard<T>(Future<T> Function() run) async {
+  Future<T> _guard<T>(Future<T> Function() run, {String? email}) async {
     try {
       return await run();
     } on AuthException {
       rethrow;
     } catch (e) {
+      if (email != null && e is sb.AuthException && e.code == 'email_not_confirmed') throw ConfirmEmailException(email);
       throw AuthException(authMessage(e));
     }
   }
@@ -140,10 +200,11 @@ String passwordResetRedirect({required bool web, required Uri base}) => web
 
 /// Rândul din `profiles` → utilizatorul aplicației.
 AppUser appUserFromProfile(Map<String, dynamic> r) {
-  final doctor = r['role'] == 'doctor';
+  final role = UserRole.fromServer(r['role']);
+  final staff = role != UserRole.patient;
   final age = r['age'] as int?;
   final diagnosis = (r['diagnosis'] as String? ?? '').trim();
-  final details = doctor
+  final details = staff
       ? (r['details'] as String? ?? '').trim()
       : [
           if (age != null) tr('{0} ani', [age]),
@@ -153,15 +214,15 @@ AppUser appUserFromProfile(Map<String, dynamic> r) {
     id: r['id'] as String,
     name: (r['full_name'] as String? ?? '').trim().isEmpty ? (r['email'] as String? ?? '') : (r['full_name'] as String).trim(),
     email: r['email'] as String? ?? '',
-    role: doctor ? UserRole.doctor : UserRole.patient,
-    details: details.isEmpty ? (doctor ? 'Medic' : 'Pacient') : details,
-    code: doctor ? null : r['patient_code'] as String?,
+    role: role,
+    details: details.isEmpty ? (staff ? tr('Medic') : tr('Pacient')) : details,
+    code: staff ? null : r['patient_code'] as String?,
   );
 }
 
 /// Eroarea serverului → mesaj în română, gata de afișat.
 String authMessage(Object e) {
-  if (e is SocketException || e is TimeoutException || e is sb.AuthRetryableFetchException || '$e'.contains('SocketException')) {
+  if (e is SocketException || e is TimeoutException || e is ClientException || e is sb.AuthRetryableFetchException) {
     return tr('Nu e conexiune la internet. Încearcă din nou.');
   }
   if (e is sb.AuthWeakPasswordException) return tr('Parola trebuie să aibă cel puțin 8 caractere.');

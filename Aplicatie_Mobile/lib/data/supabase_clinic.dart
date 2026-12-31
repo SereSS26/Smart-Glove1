@@ -4,10 +4,12 @@ import '../l10n/messages.dart';
 import '../auth/supabase_auth.dart' show authMessage;
 import '../core/contract.dart';
 import '../core/tests.dart';
+import '../services/voice/voice_measures.dart' show voiceIndexVersion;
 import 'clinic_repository.dart';
 import 'db/models.dart';
 import 'medications.dart';
 import 'motor_state.dart';
+import 'safety_event.dart';
 
 /// Ce vede medicul, citit de pe server. Regulile din bază (RLS) îi arată doar pacienții legați de el.
 class SupabaseClinic extends ClinicRepository {
@@ -21,14 +23,10 @@ class SupabaseClinic extends ClinicRepository {
   @override
   bool get canLink => true;
 
+  sb.PostgrestFilterBuilder<sb.PostgrestList> _linked() => _client.rpc<sb.PostgrestList>('linked_patients');
+
   @override
-  Future<List<ClinicPatient>> patients() async {
-    final rows = await _all(
-      () =>
-          _client.from('profiles').select('id, full_name, age, diagnosis, threshold').eq('role', 'patient').order('full_name').order('id'),
-    );
-    return rows.map(patientFromProfile).toList();
-  }
+  Future<List<ClinicPatient>> patients() async => (await _all(() => _linked().order('id'))).map(patientFromServer).toList();
 
   @override
   Future<List<PatientSummary>> summaries({required DateTime now}) async {
@@ -42,7 +40,7 @@ class SupabaseClinic extends ClinicRepository {
     for (var start = 0; start < linked.length; start += 50) {
       final group = linked.skip(start).take(50).toList();
       final ids = group.map((patient) => patient.id).toList();
-      final (minutes, sessions, meds, intakes) = await (
+      final (minutes, sessions, meds, intakes, impacts) = await (
         _all(
           () => _client
               .from('minute_samples')
@@ -78,7 +76,18 @@ class SupabaseClinic extends ClinicRepository {
               .order('scheduled_at')
               .order('med_id'),
         ),
+        _all(
+          () => _client
+              .from('safety_events')
+              .select('user_id, recorded_at, outcome')
+              .inFilter('user_id', ids)
+              .eq('simulated', false)
+              .gte('recorded_at', from)
+              .lt('recorded_at', to)
+              .order('recorded_at', ascending: false),
+        ),
       ).wait;
+      final impactGroups = _byUser(impacts);
       final minuteGroups = _byUser(minutes);
       final sessionGroups = _byUser(sessions);
       final medicationGroups = _byUser(meds);
@@ -95,7 +104,7 @@ class SupabaseClinic extends ClinicRepository {
           medIds[row['id'] as String] = id;
           medications.add(medicationFromServer(row, id));
         }
-        final selectedSessions = (sessionGroups[patient.id] ?? const []).where((row) => row['simulated'] == simulated);
+        final selectedSessions = (sessionGroups[patient.id] ?? const []).where((row) => simulated || row['simulated'] != true);
         out.add(
           summarize(
             PatientRecord(
@@ -103,6 +112,11 @@ class SupabaseClinic extends ClinicRepository {
               samples: selected.map(sampleFromServer).toList(),
               sessions: [for (final (i, row) in selectedSessions.indexed) sessionFromServer(row, i + 1)],
               tapping: const [],
+              simulated: simulated,
+              safetyEvents: [
+                for (final row in impactGroups[patient.id] ?? const [])
+                  SafetyEvent(at: _local(row['recorded_at']), outcome: SafetyOutcome.byId(row['outcome'])),
+              ],
               meds: medications,
               intakes: [
                 for (final row in intakeGroups[patient.id] ?? const [])
@@ -122,19 +136,32 @@ class SupabaseClinic extends ClinicRepository {
     if (code.replaceAll(RegExp('[^A-Za-z0-9]'), '').length != 6) {
       throw ClinicException(tr('Codul are 6 caractere, ca „K7P-3QX”.'));
     }
+    final Map<String, dynamic> reply;
     try {
-      await _client.rpc<dynamic>('link_patient', params: {'code': code});
-    } on sb.PostgrestException catch (e) {
-      throw ClinicException(switch (e.message) {
-        'code_not_found' => tr('Nu există niciun pacient cu acest cod. Verifică-l în Setările pacientului.'),
-        'not_doctor' => tr('Doar conturile de medic pot adăuga pacienți.'),
-        'rate_limited' => tr('Prea multe încercări. Mai încearcă peste câteva minute.'),
-        _ => tr('Nu a mers: {0}', [e.message]),
-      });
-    } on ClinicException {
-      rethrow;
+      reply = await _client.rpc<Map<String, dynamic>>('link_patient', params: {'patient_code': code});
     } catch (e) {
       throw ClinicException(authMessage(e));
+    }
+    switch (reply['status']) {
+      case 'linked':
+        return;
+      case 'already_linked':
+        throw ClinicException(tr('Pacientul e deja în lista ta.'));
+      case 'code_not_found':
+        throw ClinicException(tr('Nu există niciun pacient cu acest cod. Verifică-l în Setările pacientului.'));
+      case 'rate_limited':
+        throw ClinicException(tr('Prea multe încercări. Mai încearcă peste câteva minute.'));
+      default:
+        throw ClinicException(tr('Doar conturile de medic verificate pot adăuga pacienți.'));
+    }
+  }
+
+  @override
+  Future<void> logExport(String patientId) async {
+    try {
+      await _client.rpc<void>('log_report_export', params: {'patient': patientId});
+    } catch (_) {
+      // Fără internet, raportul se poate face oricum din datele deja citite.
     }
   }
 
@@ -155,8 +182,8 @@ class SupabaseClinic extends ClinicRepository {
           .order('session_id'),
     );
 
-    final (profile, real, meds, intakes) = await (
-      _client.from('profiles').select('id, full_name, age, diagnosis, threshold').eq('id', patientId).single(),
+    final (linked, real, meds, intakes) = await (
+      _linked().eq('id', patientId),
       minutes(false),
       _client.from('medications').select().eq('user_id', patientId).eq('active', true).order('name'),
       _all(
@@ -171,20 +198,24 @@ class SupabaseClinic extends ClinicRepository {
       ),
     ).wait;
 
-    // Ca pe telefon: întâi datele reale; dacă nu sunt, cele simulate (modul Demo).
+    if (linked.isEmpty) throw ClinicException(tr('Pacientul ți-a oprit accesul la date.'));
+    final patient = patientFromServer(linked.first);
+
+    // Ca pe telefon: întâi datele reale; dacă nu sunt, cele simulate (modul Demo), lângă testele făcute cu telefonul.
     var samples = real;
     var simulated = false;
     if (samples.isEmpty) {
       samples = await minutes(true);
       simulated = samples.isNotEmpty;
     }
-    final (sessions, tests, motorStates) = await (
+    final shown = [false, if (simulated) true];
+    final (sessions, tests, motorStates, safetyEvents) = await (
       _all(
         () => _client
             .from('sessions')
-            .select()
+            .select('*, test_results(test)')
             .eq('user_id', patientId)
-            .eq('simulated', simulated)
+            .inFilter('simulated', shown)
             .not('ended_at', 'is', null)
             .gte('started_at', f)
             .lt('started_at', t)
@@ -193,32 +224,23 @@ class SupabaseClinic extends ClinicRepository {
       ),
       _client
           .from('test_results')
-          .select('test, value')
+          .select('test, value, started_at, metrics')
           .eq('user_id', patientId)
           .inFilter('test', [TestKind.tappingGlove.id, TestKind.spiral.id, TestKind.voice.id])
-          .eq('simulated', simulated)
+          .inFilter('simulated', shown)
           .gte('started_at', f)
           .lt('started_at', t)
           .order('started_at', ascending: false)
-          .limit(90),
-      _fetchMotorStates(patientId, f, t),
+          .limit(400),
+      _motorStates(patientId, f, t),
+      _safetyEvents(patientId, f, t),
     ).wait;
 
-    final tapping = <double>[];
-    final spirals = <double>[];
-    final voices = <double>[];
-    for (final row in tests.reversed) {
-      final val = (row['value'] as num?)?.toDouble();
-      if (val == null) continue;
-      final testId = row['test'] as String?;
-      if (testId == null || testId == TestKind.tappingGlove.id) {
-        tapping.add(val);
-      } else if (testId == TestKind.spiral.id) {
-        spirals.add(val);
-      } else if (testId == TestKind.voice.id) {
-        voices.add(val);
-      }
-    }
+    List<TestPoint> points(TestKind test) => [
+      for (final row in tests.reversed)
+        if (row['test'] == test.id && (!test.isVoice || (row['metrics'] as Map?)?['index_version'] == voiceIndexVersion))
+          (at: _local(row['started_at']), value: (row['value'] as num).toDouble()),
+    ];
 
     // Pe telefon, dozele se leagă de medicamente prin id-uri întregi; păstrăm aceeași formă.
     final medIds = <String, int>{};
@@ -229,13 +251,15 @@ class SupabaseClinic extends ClinicRepository {
       medList.add(medicationFromServer(m, id));
     }
     return PatientRecord(
-      patient: patientFromProfile(profile),
+      patient: patient,
+      simulated: simulated,
       samples: samples.map(sampleFromServer).toList(),
       sessions: [for (final (i, s) in sessions.indexed) sessionFromServer(s, i + 1)],
-      tapping: tapping.length > 30 ? tapping.sublist(tapping.length - 30) : tapping,
-      spirals: spirals.length > 30 ? spirals.sublist(spirals.length - 30) : spirals,
-      voices: voices.length > 30 ? voices.sublist(voices.length - 30) : voices,
+      tapping: points(TestKind.tappingGlove),
+      spirals: points(TestKind.spiral),
+      voices: points(TestKind.voice),
       motorStates: motorStates,
+      safetyEvents: safetyEvents,
       meds: medList,
       intakes: [
         for (final i in intakes)
@@ -244,28 +268,44 @@ class SupabaseClinic extends ClinicRepository {
     );
   }
 
-  Future<List<MotorStateEntry>> _fetchMotorStates(String patientId, String fromIso, String toIso) async {
-    try {
-      final rows = await _client
+  @override
+  Future<List<TestResultRecord>> sessionResults(String sessionId) async =>
+      (await _client
+              .from('test_results')
+              .select('test, started_at, ended_at, value, metrics, trace')
+              .eq('session_id', sessionId)
+              .order('started_at'))
+          .map(TestResultRecord.fromServer)
+          .toList();
+
+  Future<List<MotorStateEntry>> _motorStates(String patientId, String from, String to) async {
+    final rows = await _all(
+      () => _client
           .from('motor_states')
           .select('recorded_at, kind')
           .eq('user_id', patientId)
-          .gte('recorded_at', fromIso)
-          .lt('recorded_at', toIso)
-          .order('recorded_at', ascending: false)
-          .limit(200);
-      final out = <MotorStateEntry>[];
-      for (final row in rows) {
-        final kind = MotorStateKind.byId(row['kind'] as String? ?? '');
-        final rawAt = row['recorded_at'] as String?;
-        if (kind == null || rawAt == null) continue;
-        final at = DateTime.tryParse(rawAt)?.toLocal();
-        if (at != null) out.add(MotorStateEntry(at: at, kind: kind));
-      }
-      return out;
-    } catch (_) {
-      return const [];
-    }
+          .gte('recorded_at', from)
+          .lt('recorded_at', to)
+          .order('recorded_at', ascending: false),
+    );
+    return [
+      for (final row in rows)
+        if (MotorStateKind.byId(row['kind'] as String) case final kind?) MotorStateEntry(at: _local(row['recorded_at']), kind: kind),
+    ];
+  }
+
+  Future<List<SafetyEvent>> _safetyEvents(String patientId, String from, String to) async {
+    final rows = await _all(
+      () => _client
+          .from('safety_events')
+          .select('recorded_at, outcome')
+          .eq('user_id', patientId)
+          .eq('simulated', false)
+          .gte('recorded_at', from)
+          .lt('recorded_at', to)
+          .order('recorded_at', ascending: false),
+    );
+    return [for (final row in rows) SafetyEvent(at: _local(row['recorded_at']), outcome: SafetyOutcome.byId(row['outcome']))];
   }
 
   Future<List<Map<String, dynamic>>> _all(sb.PostgrestTransformBuilder<sb.PostgrestList> Function() query) async {
@@ -288,7 +328,7 @@ Map<String, List<Map<String, dynamic>>> _byUser(List<Map<String, dynamic>> rows)
 
 DateTime _local(Object? iso) => DateTime.parse(iso! as String).toLocal();
 
-ClinicPatient patientFromProfile(Map<String, dynamic> r) => ClinicPatient(
+ClinicPatient patientFromServer(Map<String, dynamic> r) => ClinicPatient(
   id: r['id'] as String,
   name: (r['full_name'] as String? ?? '').trim().isEmpty ? tr('Pacient fără nume') : (r['full_name'] as String).trim(),
   age: r['age'] as int? ?? 0,
@@ -307,6 +347,7 @@ SampleRecord sampleFromServer(Map<String, dynamic> r) => SampleRecord(
 
 SessionRecord sessionFromServer(Map<String, dynamic> r, int id) => SessionRecord(
   id: id,
+  remoteId: r['id'] as String,
   startedAt: _local(r['started_at']),
   endedAt: r['ended_at'] == null ? null : _local(r['ended_at']),
   activity: HandState.fromCode(r['activity'] as int),
@@ -317,6 +358,9 @@ SessionRecord sessionFromServer(Map<String, dynamic> r, int id) => SessionRecord
   alertCount: r['alert_count'] as int,
   simulated: r['simulated'] as bool,
   kind: SessionKind.values.asNameMap()[r['kind']] ?? SessionKind.free,
+  test: r['kind'] == SessionKind.test.name
+      ? TestKind.byId(((r['test_results'] as List?)?.firstOrNull as Map?)?['test'] as String? ?? '')
+      : null,
 );
 
 Medication medicationFromServer(Map<String, dynamic> r, int id) => Medication(

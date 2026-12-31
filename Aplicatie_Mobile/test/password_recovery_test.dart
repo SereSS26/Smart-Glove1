@@ -13,13 +13,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:supabase/supabase.dart' as sb;
 
+import 'helpers.dart';
+
 class _RestoreProbeAuth extends AuthRepository {
   int restores = 0;
 
   @override
   AppUser? restore() {
     restores++;
-    return HardcodedAuth.patient;
+    return FakeAuth.patient;
   }
 
   @override

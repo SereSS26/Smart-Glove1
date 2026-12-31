@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 import '../state/providers.dart';
+import 'secure_store.dart';
 
 /// Persoana de contact pentru alerta „Ești bine?” (SOS) la șoc brusc detectat de mănușă.
 class EmergencyContact {
@@ -13,6 +13,9 @@ class EmergencyContact {
   final String phone;
 
   bool get isValid => name.trim().isNotEmpty || phone.trim().isNotEmpty;
+
+  /// Are un număr la care se poate suna (cel puțin șase cifre).
+  bool get hasPhone => RegExp(r'\d').allMatches(phone).length >= 6;
 
   Map<String, Object?> toJson() => {'name': name.trim(), 'phone': phone.trim()};
 
@@ -25,47 +28,26 @@ class EmergencyContact {
   }
 }
 
-/// Persistă contactul de urgență în [SharedPreferences], separat pe utilizator.
-class EmergencyContactStore {
-  EmergencyContactStore(this._prefs, {this.userId = ''});
+/// Contactul de urgență al contului curent, păstrat criptat pe telefon.
+class EmergencyContactNotifier extends Notifier<EmergencyContact?> {
+  static String _key(String userId) => userId.isEmpty ? 'emergencyContact' : 'emergencyContact:$userId';
 
-  final SharedPreferences _prefs;
-  final String userId;
-
-  String get _key => userId.isEmpty ? 'emergencyContact' : 'emergencyContact:$userId';
-
-  EmergencyContact? load() {
-    final raw = _prefs.getString(_key);
-    if (raw == null || raw.isEmpty) return null;
+  @override
+  EmergencyContact? build() {
+    final userId = ref.watch(authProvider.select((user) => user?.id ?? ''));
+    final raw = ref.watch(secureStoreProvider).read(_key(userId));
+    if (raw == null) return null;
     try {
       return EmergencyContact.fromJson(jsonDecode(raw));
-    } catch (_) {
+    } on FormatException {
       return null;
     }
   }
 
-  Future<void> save(EmergencyContact? contact) async {
-    if (contact == null || !contact.isValid) {
-      await _prefs.remove(_key);
-      return;
-    }
-    await _prefs.setString(_key, jsonEncode(contact.toJson()));
-  }
-}
-
-class EmergencyContactNotifier extends Notifier<EmergencyContact?> {
-  @override
-  EmergencyContact? build() {
-    final prefs = ref.watch(prefsProvider);
-    final userId = ref.watch(authProvider.select((u) => u?.id ?? ''));
-    return EmergencyContactStore(prefs, userId: userId).load();
-  }
-
   Future<void> set(EmergencyContact? contact) async {
-    final prefs = ref.read(prefsProvider);
-    final userId = ref.read(authProvider)?.id ?? '';
-    await EmergencyContactStore(prefs, userId: userId).save(contact);
-    state = (contact != null && contact.isValid) ? contact : null;
+    final valid = contact != null && contact.isValid ? contact : null;
+    await ref.read(secureStoreProvider).write(_key(ref.read(authProvider)?.id ?? ''), valid == null ? null : jsonEncode(valid.toJson()));
+    state = valid;
   }
 }
 

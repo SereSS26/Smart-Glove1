@@ -14,16 +14,19 @@ class CareTeam {
 
   final sb.SupabaseClient _client;
 
-  /// Regulile din bază îi arată pacientului doar medicii legați de el.
   Future<List<CareDoctor>> doctors() async {
-    final rows = await _client.from('profiles').select('id, full_name, details').eq('role', 'doctor').order('full_name');
+    final rows = await _client.rpc<List<dynamic>>('linked_doctors');
     return [
-      for (final r in rows)
-        CareDoctor(id: r['id'] as String, name: (r['full_name'] as String? ?? '').trim(), details: (r['details'] as String? ?? '').trim()),
+      for (final r in rows.cast<Map<String, dynamic>>())
+        CareDoctor(
+          id: r['id'] as String,
+          name: (r['full_name'] as String? ?? '').trim(),
+          details: [r['specialty'], r['clinic']].whereType<String>().map((s) => s.trim()).where((s) => s.isNotEmpty).join(' · '),
+        ),
     ];
   }
 
-  /// Medicul nu mai vede nimic din datele pacientului de acum înainte.
+  /// Medicul nu mai vede nimic de acum înainte, iar codul vechi al pacientului nu mai merge.
   Future<void> revoke(String doctorId) async {
     final me = _client.auth.currentUser?.id;
     if (me == null) return;

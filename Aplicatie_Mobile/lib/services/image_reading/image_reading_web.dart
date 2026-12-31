@@ -18,4 +18,4 @@ Future<ImageTextResult> readImageText(String path) async {
 Future<List<String>> readImageCodes(String path) async =>
     (jsonDecode((await _readImageCodes(path.toJS).toDart).toDart) as List<dynamic>).whereType<String>().toList();
 Future<String> readTextFromImage(String path) async => (await readImageText(path)).text;
-void releaseImagePath(String path) => _releaseImage(path.toJS);
+Future<void> discardPhoto(String path) async => _releaseImage(path.toJS);

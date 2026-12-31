@@ -6,11 +6,11 @@
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30" />
-    <!-- Conexiunea locală cu puntea USB de pe calculator (127.0.0.1, prin adb reverse) -->
+    <!-- Contul, sincronizarea și serverul de analiză vocală, numai prin HTTPS -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Microfon pentru testul vocal AI -->
+    <!-- Microfon pentru testul vocal -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
-    <!-- Cameră pentru scanarea cutiilor, codurilor QR/DataMatrix/bare și a rețetelor -->
+    <!-- Cameră pentru rețete, cutii de medicamente și codul QR al pacientului -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <!-- Deblocare biometrică (amprentă / recunoaștere facială) -->
@@ -27,7 +27,8 @@
         android:label="Smart Glove"
         android:name="${applicationName}"
         android:allowBackup="false"
-        android:usesCleartextTraffic="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"

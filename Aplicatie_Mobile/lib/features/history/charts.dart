@@ -125,14 +125,13 @@ class _BarPainter extends CustomPainter {
         final color = over ? AppColors.bad : AppColors.accent;
         canvas.drawRRect(rect, Paint()..color = b.highlight ? color : color.withValues(alpha: 0.75));
         if (bars.length <= 12) {
-          _text(
-            canvas,
-            b.value!.round().toString(),
-            Offset(cx, y(b.value!) - 11),
-            size: 14,
-            color: over ? AppColors.recording : AppColors.text,
-            bold: true,
+          final at = Offset(cx, y(b.value!) - 11);
+          // Fără fond, linia punctată a pragului ar trece prin cifre.
+          canvas.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: 24, height: 16), const Radius.circular(4)),
+            Paint()..color = AppColors.surface,
           );
+          _text(canvas, b.value!.round().toString(), at, size: 14, color: over ? AppColors.recording : AppColors.text, bold: true);
         }
       }
       if (b.dose) {

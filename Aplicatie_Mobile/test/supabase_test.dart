@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:manusa_app/auth/auth.dart';
 import 'package:manusa_app/auth/supabase_auth.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
+import 'package:manusa_app/data/safety_event.dart';
+import 'package:manusa_app/data/secure_store.dart';
 import 'package:manusa_app/data/supabase_clinic.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase/supabase.dart' as sb;
@@ -16,7 +18,7 @@ void main() {
     const userId = 'aaaaaaaa-0000-0000-0000-000000000001';
     final profile = {'id': userId, 'role': 'patient', 'full_name': 'Pacient de test', 'email': 'test@example.com'};
 
-    Future<(SupabaseAuth, SharedPreferences, sb.SupabaseClient)> authenticated() async {
+    Future<(SupabaseAuth, SharedPreferences, SecureStore)> authenticated() async {
       SharedPreferences.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
       final payload = base64Url.encode(utf8.encode(jsonEncode({'sub': userId, 'exp': 4102444800}))).replaceAll('=', '');
@@ -40,28 +42,29 @@ void main() {
         }),
       );
       addTearDown(client.dispose);
-      final auth = SupabaseAuth(client, prefs);
+      final secure = SecureStore.plain(prefs);
+      final auth = SupabaseAuth(client, prefs, secure);
       await auth.signIn('test@example.com', 'test12345');
-      return (auth, prefs, client);
+      return (auth, prefs, secure);
     }
 
     test('profilul salvat aparține sesiunii curente; logout îl șterge', () async {
-      final (auth, prefs, _) = await authenticated();
+      final (auth, prefs, secure) = await authenticated();
       expect(auth.restore()?.id, userId);
-      await prefs.setString('auth.profile', jsonEncode({...profile, 'id': 'alt-cont'}));
+      await secure.write('auth.profile', jsonEncode({...profile, 'id': 'alt-cont'}));
       expect(auth.restore(), isNull);
       await auth.signOut();
-      expect(prefs.getString('auth.profile'), isNull);
+      expect(secure.read('auth.profile'), isNull);
       expect(prefs.getBool('auth.remember'), isNull);
       expect(auth.restore(), isNull);
     });
 
     for (final invalid in ['{invalid', '[]', '{"id":42}']) {
       test('un profil local deteriorat nu blochează pornirea: $invalid', () async {
-        final (auth, prefs, _) = await authenticated();
-        await prefs.setString('auth.profile', invalid);
+        final (auth, _, secure) = await authenticated();
+        await secure.write('auth.profile', invalid);
         expect(auth.restore(), isNull);
-        expect(prefs.getString('auth.profile'), isNull);
+        expect(secure.read('auth.profile'), isNull);
       });
     }
 
@@ -73,6 +76,43 @@ void main() {
     });
   });
 
+  group('contul nou', () {
+    /// Cere un cont și întoarce ce a plecat spre server.
+    Future<Map<String, dynamic>> signUpBody({required bool medicalStaff}) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      late Map<String, dynamic> body;
+      final client = sb.SupabaseClient(
+        'https://exemplu.supabase.co',
+        'sb_publishable_test',
+        authOptions: const sb.AuthClientOptions(autoRefreshToken: false, authFlowType: sb.AuthFlowType.implicit),
+        httpClient: MockClient((req) async {
+          body = jsonDecode(req.body) as Map<String, dynamic>;
+          final user = {'id': 'u1', 'aud': 'authenticated', 'email': 'nou@example.com', 'created_at': '2026-01-01T00:00:00Z'};
+          return http.Response(jsonEncode(user), 200, request: req, headers: {'content-type': 'application/json'});
+        }),
+      );
+      addTearDown(client.dispose);
+      await expectLater(
+        SupabaseAuth(
+          client,
+          prefs,
+          SecureStore.plain(prefs),
+        ).signUp(name: 'Mihai Stan', email: 'nou@example.com', password: 'Parola12', medicalStaff: medicalStaff),
+        throwsA(isA<ConfirmEmailException>().having((e) => e.email, 'adresa', 'nou@example.com')),
+      );
+      return body;
+    }
+
+    test('personalul medical cere doar verificarea; aplicația nu trimite niciodată un rol', () async {
+      final staff = (await signUpBody(medicalStaff: true))['data'] as Map<String, dynamic>;
+      expect(staff, {'full_name': 'Mihai Stan', 'account_type': 'medical_staff'});
+      final patient = (await signUpBody(medicalStaff: false))['data'] as Map<String, dynamic>;
+      expect(patient.keys, isNot(contains('role')));
+      expect(patient.keys, isNot(contains('account_type')));
+    });
+  });
+
   group('erorile serverului, în română', () {
     test('parola greșită, internetul, contul existent, codul expirat', () {
       expect(
@@ -81,6 +121,7 @@ void main() {
       );
       expect(authMessage(const SocketException('Failed host lookup')), 'Nu e conexiune la internet. Încearcă din nou.');
       expect(authMessage(sb.AuthRetryableFetchException(message: 'x')), 'Nu e conexiune la internet. Încearcă din nou.');
+      expect(authMessage(http.ClientException('Failed to fetch')), 'Nu e conexiune la internet. Încearcă din nou.');
       expect(
         authMessage(sb.AuthApiException('User already registered', statusCode: '422', code: 'user_already_exists')),
         'Există deja un cont cu acest e-mail.',
@@ -127,8 +168,8 @@ void main() {
     });
 
     test('pacientul fără vârstă: detaliile nu arată „0 ani”', () {
-      expect(patientFromProfile({'id': 'x', 'full_name': 'Ana', 'age': null, 'diagnosis': ''}).details, '');
-      expect(patientFromProfile({'id': 'x', 'full_name': 'Ana', 'age': 70, 'diagnosis': ''}).nameAndAge, 'Ana, 70 ani');
+      expect(patientFromServer({'id': 'x', 'full_name': 'Ana', 'age': null, 'diagnosis': ''}).details, '');
+      expect(patientFromServer({'id': 'x', 'full_name': 'Ana', 'age': 70, 'diagnosis': ''}).nameAndAge, 'Ana, 70 ani');
     });
   });
 
@@ -137,7 +178,7 @@ void main() {
     final requests = <Uri>[];
 
     /// Un server PostgREST mic: pacientul are doar date simulate, 1.500 de minute (deci 2 pagini).
-    SupabaseClinic clinicWith({int simulatedMinutes = 1500, int patientCount = 1, bool linkFails = false}) {
+    SupabaseClinic clinicWith({int simulatedMinutes = 1500, bool linked = true, String linkStatus = 'linked'}) {
       final start = DateTime.utc(2026, 11, 1, 9);
       final minutes = [
         for (var i = 0; i < simulatedMinutes; i++)
@@ -159,21 +200,13 @@ void main() {
         final q = req.url.queryParameters;
         final table = req.url.pathSegments.last;
         Object body;
-        if (table == 'link_patient') {
-          return linkFails
-              ? http.Response(jsonEncode({'code': 'P0002', 'message': 'code_not_found', 'details': null, 'hint': null}), 400, request: req)
-              : http.Response(jsonEncode(patient), 200, request: req);
-        }
         switch (table) {
-          case 'profiles':
-            final row = {'id': patient, 'full_name': 'Ion Popescu', 'age': 68, 'diagnosis': 'boala Parkinson', 'threshold': 55};
-            final offset = int.parse(q['offset'] ?? '0');
-            final limit = int.parse(q['limit'] ?? '1000');
-            body = q['id'] != null
-                ? row
-                : [
-                    for (var i = 0; i < patientCount; i++) {...row, 'id': '$patient-$i'},
-                  ].skip(offset).take(limit).toList();
+          case 'link_patient':
+            body = {'status': linkStatus};
+          case 'linked_patients':
+            body = [
+              if (linked) {'id': patient, 'full_name': 'Ion Popescu', 'age': 68, 'diagnosis': 'boala Parkinson', 'threshold': 55},
+            ];
           case 'minute_samples':
             final rows = q['simulated'] == 'eq.true' ? minutes : <Object>[];
             final offset = int.parse(q['offset'] ?? '0');
@@ -193,13 +226,44 @@ void main() {
                 'avg_index': 50,
                 'max_index': 70,
                 'alert_count': 1,
-                'simulated': q['simulated'] == 'eq.true',
+                'simulated': '${q['simulated']}'.contains('true'),
+              },
+            ];
+          case 'test_results' when q.containsKey('session_id'):
+            body = [
+              {
+                'test': 'voice',
+                'value': 40,
+                'started_at': start.toIso8601String(),
+                'ended_at': start.add(const Duration(seconds: 6)).toIso8601String(),
+                // Pacientul scrie singur aceste valori: ce nu e număr nu ajunge pe ecranul medicului.
+                'metrics': {'index_version': 3, 'tremor_hz': 5.1, 'nota': '<b>text</b>'},
+                'trace': [1, 'x', 2],
               },
             ];
           case 'test_results':
+            Map<String, Object> result(String test, double value, {int? version}) => {
+              'test': test,
+              'value': value,
+              'started_at': start.toIso8601String(),
+              'metrics': {'index_version': ?version},
+            };
+            // De la cel mai nou la cel mai vechi, ca serverul.
             body = [
-              {'value': 3.4},
-              {'value': 3.0},
+              result('tapping_glove', 3.4),
+              result('voice', 22, version: 3),
+              result('voice', 88), // scara veche, care nu se compară
+              result('spiral', 41),
+              result('tapping_glove', 3.0),
+            ];
+          case 'motor_states':
+            body = [
+              {'recorded_at': start.toIso8601String(), 'kind': 'off'},
+              {'recorded_at': start.toIso8601String(), 'kind': 'necunoscut'},
+            ];
+          case 'safety_events':
+            body = [
+              {'user_id': patient, 'recorded_at': start.toIso8601String(), 'outcome': 'help'},
             ];
           case 'medications':
             body = [
@@ -258,7 +322,12 @@ void main() {
       expect(r.samples.first.fingers, [null, 50]);
       expect(r.sessions.single.simulated, isTrue);
       expect(r.patient.threshold, 55);
-      expect(r.tapping, [3.0, 3.4]); // cronologic
+      expect(r.simulated, isTrue);
+      expect(r.tapping.map((p) => p.value), [3.0, 3.4]); // cronologic
+      expect(r.spirals.map((p) => p.value), [41]);
+      expect(r.voices.map((p) => p.value), [22]);
+      expect(r.motorStates, hasLength(1));
+      expect(r.safetyEvents.single.outcome, SafetyOutcome.help);
       expect(r.meds.single.times, ['08:00', '20:00']);
       expect(r.intakes.single.medId, r.meds.single.id);
       final pages = requests.where((u) => u.path.endsWith('minute_samples') && u.queryParameters['simulated'] == 'eq.true');
@@ -270,19 +339,62 @@ void main() {
       ]);
     });
 
-    test('lista pacienților nu se oprește la limita primei pagini', () async {
-      final patients = await clinicWith(patientCount: 1500).patients();
-      expect(patients, hasLength(1500));
-      final pages = requests.where((u) => u.path.endsWith('profiles'));
-      expect(pages.map((u) => u.queryParameters['offset']), ['0', '1000']);
+    test('testele făcute cu telefonul se văd și lângă date simulate, și fără nicio mănușă', () async {
+      String? filter(String table) => requests.singleWhere((u) => u.path.endsWith(table)).queryParameters['simulated'];
+      final range = (from: DateTime(2026, 10, 1), to: DateTime(2026, 12, 1));
+      await clinicWith().record(patient, from: range.from, to: range.to);
+      expect((filter('/sessions'), filter('/test_results')), ('in.("false","true")', 'in.("false","true")'));
+
+      requests.clear();
+      final phoneOnly = await clinicWith(simulatedMinutes: 0).record(patient, from: range.from, to: range.to);
+      expect((filter('/sessions'), filter('/test_results')), ('in.("false")', 'in.("false")'));
+      expect(phoneOnly.simulated, isFalse);
+      expect(phoneOnly.samples, isEmpty);
+      expect(phoneOnly.voices.map((p) => p.value), [22]);
     });
 
-    test('codul greșit dă un mesaj clar', () async {
+    test('rezultatele unei sesiuni: doar numerele din ce a trimis pacientul', () async {
+      final r = (await clinicWith().sessionResults('ffffffff-0000-0000-0000-000000000001')).single;
+      expect((r.test, r.value), ('voice', 40));
+      expect(r.metrics, {'index_version': 3, 'tremor_hz': 5.1});
+      expect(r.trace, [1, 2]);
+      expect(requests.single.queryParameters['session_id'], 'eq.ffffffff-0000-0000-0000-000000000001');
+    });
+
+    test('medicul primește doar câmpurile de care are nevoie: lista vine din funcția serverului, nu din profiluri', () async {
+      final patients = await clinicWith().patients();
+      expect(patients.single.nameAndAge, 'Ion Popescu, 68 ani');
+      expect(requests.map((u) => u.path), ['/rest/v1/rpc/linked_patients']);
+    });
+
+    test('accesul oprit de pacient dă un mesaj clar, nu un ecran gol', () async {
       await expectLater(
-        clinicWith(linkFails: true).linkPatient('ZZZ-ZZZ'),
-        throwsA(isA<ClinicException>().having((e) => e.message, 'mesaj', startsWith('Nu există niciun pacient cu acest cod'))),
+        clinicWith(linked: false).record(patient, from: DateTime(2026, 10, 1), to: DateTime(2026, 12, 1)),
+        throwsA(isA<ClinicException>().having((e) => e.message, 'mesaj', 'Pacientul ți-a oprit accesul la date.')),
       );
+    });
+
+    test('rezumatul listei citește tot grupul, cu motivele de urmărit', () async {
+      final all = await clinicWith(simulatedMinutes: 30).summaries(now: DateTime(2026, 11, 2));
+      expect(all.single.patient.id, patient);
+      expect(all.single.risks.keys, contains(RiskFlag.impact));
+    });
+
+    test('fiecare răspuns la cod are mesajul lui', () async {
+      for (final (status, message) in [
+        ('code_not_found', 'Nu există niciun pacient cu acest cod'),
+        ('already_linked', 'Pacientul e deja în lista ta'),
+        ('rate_limited', 'Prea multe încercări'),
+        ('not_a_doctor', 'Doar conturile de medic verificate'),
+      ]) {
+        await expectLater(
+          clinicWith(linkStatus: status).linkPatient('ZZZ-ZZZ'),
+          throwsA(isA<ClinicException>().having((e) => e.message, status, startsWith(message))),
+        );
+      }
+      requests.clear();
       await expectLater(clinicWith().linkPatient('12'), throwsA(isA<ClinicException>()));
+      expect(requests, isEmpty);
       await clinicWith().linkPatient('k7p3qx');
     });
   });
