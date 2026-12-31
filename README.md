@@ -1,96 +1,89 @@
 # Smart Glove
 
-O mănușă cu senzori și o aplicație pentru persoanele cu Parkinson și medicii lor, în opt limbi. Pacientul urmărește tremorul mâinii și al vocii, își organizează medicamentele, cere cu vocea ce are nevoie și păstrează un istoric. Medicul vede evoluția pacienților care i-au dat codul lor și scoate rapoarte PDF și CSV.
+A sensor glove and an app for people living with Parkinson's and for their doctors, in eight languages. Patients follow the tremor of their hand and voice, take their medicines on time, ask for what they need by voice and keep a history. Doctors see how the patients who shared their code are doing, and export PDF and CSV reports.
 
-[**Deschide aplicația**](https://seress26.github.io/Smart-Glove1/) · [Vezi prezentarea video](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) · [Versiuni pentru Android](https://github.com/SereSS26/Smart-Glove1/releases)
+[**Open the app**](https://seress26.github.io/Smart-Glove1/) · [**Watch the film**](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4) (40 seconds, with sound) · [Android versions](https://github.com/SereSS26/Smart-Glove1/releases) · [Română](README.ro.md)
 
-[![Redă prezentarea Smart Glove. Ecranul pacientului cu o sesiune simulată, indicele de tremor și doi senzori flex.](docs/media/prezentare.jpg)](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4)
+[![Watch the Smart Glove film: the glove reads how the thumb and the index finger bend, the phone shows the hand live, and the doctor follows the patient on a tablet](docs/media/smart-glove-preview.webp)](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4)
 
-Filmul arată versiunea 0.4, cu date demonstrative. Interfața de acum:
+The film shows the real app with simulated data. The glove in it is a 3D illustration.
 
-| Mâna, în timp real | Istoricul săptămânii | Asistentul vocal |
-|---|---|---|
-| <img src="docs/media/ecran-live.webp" width="230" alt="Ecranul Live: o mână verde, mare, cu indicele de tremor 16 din 100 în palmă; degetul mare și arătătorul se umplu cât sunt îndoite, iar dedesubt scrie „Tremor ușor”"> | <img src="docs/media/ecran-istoric.webp" width="230" alt="Istoricul: media săptămânii, comparația cu săptămâna trecută, graficul pe zile cu pragul de alertă și observația că tremorul revine la cam 4 ore după doză"> | <img src="docs/media/ecran-asistent.webp" width="230" alt="Asistentul: lista cu ce poți spune sau apăsa și butonul mare cu microfon"> |
+## What it looks like
 
-| Testul vocal | Dozele de azi | Pacientul, văzut de medic |
-|---|---|---|
-| <img src="docs/media/ecran-voce.webp" width="230" alt="Rezultatul testului vocal: inelul cu indicele 24 din 100, cuvântul „obișnuit” și comparația cu nivelul tău"> | <img src="docs/media/ecran-doze.webp" width="230" alt="Dozele de azi: un inel cu câte un arc pentru fiecare doză, 3 din 5 făcute, și programul pe ore"> | <img src="docs/media/ecran-medic.webp" width="230" alt="Pagina unui pacient, la medic: mâna cu media tremorului pe 30 de zile, comparația cu perioada dinainte și episoadele de urmărit"> |
+![Eight phone screens. Live: a large green hand with the tremor index 16 out of 100 in the palm, where the thumb and the index finger fill up as they bend. History: the weekly average, the change since last week and a bar for each day. Notifications: a ring with 4 of 5 done and today's schedule. Settings. The voice test result: 24 out of 100, usual. The assistant: what you can say or press. Live and History again, in the dark theme.](docs/media/screens-phone.jpg)
 
-Pe tabletă și pe telefonul ținut culcat, filele trec într-un meniu lateral, iar conținutul se așază pe două coloane. Aplicația are și temă întunecată.
+![The doctor's side and the tablet. The patient list, with the reason each one needs attention; the list next to the page of the chosen patient; Live on a tablet, with a side menu; a patient's 30-day summary, with the episodes to watch.](docs/media/screens-doctor-tablet.jpg)
 
-<img src="docs/media/ecran-tableta.webp" width="720" alt="Pe tabletă: meniul lateral, mâna mare în stânga, iar în dreapta concluzia, ultimele 30 de secunde și cele două degete">
+The screen says one thing at a time: a drawing, the conclusion in words, then the numbers. You can touch any chart to read its values, or go through it with a screen reader. The app uses the Atkinson Hyperlegible typeface and large touch targets, text can grow to 200 %, and there is a light and a dark theme.
 
-## Încearcă aplicația, fără cont
+## Try it without an account
 
-**[Deschide Smart Glove în browser](https://seress26.github.io/Smart-Glove1/)**. Pe pagina de autentificare, alege **Pacient** sau **Personal medical**, apoi apasă **Vezi un exemplu**. Exemplele rulează doar pe dispozitivul tău, cu date fictive: nu cer parolă și nu trimit nimic.
+**[Open Smart Glove in the browser](https://seress26.github.io/Smart-Glove1/)**. On the sign-in page, choose **Patient** or **Medical staff**, then press **See a patient example** or **See a doctor example**. The examples run only on your device, with made-up data: they ask for no password and send nothing.
 
-- **iPhone** — Deschide aplicația în Safari, apasă **Partajare → Adaugă pe ecranul principal → Adaugă**. Iconița Smart Glove va deschide aplicația web.
-- **Android** — Folosește browserul sau instalează aplicația, când vrei notificări și legătura cu mănușa prin Bluetooth.
-- **De pe calculator** — Scanează acest cod cu telefonul pentru a deschide aplicația web.
+- **iPhone**: open the app in Safari, then press **Share → Add to Home Screen → Add**.
+- **Android**: use the browser, or install the app if you want reminders and the Bluetooth link with the glove.
+- **From a computer**: scan this code with your phone.
 
-<img src="docs/media/descarca-qr.png" width="116" alt="Cod QR către aplicația web Smart Glove">
+<img src="docs/media/descarca-qr.png" width="116" alt="QR code for the Smart Glove web app">
 
-## Alege limba interfeței
+The language button on the sign-in page, or **Settings**, switches between **Romanian, English, French, German, Simplified Chinese, Japanese, Arabic and Hungarian**. Romanian is the default, and Arabic runs from right to left. Medicine names, notes and prescription text always stay as they were written.
 
-Din selectorul de limbă de pe autentificare sau din **Setări**, pacientul și medicul pot alege **română, engleză, franceză, germană, chineză simplificată, japoneză, arabă sau maghiară**. Interfața se schimbă imediat, iar alegerea se păstrează pe dispozitiv. Româna este limba implicită; araba folosește afișare de la dreapta la stânga.
+## The glove
 
-Denumirile medicamentelor, identificatorii, notițele și textul rețetei rămân în forma originală. Alegerea limbii interfeței nu traduce și nu interpretează rețeta.
+An ESP32, an MPU6050 motion sensor at the base of the palm and two flex sensors, on the thumb and the index finger. It sends ten readings a second to the phone over Bluetooth and needs no internet. [Wiring and protocol](docs/HARDWARE.md)
 
-## Spune ce ai nevoie
+The values are for guidance. **Smart Glove is not a medical device.**
 
-Butonul mare cu microfon stă pe toate filele pacientului. O apăsare și o propoziție: „Am luat doza de dimineață”, „Mă simt rigid”, „Fă raportul pentru medic”, „Mi-e rău, anunț-o pe fiica mea”. Același lucru se poate scrie sau apăsa.
+## Say what you need
 
-Asistentul repetă ce a înțeles și întreabă înainte să bifeze o doză. Un medicament dictat se salvează numai după ce îl verifici pe ecran. Nu dă sfaturi despre doze și nu trimite nimic singur. Vocea devine text cu dictarea telefonului sau a browserului, de obicei prin Apple sau Google, și numai cu acordul tău. [Ce înțelege, ce refuză și cum a fost probat](docs/ASISTENT.md)
+The large microphone button is on every patient tab. One press and one sentence: “I took my morning dose”, “I feel stiff”, “Make the report for my doctor”, “I feel unwell, tell my daughter”. The same things can be typed or pressed.
 
-## Medicamente și ore de administrare
+The assistant repeats what it understood and asks before it marks a dose. A dictated medicine is saved only after you check it on the screen. It gives no advice about doses and sends nothing by itself. Your voice becomes text with the dictation of the phone or the browser, usually through Apple or Google, and only if you agree. [What it understands, what it refuses and how it was tested](docs/ASISTENT.md) (in Romanian)
 
-Din **Notificări**, poți adăuga un medicament în patru moduri.
+## Medicines and times
 
-| Ce ai la îndemână | Ce faci în aplicație |
+There are four ways to add a medicine, from **Notifications**:
+
+| What you have | What you do |
 |---|---|
-| O cutie cu un cod | Fotografiezi codul QR, DataMatrix sau codul de bare. Aplicația verifică identificatorul și îl caută într-un catalog local restrâns de opt produse. |
-| O cutie cu etichetă | Fotografiezi denumirea și concentrația. Aplicația propune denumirea și o notiță. Copiezi concentrația de pe etichetă în câmpul de verificare. |
-| Rețeta medicului | Fotografiezi rețeta sau alegi o imagine din galerie. Verifici fiecare denumire citită. Dacă scrisul e greu de descifrat, poți corecta rezultatul sau introduce manual medicamentul. |
-| Doar denumirea | O scrii direct. Poți adăuga și o notiță. |
+| A box with a code | Photograph the QR, DataMatrix or bar code. The app checks it and looks it up in a small local catalogue of eight products. |
+| A box with a label | Photograph the name and the strength. The app suggests the name and a note; you copy the strength from the label to confirm it. |
+| The doctor's prescription | Photograph it or pick a picture. You check every name that was read, and correct what is wrong. |
+| Only the name | Type it. |
 
-Confirmi detaliile și stabilești programul primit de la medic: de câte ori pe zi și la ce ore apare medicamentul. Codul cutiei nu stabilește doza, orele sau stocul rămas. Fotografia este procesată pe dispozitiv. Un cod necunoscut poate fi completat din textul de pe cutie sau manual. Scanarea nu este un catalog național complet și nu garantează citirea scrisului de mână. [Cum funcționează recunoașterea și ce produse include](docs/SCAN_RECOGNITION.md). În browser poți consulta programul. Notificările la orele alese funcționează în aplicația nativă, cu permisiunea telefonului.
+You then set the schedule your doctor gave you. The code on the box never sets the dose, the times or the stock, and photos are read on the device. Scanning is not a complete national catalogue and does not promise to read handwriting. Reminders at the chosen times work in the installed app; the browser only shows the schedule. [How recognition works](docs/SCAN_RECOGNITION.md) (in Romanian) · [Test code to scan](docs/media/exemplu-scanare.png)
 
-**Încearcă scanarea fără o cutie.** Salvează imaginea demonstrativă și alege-o din galerie la scanarea cutiei. [Imagine cu un cod de test](docs/media/exemplu-scanare.png)
+## What each side gets
 
-## Măsurători și evoluție
-
-| Pentru pacient | Pentru medic |
+| Patient | Doctor |
 |---|---|
-| Date Live despre tremor și mișcarea degetului mare și a arătătorului | Lista pacienților, cu motivul pentru care merită văzuți: tremor în creștere, aderență mică, impact, lipsa datelor |
-| Teste ghidate: repaus, postură, mișcare, tapping, spirală și voce | Grafice pe 7, 30 sau 90 de zile și legătura dintre doze și tremor |
-| Programul medicamentelor și evidența dozelor | Rapoarte PDF cu grafice și exporturi CSV |
-| Efectul dozei: cum se schimbă tremorul în orele de după medicament | Același grafic, în fișa pacientului și în raport |
-| Pagina „Consultația”: întrebările tale și ce s-a schimbat de la ultima vizită, pe o singură pagină PDF | Pagina pe care pacientul o aduce la consultație |
-| Întrebarea „Ești bine?” după un impact simțit de mănușă | Pacienți adăugați numai cu codul lor, tastat sau scanat |
+| Live tremor, and how far the thumb and the index finger bend | A patient list with the reason each one needs attention: rising tremor, missed doses, an impact, no data |
+| Guided tests: rest, posture, movement, tapping, spiral and voice | Charts over 7, 30 or 90 days, and how doses and tremor go together |
+| The medicine schedule and the record of doses | PDF reports with charts, and CSV exports |
+| The dose effect: how tremor changes in the hours after a medicine | The same chart, in the patient's page and in the report |
+| An appointment page: your questions and what changed since the last visit, on one PDF page | The page the patient brings to the appointment |
+| “Are you okay?” after the glove feels an impact | Patients are added only with their own code, typed or scanned |
 
-Interfața folosește caractere Atkinson, ținte de atingere mari și text care poate fi mărit la 200 %, pe temă deschisă sau întunecată.
+## Accounts and data
 
-Mănușa folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Se leagă de telefon prin Bluetooth, fără internet. Valorile sunt orientative. Proiectul nu este un dispozitiv medical.
+- **Patients** create their own account and get a code. A doctor can follow them only with that code. The patient can stop the access at any time, and the code changes.
+- **Medical staff** can create an account, but see no patients until they are verified: with a single-use invitation, or after an administrator approves them.
+- These rules are enforced by the database, not by the app. An account can be deleted for good from inside the app.
+- Prescription photos are read on the device. The voice recording goes to the server only with the patient's consent, and is not kept.
+- Questions for the doctor stay on the phone. The doctor sees them only on the PDF page the patient shows.
 
-## Conturi și date
+## For developers
 
-- **Pacientul** își face singur cont și primește un cod. Medicul îl poate urmări doar cu acest cod. Pacientul oprește accesul oricând, iar codul se schimbă.
-- **Personalul medical** își face cont, dar nu vede niciun pacient până la verificare: cu o invitație de unică folosință sau după aprobarea unui administrator.
-- Regulile sunt aplicate de baza de date, nu de aplicație. Un cont poate fi șters definitiv din aplicație.
-- Fotografiile rețetelor se citesc pe dispozitiv. Vocea din testul vocal pleacă la server numai cu acordul pacientului și nu se păstrează.
-- Întrebările pentru medic rămân pe telefon. Medicul le vede doar în pagina PDF pe care i-o arăți.
-
-## Dezvoltare
-
-| Componentă | Unde o găsești |
+| Part | Where |
 |---|---|
-| Aplicația Flutter pentru iOS, Android și web | [Cod și rulare locală](Aplicatie_Mobile/) |
-| Baza de date și rolurile Supabase | [Migrări, verificarea medicilor, teste](Aplicatie_Mobile/supabase/README.md) |
-| Mănușa și protocolul de date | [Firmware ESP32](src/glove.cpp) · [Montaj și protocol](docs/HARDWARE.md) |
-| Analiza vocii | [Server și instrucțiuni](voice_server/README.md) · [Ce măsoară și cât de bine](voice_server/EVALUATION.md) |
-| Asistentul vocal | [Comenzi, reguli și probe](docs/ASISTENT.md) |
-| Prezentarea live, în 3 minute | [Scenariu și plan de rezervă](docs/SCMUPT_DEMO.md) |
-| Ce urmează | [Propuneri pentru concurs și după el](docs/COMPETITION_ROADMAP.md) |
-| Verificări, semnare și publicare | [Ghidul proiectului](docs/DEPLOYMENT.md) · [Rezultate CI](https://github.com/SereSS26/Smart-Glove1/actions/workflows/verify-and-publish.yml) |
+| Flutter app for iOS, Android and web | [Code and local setup](Aplicatie_Mobile/) · [Design guide](Aplicatie_Mobile/DESIGN.md) |
+| Supabase database and roles | [Migrations, doctor verification, tests](Aplicatie_Mobile/supabase/README.md) |
+| Glove and data protocol | [ESP32 firmware](src/glove.cpp) · [Hardware](docs/HARDWARE.md) |
+| Voice analysis | [Server](voice_server/README.md) · [What it measures, and how well](voice_server/EVALUATION.md) |
+| Live demo in 3 minutes | [Script and backup plan](docs/SCMUPT_DEMO.md) |
+| What comes next | [Roadmap](docs/COMPETITION_ROADMAP.md) |
+| Checks, signing and release | [Guide](docs/DEPLOYMENT.md) · [CI results](https://github.com/SereSS26/Smart-Glove1/actions/workflows/verify-and-publish.yml) |
 
-Proiect realizat de Artur, Solo și Alina.
+The documents linked here, and the comments in the code, are in Romanian.
+
+A project by Artur, Solo and Alina.
