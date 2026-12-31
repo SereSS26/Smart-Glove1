@@ -172,6 +172,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
               AppCard(
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     for (var i = 0; i < widget.outcomes.length; i++) ...[
                       if (i > 0) Divider(color: AppColors.divider),
@@ -234,14 +235,13 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
     final d = _delta(k, v);
     final name = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         FitWords.text(k.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
         FitWords.text(detail, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
       ],
     );
-    return ConstrainedBox(
-      constraints: const BoxConstraints(minHeight: 60),
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 7),
       child: d == null
           ? name
           : AdaptiveRow(

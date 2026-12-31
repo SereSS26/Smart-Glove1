@@ -121,6 +121,7 @@ abstract final class AiProgressReportGenerator {
       baselineScore: baselineScore,
       scoreDeltaPct: scoreDeltaPct,
       primaryTap: primaryTap,
+      tapBaseline: tapBaseline,
       tapDeltaPct: tapDeltaPct,
     );
 
@@ -225,6 +226,7 @@ abstract final class AiProgressReportGenerator {
     required double? baselineScore,
     required int? scoreDeltaPct,
     required TestResultRecord? primaryTap,
+    required double? tapBaseline,
     required int? tapDeltaPct,
   }) {
     if (currentScore != null) {
@@ -254,12 +256,15 @@ abstract final class AiProgressReportGenerator {
 
     if (primaryTap != null) {
       final rate = Fmt.decimal(primaryTap.value);
-      if (tapDeltaPct != null && tapDeltaPct.abs() >= _stableBandPct) {
+      if (tapDeltaPct == null || tapBaseline == null) {
+        return tr('Viteza de tapping este {0} atingeri/s. Testele următoare arată dacă se schimbă.', [rate]);
+      }
+      if (tapDeltaPct.abs() >= _stableBandPct) {
         return tapDeltaPct > 0
             ? tr('Viteza de tapping este {0} atingeri/s, cu {1} % mai rapidă decât media ta anterioară.', [rate, tapDeltaPct])
             : tr('Viteza de tapping este {0} atingeri/s, cu {1} % mai lentă decât media ta anterioară.', [rate, tapDeltaPct.abs()]);
       }
-      return tr('Viteza de tapping este {0} atingeri/s, menținându-se la un ritm constant.', [rate]);
+      return tr('Viteza de tapping este {0} atingeri/s, apropiată de media ta anterioară ({1}).', [rate, Fmt.decimal(tapBaseline)]);
     }
 
     return tr('Sesiunea a fost înregistrată complet și adăugată la istoricul tău de monitorizare.');

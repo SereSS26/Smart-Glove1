@@ -20,8 +20,10 @@ class TappingResult {
   /// Cât scade amplitudinea spre final față de început (0–1); la ecran, cât încetinește ritmul.
   final double fatigue;
 
-  /// „regulat” / „puțin neregulat” / „neregulat”.
-  String get rhythmLabel => regularity < 0.15 ? tr('ritm regulat') : (regularity < 0.3 ? tr('ritm puțin neregulat') : tr('ritm neregulat'));
+  /// „regulat” / „puțin neregulat” / „neregulat”. Un ritm are cel puțin două intervale, adică trei atingeri.
+  String get rhythmLabel => taps < 3
+      ? tr('prea puține pentru ritm')
+      : (regularity < 0.15 ? tr('ritm regulat') : (regularity < 0.3 ? tr('ritm puțin neregulat') : tr('ritm neregulat')));
 
   Map<String, num> toMetrics() => {
     'taps': taps,

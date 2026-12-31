@@ -57,6 +57,17 @@ void main() {
       expect(r.amplitude, 80);
       expect(r.regularity, closeTo(0, 1e-9));
     });
+
+    test('fără atingeri destule nu se spune nimic despre ritm', () {
+      for (final times in const [
+        <double>[],
+        [1.0],
+        [1.0, 1.5],
+      ]) {
+        expect(analyzeScreenTapping(times, duration: 20).rhythmLabel, 'prea puține pentru ritm');
+      }
+      expect(analyzeScreenTapping(const [1, 1.5, 2], duration: 20).rhythmLabel, 'ritm regulat');
+    });
   });
 
   test('baza de date trece de la versiunea 1 la 2 fără să piardă sesiunile', () async {

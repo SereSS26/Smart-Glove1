@@ -119,7 +119,20 @@ void main() {
           previousSessions: before,
         ),
       );
-      expect(tapping.summary, contains('3,2 atingeri/s'));
+      expect(tapping.summary, 'Viteza de tapping este 3,2 atingeri/s. Testele următoare arată dacă se schimbă.');
+    });
+
+    test('la tapping compară viteza cu media anterioară, fără să vorbească despre ritm', () {
+      String summary(double now) => AiProgressReportGenerator.generate(
+        AiSessionContext(
+          threshold: 60,
+          results: [result(TestKind.tappingScreen, now)],
+          previousTestAverages: const {TestKind.tappingScreen: 3},
+        ),
+      ).summary;
+      expect(summary(3.1), 'Viteza de tapping este 3,1 atingeri/s, apropiată de media ta anterioară (3,0).');
+      expect(summary(3.6), contains('cu 20 % mai rapidă'));
+      expect(summary(2.4), contains('cu 20 % mai lentă'));
     });
 
     test('testul vocal se compară doar cu teste pe aceeași scară și spune ritmul tremorului', () {
