@@ -35,7 +35,9 @@ Future<void> loadFonts() async {
   }
   await loader.load();
   for (final font in UiMessages.scriptFonts.values) {
-    await (FontLoader(font)..addFont(rootBundle.load('assets/fonts/scripts/$font.ttf'))).load();
+    final script = FontLoader(font)..addFont(rootBundle.load('assets/fonts/scripts/$font.ttf'));
+    if (font == UiMessages.scriptFonts['ar']) script.addFont(rootBundle.load('assets/fonts/scripts/$font-Bold.ttf'));
+    await script.load();
   }
 }
 

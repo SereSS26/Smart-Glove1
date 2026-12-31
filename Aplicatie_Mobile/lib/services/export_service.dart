@@ -94,25 +94,26 @@ abstract final class ExportService {
             cellAlignment: PdfFonts.start,
             headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold, color: PdfInk.muted, fontSize: 11),
             cellStyle: const pw.TextStyle(fontSize: 13),
-            headers: [tr(S.durationLabel), tr(S.avgFrequency), tr(S.avgIndex), tr(S.maxIndex), tr('Alerte')],
+            tableDirection: PdfFonts.direction,
+            headers: PdfFonts.row([tr(S.durationLabel), tr(S.avgFrequency), tr(S.avgIndex), tr(S.maxIndex), tr('Alerte')]),
             data: [
-              [
+              PdfFonts.row([
                 Fmt.duration(s.duration),
                 s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)]),
                 '${s.avgIndex} (${Severity.fromIndex(s.avgIndex).label})',
                 '${s.maxIndex} (${Severity.fromIndex(s.maxIndex).label})',
                 '${s.alertCount}',
-              ],
+              ]),
             ],
           ),
           if (aiReport != null) ...[pw.SizedBox(height: 12), aiReportBox(aiReport)],
           if (samples.length >= 2) ...[
             title('${tr(S.indexOverTime)} (0–100)'),
-            _chart(samples, [(tr('Tremor'), PdfInk.accent, (x) => x.index.toDouble())]),
+            _chart(samples, s.duration, [(tr('Tremor'), PdfInk.accent, (x) => x.index.toDouble())]),
           ],
           if (samples.where((x) => x.fingers.any((f) => f != null)).length >= 2) ...[
             title(tr('Îndoirea degetelor, %')),
-            _chart(samples, [
+            _chart(samples, s.duration, [
               (tr('Deget mare'), PdfInk.accent, (x) => x.fingers.elementAtOrNull(0)?.toDouble()),
               (tr('Arătător'), PdfInk.blue, (x) => x.fingers.elementAtOrNull(1)?.toDouble()),
             ]),
@@ -134,35 +135,46 @@ abstract final class ExportService {
     EventKind.note => tr('Notă: {0}', [e.text]),
   };
 
-  static pw.Widget _chart(List<SampleRecord> samples, List<(String, PdfColor, double? Function(SampleRecord x))> lines) {
+  static pw.Widget _chart(List<SampleRecord> samples, Duration duration, List<(String, PdfColor, double? Function(SampleRecord x))> lines) {
     final start = samples.first.at;
-    final total = samples.last.at.difference(start).inSeconds.clamp(1, 1 << 30);
-    // Axa timpului rămâne de la stânga la dreapta în toate limbile.
-    return pw.Directionality(
-      textDirection: pw.TextDirection.ltr,
-      child: pw.SizedBox(
-        height: 130,
-        child: pw.Chart(
-          grid: pw.CartesianGrid(
-            xAxis: pw.FixedAxis.fromStrings(['0', Fmt.duration(Duration(seconds: total ~/ 2)), Fmt.duration(Duration(seconds: total))]),
-            yAxis: pw.FixedAxis([0, 25, 50, 75, 100], divisions: true),
-          ),
-          datasets: [
-            for (final (label, color, value) in lines)
-              pw.LineDataSet(
-                legend: label,
-                drawPoints: false,
-                color: color,
-                lineWidth: 1.4,
-                data: [
-                  for (final x in samples)
-                    if (value(x) case final v?) pw.PointChartValue(2 * x.at.difference(start).inSeconds / total, v),
-                ],
+    final total = duration.inSeconds.clamp(1, 1 << 30);
+    final times = [
+      '0',
+      for (final part in [0.5, 1.0]) Fmt.duration(Duration(seconds: (total * part).round())),
+    ];
+    return pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        // Axa timpului rămâne de la stânga la dreapta în toate limbile.
+        pw.Directionality(
+          textDirection: pw.TextDirection.ltr,
+          child: pw.SizedBox(
+            height: 130,
+            child: pw.Chart(
+              grid: pw.CartesianGrid(
+                xAxis: pw.FixedAxis<int>([0, 1, 2], buildLabel: (i) => pw.Text(times[i.toInt()], textDirection: PdfFonts.direction)),
+                yAxis: pw.FixedAxis([0, 25, 50, 75, 100], divisions: true),
               ),
-          ],
-          overlay: lines.length > 1 ? pw.ChartLegend(direction: pw.Axis.horizontal, position: pw.Alignment.topRight) : null,
+              datasets: [
+                for (final (_, color, value) in lines)
+                  pw.LineDataSet(
+                    drawPoints: false,
+                    color: color,
+                    lineWidth: 1.4,
+                    data: [
+                      for (final x in samples)
+                        if (value(x) case final v?) pw.PointChartValue(2 * x.at.difference(start).inSeconds / total, v),
+                    ],
+                  ),
+              ],
+            ),
+          ),
         ),
-      ),
+        if (lines.length > 1) ...[
+          pw.SizedBox(height: 4),
+          pdfLegend([for (final (label, color, _) in lines) (label, color)]),
+        ],
+      ],
     );
   }
 }

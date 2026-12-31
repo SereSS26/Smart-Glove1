@@ -60,6 +60,18 @@ void main() {
     expect(missing, isEmpty);
   });
 
+  test('fontul arab are singur și literele latine: în PDF, un al doilea font ar dezlega literele', () {
+    final needed = {
+      ..._characters('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'),
+      ...(jsonDecode(File('assets/l10n/ar.json').readAsStringSync()) as Map).values.join().runes.where((c) => c > 0x20),
+      for (var linked = 0xFE80; linked <= 0xFEFC; linked++) linked,
+    };
+    for (final name in ['NotoSansArabic', 'NotoSansArabic-Bold']) {
+      final missing = needed.difference(_characters('assets/fonts/scripts/$name.ttf'));
+      expect(missing.map(String.fromCharCode), isEmpty, reason: '$name: rulează tool/subset_fonts.py');
+    }
+  });
+
   test('fonturile aplicației conțin fiecare caracter din traduceri', () {
     final latin = _characters('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf');
     for (final code in UiMessages.names.keys.where((v) => v != 'ro')) {

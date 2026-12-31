@@ -127,6 +127,7 @@ abstract final class ReportService {
 }
 
 /// Fonturile aplicației pentru PDF: diacritice, chineză, japoneză și arabă.
+/// Fontul arab are și literele latine: cu un font de rezervă, PDF-ul ar desena fiecare literă arabă separat, nelegată.
 class PdfFonts {
   PdfFonts._(this.theme);
 
@@ -135,6 +136,9 @@ class PdfFonts {
   static Future<PdfFonts> load() async {
     Future<pw.Font> font(String path) async => pw.Font.ttf(await rootBundle.load('assets/fonts/$path.ttf'));
     final script = UiMessages.scriptFonts[UiMessages.language];
+    if (UiMessages.language == 'ar') {
+      return PdfFonts._(pw.ThemeData.withFont(base: await font('scripts/$script'), bold: await font('scripts/$script-Bold')));
+    }
     return PdfFonts._(
       pw.ThemeData.withFont(
         base: await font('AtkinsonHyperlegibleNext-Regular'),
@@ -145,6 +149,12 @@ class PdfFonts {
   }
 
   static pw.TextDirection get direction => UiMessages.language == 'ar' ? pw.TextDirection.rtl : pw.TextDirection.ltr;
+
+  /// Celulele unui rând de tabel, în ordinea de citire: în arabă, prima e în dreapta.
+  static List<T> row<T>(List<T> cells) => direction == pw.TextDirection.rtl ? cells.reversed.toList() : cells;
+
+  /// În arabă, un rând care începe cu un nume latin (un medicament) tot de la dreapta la stânga se citește.
+  static String line(String text) => direction == pw.TextDirection.rtl ? '\u200F$text' : text;
 
   /// Marginea de unde începe textul: dreapta în arabă.
   static pw.Alignment get start => direction == pw.TextDirection.rtl ? pw.Alignment.centerRight : pw.Alignment.centerLeft;
@@ -222,7 +232,9 @@ class _PdfReport {
           ..._episodes(),
           if (r.motor.total > 0) ..._section(tr('Stări ON / OFF notate de pacient'), [_motorBar()]),
           if (r.medication && r.record.meds.isNotEmpty)
-            ..._section(tr('Medicație'), [for (final m in r.record.meds) _line('${m.title} · ${m.doseShort} · ${m.times.join(', ')}')]),
+            ..._section(tr('Medicație'), [
+              for (final m in r.record.meds) _line('${latin(m.title)} · ${m.doseShort} · ${m.times.join(', ')}'),
+            ]),
           if (r.sessions && r.periodSessions.isNotEmpty)
             ..._section(tr('Sesiuni'), [
               _sessions(),
@@ -246,7 +258,7 @@ class _PdfReport {
 
   pw.Widget _line(String text) => pw.Padding(
     padding: const pw.EdgeInsets.only(bottom: 2),
-    child: pw.Text('• $text', style: const pw.TextStyle(fontSize: 10.5)),
+    child: pw.Text(PdfFonts.line('• $text'), style: const pw.TextStyle(fontSize: 10.5)),
   );
 
   pw.Widget _simulatedNote() => pw.Container(
@@ -401,23 +413,23 @@ class _PdfReport {
           ),
         ),
         pw.SizedBox(height: 5),
-        _legend([for (final (label, count, color) in parts) ('$label: $count', color)]),
+        pdfLegend([for (final (label, count, color) in parts) ('$label: $count', color)]),
       ],
     );
   }
 
   pw.Widget _sessions() => pw.TableHelper.fromTextArray(
-    headers: [tr('Data'), tr(S.session), tr('Durată'), tr('Media'), tr('Maxim'), tr('Alerte')],
+    headers: PdfFonts.row([tr('Data'), tr(S.session), tr('Durată'), tr('Media'), tr('Maxim'), tr('Alerte')]),
     data: [
       for (final s in r.periodSessions.take(_maxSessions))
-        [
+        PdfFonts.row([
           Fmt.dayAndTime(s.startedAt, now: r.now),
           s.title,
           Fmt.duration(s.duration),
           s.hasIndex ? '${s.avgIndex}' : '—',
           s.hasIndex ? '${s.maxIndex}' : '—',
           '${s.alertCount}',
-        ],
+        ]),
     ],
     headerStyle: pw.TextStyle(fontSize: 10, fontWeight: pw.FontWeight.bold, color: PdfInk.muted),
     cellStyle: const pw.TextStyle(fontSize: 10),
@@ -426,6 +438,7 @@ class _PdfReport {
     border: pw.TableBorder(horizontalInside: pw.BorderSide(color: PdfInk.border, width: 0.6)),
     headerAlignment: PdfFonts.start,
     cellAlignment: PdfFonts.start,
+    tableDirection: PdfFonts.direction,
     headerCellDecoration: pw.BoxDecoration(
       border: pw.Border(bottom: pw.BorderSide(color: PdfInk.border)),
     ),
@@ -452,9 +465,16 @@ pw.Widget simulatedWatermark() => pw.Center(
     angle: 0.6,
     child: pw.Opacity(
       opacity: 0.10,
-      child: pw.Text(
-        tr('DATE SIMULATE'),
-        style: pw.TextStyle(fontSize: 76, fontWeight: pw.FontWeight.bold, color: PdfInk.alertText),
+      // Pe un singur rând, oricât de lung e textul în limba aleasă.
+      child: pw.SizedBox(
+        width: 520,
+        child: pw.FittedBox(
+          child: pw.Text(
+            tr('DATE SIMULATE'),
+            softWrap: false,
+            style: pw.TextStyle(fontSize: 76, fontWeight: pw.FontWeight.bold, color: PdfInk.alertText),
+          ),
+        ),
       ),
     ),
   ),
@@ -479,12 +499,16 @@ pw.Widget aiReportBox(AiProgressReport report) => pw.Container(
       pw.Text(report.headline, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
       pw.SizedBox(height: 3),
       pw.Text(report.summary, style: const pw.TextStyle(fontSize: 10.5)),
-      for (final h in report.highlights) ...[pw.SizedBox(height: 2), pw.Text('• $h', style: const pw.TextStyle(fontSize: 10.5))],
+      for (final h in report.highlights) ...[
+        pw.SizedBox(height: 2),
+        pw.Text(PdfFonts.line('• $h'), style: const pw.TextStyle(fontSize: 10.5)),
+      ],
     ],
   ),
 );
 
-pw.Widget _legend(List<(String, PdfColor)> items) => pw.Wrap(
+/// Legenda unui grafic. Stă în afara lui: axele merg mereu de la stânga, dar textul urmează limba.
+pw.Widget pdfLegend(List<(String, PdfColor)> items) => pw.Wrap(
   spacing: 14,
   runSpacing: 3,
   children: [
@@ -531,11 +555,10 @@ class PdfSeriesChart extends pw.StatelessWidget {
   @override
   pw.Widget build(pw.Context context) {
     final small = pw.TextStyle(fontSize: 8.5, color: PdfInk.muted);
-    final rtl = PdfFonts.direction == pw.TextDirection.rtl;
     // Axele rămân de la stânga la dreapta în toate limbile, ca graficul să nu fie citit invers.
     final dates = [days.first.day, if (days.length > 13) days[days.length ~/ 2].day, days.last.day];
     return pw.Column(
-      crossAxisAlignment: rtl ? pw.CrossAxisAlignment.end : pw.CrossAxisAlignment.start,
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
       children: [
         pw.Text(title, style: pw.TextStyle(fontSize: 12, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 4),
@@ -564,7 +587,7 @@ class PdfSeriesChart extends pw.StatelessWidget {
                     pw.SizedBox(height: 3),
                     pw.Row(
                       mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                      children: [for (final d in dates) pw.Text(Fmt.shortDate(d), style: small)],
+                      children: [for (final d in dates) pw.Text(Fmt.shortDate(d), style: small, textDirection: PdfFonts.direction)],
                     ),
                   ],
                 ),
@@ -573,7 +596,7 @@ class PdfSeriesChart extends pw.StatelessWidget {
           ),
         ),
         pw.SizedBox(height: 3),
-        _legend([if (bars case final b?) (b.$1, b.$2), for (final l in lines) (l.$1, l.$2)]),
+        pdfLegend([if (bars case final b?) (b.$1, b.$2), for (final l in lines) (l.$1, l.$2)]),
       ],
     );
   }

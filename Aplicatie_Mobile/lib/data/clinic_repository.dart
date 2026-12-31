@@ -38,7 +38,7 @@ class ClinicPatient {
   ].join(' · ');
 
   /// „Ion Popescu, 68 ani” sau doar numele, dacă vârsta nu e cunoscută.
-  String get nameAndAge => age > 0 ? tr('{0}, {1} ani', [name, age]) : name;
+  String get nameAndAge => age > 0 ? tr('{0}, {1} ani', [latin(name), age]) : name;
 }
 
 /// Rezultatul unui test, cu data lui.

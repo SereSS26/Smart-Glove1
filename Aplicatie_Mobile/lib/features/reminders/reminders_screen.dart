@@ -380,7 +380,7 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
     final m = e.med!;
     await ref.read(remindersActionsProvider).markTaken(m, e.at);
     showMessage(
-      tr('Am notat: {0}, {1}.', [m.title, Fmt.time(DateTime.now())]),
+      tr('Am notat: {0}, {1}.', [latin(m.title), Fmt.time(DateTime.now())]),
       actionLabel: tr('Anulează'),
       onAction: () => ref.read(remindersActionsProvider).undo(m, e.at),
     );
@@ -553,7 +553,7 @@ class _PlanRow extends StatelessWidget {
       PlanStatus.missed => (Symbols.error_rounded, AppColors.bad, true),
       PlanStatus.passed => (Symbols.check_rounded, AppColors.textMuted, false),
     };
-    final title = m != null ? '${m.title} · ${m.doseShort}' : e.reminder!.title;
+    final title = m != null ? '${latin(m.title)} · ${m.doseShort}' : e.reminder!.title;
     final sub = switch (e.status) {
       PlanStatus.done when m != null => tr('luat la {0}', [Fmt.time(e.doneAt ?? e.at)]),
       PlanStatus.done => tr('făcut azi'),

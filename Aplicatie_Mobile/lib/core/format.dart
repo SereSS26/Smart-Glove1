@@ -35,9 +35,9 @@ abstract final class Fmt {
 
   static String duration(Duration d) {
     final m = d.inMinutes;
-    if (m < 1) return '${d.inSeconds} s';
-    if (m < 60) return '$m min';
-    return '${d.inHours} h ${m % 60} min';
+    if (m < 1) return tr('{0} s', [d.inSeconds]);
+    if (m < 60) return tr('{0} min', [m]);
+    return tr('{0} h {1} min', [d.inHours, m % 60]);
   }
 
   /// 04:12 (sau 1:05:12 peste o oră)
@@ -66,7 +66,12 @@ abstract final class Fmt {
     final hm = time(t);
     if (day == today) return tr('Azi, {0}', [hm]);
     if (day == DateTime(today.year, today.month, today.day - 1)) return tr('Ieri, {0}', [hm]);
-    return '${shortDate(t)}, $hm';
+    final separator = switch (UiMessages.language) {
+      'zh' || 'ja' || 'hu' => ' ',
+      'ar' => '، ',
+      _ => ', ',
+    };
+    return '${shortDate(t)}$separator$hm';
   }
 
   /// „joi, 12 nov · 09:14”

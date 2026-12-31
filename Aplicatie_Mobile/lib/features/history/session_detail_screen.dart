@@ -186,7 +186,9 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                           threshold: threshold,
                         ),
                         const SizedBox(height: 6),
+                        // Graficul merge de la stânga la dreapta în toate limbile, deci și orele de sub el.
                         Row(
+                          textDirection: TextDirection.ltr,
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             for (final f in [0.0, 0.5, 1.0])

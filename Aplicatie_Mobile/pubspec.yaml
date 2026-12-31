@@ -86,3 +86,6 @@ flutter:
     - family: NotoSansArabic
       fonts:
         - asset: assets/fonts/scripts/NotoSansArabic.ttf
+          weight: 500
+        - asset: assets/fonts/scripts/NotoSansArabic-Bold.ttf
+          weight: 800
