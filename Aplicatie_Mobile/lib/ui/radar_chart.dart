@@ -147,7 +147,7 @@ class MultimodalRadarChart extends StatelessWidget {
             children: [
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(999)),
+                decoration: ShapeDecoration(color: AppColors.accentSoft, shape: const StadiumBorder()),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -165,7 +165,7 @@ class MultimodalRadarChart extends StatelessWidget {
               if (delta != null && delta != 0)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(color: delta > 0 ? AppColors.okBg : AppColors.badBg, borderRadius: BorderRadius.circular(999)),
+                  decoration: ShapeDecoration(color: delta > 0 ? AppColors.okBg : AppColors.badBg, shape: const StadiumBorder()),
                   child: Text(
                     delta > 0 ? '+$delta' : '$delta',
                     style: TextStyle(

@@ -109,51 +109,37 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0, 0.34, 1],
-            colors: [
-              AppColors.accentSoft.withValues(alpha: AppColors.isDark ? 0.55 : 0.75),
-              AppColors.background,
-              AppColors.background,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: SingleChildScrollView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _Brand(),
-                    const SizedBox(height: 14),
-                    const Align(alignment: Alignment.center, child: LanguagePicker()),
-                    const SizedBox(height: 22),
-                    _card(context),
-                    const SizedBox(height: 14),
-                    OutlineBigButton(
-                      icon: Symbols.play_circle_rounded,
-                      title: _openingDemo
-                          ? tr('Pregătesc exemplul…')
-                          : (_role == UserRole.doctor ? tr('Vezi un exemplu de medic') : tr('Vezi un exemplu de pacient')),
-                      subtitle: tr('Fără cont, cu date inventate'),
-                      onPressed: _busy ? null : _enterDemo,
-                    ),
-                    const SizedBox(height: 18),
-                    Text(
-                      tr('Valorile sunt orientative și nu înlocuiesc consultația medicală.'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.textMuted),
-                    ),
-                  ],
-                ),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const _Brand(),
+                  const SizedBox(height: 14),
+                  const Align(alignment: Alignment.center, child: LanguagePicker()),
+                  const SizedBox(height: 22),
+                  _card(context),
+                  const SizedBox(height: 14),
+                  OutlineBigButton(
+                    icon: Symbols.play_circle_rounded,
+                    title: _openingDemo
+                        ? tr('Pregătesc exemplul…')
+                        : (_role == UserRole.doctor ? tr('Vezi un exemplu de medic') : tr('Vezi un exemplu de pacient')),
+                    subtitle: tr('Fără cont, cu date inventate'),
+                    onPressed: _busy ? null : _enterDemo,
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    tr('Valorile sunt orientative și nu înlocuiesc consultația medicală.'),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15, height: 1.4, color: AppColors.textMuted),
+                  ),
+                ],
               ),
             ),
           ),
@@ -166,19 +152,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final tr = translationsOf(context);
     final canRegister = ref.watch(authRepositoryProvider).canRegister;
     final locked = _cooldownSeconds > 0;
-    return Container(
+    return AppCard(
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: AppColors.border),
-        boxShadow: AppColors.isDark
-            ? const []
-            : const [
-                BoxShadow(color: Color(0x0D24151D), blurRadius: 20, offset: Offset(0, 8)),
-                BoxShadow(color: Color(0x0A140D11), blurRadius: 4, offset: Offset(0, 1)),
-              ],
-      ),
       child: AutofillGroup(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -275,26 +250,7 @@ class _Brand extends StatelessWidget {
     final tr = translationsOf(context);
     return Column(
       children: [
-        ExcludeSemantics(
-          child: Container(
-            width: 78,
-            height: 78,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.borderStrong, width: 1.5),
-              boxShadow: AppColors.isDark ? const [] : const [BoxShadow(color: Color(0x18AD2454), blurRadius: 20, offset: Offset(0, 8))],
-            ),
-            alignment: Alignment.center,
-            child: Container(
-              width: 62,
-              height: 62,
-              decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(18)),
-              alignment: Alignment.center,
-              child: HandPulseLogo(size: 46, color: AppColors.accentDark),
-            ),
-          ),
-        ),
+        const ExcludeSemantics(child: AppMark(size: 84)),
         const SizedBox(height: 14),
         Text(S.appTitle, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.4)),
         const SizedBox(height: 4),

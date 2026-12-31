@@ -193,7 +193,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
                       samples: _samples,
                       sampleCount: _samples.length,
                       guideColor: AppColors.borderStrong,
-                      strokeColor: AppColors.accent,
+                      strokeColor: AppColors.healthPurple,
                       startColor: AppColors.ok,
                     ),
                   ),
@@ -266,39 +266,33 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
           subtitle: tr('Acoperire {0} % · {1} s', [res.coveragePct.round(), Fmt.decimal(res.durationSec)]),
         ),
         const SizedBox(height: 14),
-        AppCard(
-          child: Row(
-            children: [
-              SizedBox.square(
-                dimension: 108,
+        Center(
+          child: DecoratedBox(
+            decoration: BoxDecoration(color: AppColors.healthPurpleSoft, shape: BoxShape.circle),
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: SizedBox.square(
+                dimension: 176,
                 child: CustomPaint(
                   painter: _SpiralPainter(
                     samples: _samples,
                     sampleCount: _samples.length,
                     sourceSize: _canvasSize,
                     guideColor: AppColors.borderStrong,
-                    strokeColor: AppColors.accent,
+                    strokeColor: AppColors.healthPurple,
                     startColor: AppColors.ok,
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    SectionLabel(tr('Indice spirală')),
-                    const SizedBox(height: 4),
-                    Text('${res.tremorIndex}', style: const TextStyle(fontSize: 42, fontWeight: FontWeight.w800, height: 1)),
-                    const SizedBox(height: 8),
-                    SeverityChip(sev),
-                  ],
-                ),
-              ),
-            ],
+            ),
           ),
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        AdaptiveRow(
+          side: SeverityChip(sev),
+          child: Metric(title: tr('Indice spirală'), color: AppColors.healthPurpleFg, value: '${res.tremorIndex}', unit: tr('din 100')),
+        ),
+        const SizedBox(height: 14),
         AiReportCard(report: aiReport),
         const SizedBox(height: 12),
         AppCard(
@@ -312,15 +306,17 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
               children: [
                 MetricGrid(
                   children: [
-                    MetricTile(
-                      label: tr('Deviație radială'),
+                    Metric(
+                      title: tr('Deviație radială'),
+                      color: AppColors.healthPurpleFg,
                       value: '${res.radialErrorPct.toStringAsFixed(1)} %',
-                      sub: tr('față de spirala ideală'),
+                      detail: tr('față de spirala ideală'),
                     ),
-                    MetricTile(
-                      label: tr('Oscilație tremor'),
+                    Metric(
+                      title: tr('Oscilație tremor'),
+                      color: AppColors.healthPurpleFg,
                       value: '${res.oscillationPct.toStringAsFixed(2)} %',
-                      sub: res.tremorFreqHz > 0 ? tr('{0} Hz detectați', [Fmt.hz(res.tremorFreqHz)]) : tr('trasare lină'),
+                      detail: res.tremorFreqHz > 0 ? tr('{0} Hz detectați', [Fmt.hz(res.tremorFreqHz)]) : tr('trasare lină'),
                     ),
                   ],
                 ),

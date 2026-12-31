@@ -69,56 +69,44 @@ class _DoctorVerificationScreenState extends ConsumerState<DoctorVerificationScr
     final tr = translationsOf(context);
     final request = ref.watch(doctorRequestProvider);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 560),
-            child: ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 28),
-              children: [
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 12,
-                  runSpacing: 8,
-                  children: [PageTitle(tr('Verificarea contului')), const LanguagePicker()],
+      body: AppPage(
+        title: tr('Verificarea contului'),
+        showBack: false,
+        trailing: const LanguagePicker(),
+        maxWidth: 560,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          ...request.when(
+            skipLoadingOnRefresh: true,
+            loading: () => [const SkeletonCard(lines: 4), const SizedBox(height: 14), const SkeletonCard(lines: 3)],
+            error: (e, _) => [ErrorCard(message: '$e', onRetry: () => ref.invalidate(doctorRequestProvider))],
+            data: (r) => [
+              _StatusCard(request: r, checking: _checking, onCheck: _check),
+              const SizedBox(height: 14),
+              _InviteCard(onApproved: _refresh),
+              const SizedBox(height: 14),
+              if (r != null && r.status == DoctorRequestStatus.pending && !_editing)
+                OutlineBigButton(
+                  icon: Symbols.edit_rounded,
+                  title: tr('Corectează datele trimise'),
+                  centered: true,
+                  onPressed: () => setState(() => _editing = true),
+                )
+              else
+                _RequestForm(
+                  initial: r,
+                  onSent: () {
+                    setState(() => _editing = false);
+                    ref.invalidate(doctorRequestProvider);
+                  },
                 ),
-                const SizedBox(height: 16),
-                ...request.when(
-                  skipLoadingOnRefresh: true,
-                  loading: () => [const SkeletonCard(lines: 4), const SizedBox(height: 14), const SkeletonCard(lines: 3)],
-                  error: (e, _) => [ErrorCard(message: '$e', onRetry: () => ref.invalidate(doctorRequestProvider))],
-                  data: (r) => [
-                    _StatusCard(request: r, checking: _checking, onCheck: _check),
-                    const SizedBox(height: 14),
-                    _InviteCard(onApproved: _refresh),
-                    const SizedBox(height: 14),
-                    if (r != null && r.status == DoctorRequestStatus.pending && !_editing)
-                      OutlineBigButton(
-                        icon: Symbols.edit_rounded,
-                        title: tr('Corectează datele trimise'),
-                        centered: true,
-                        onPressed: () => setState(() => _editing = true),
-                      )
-                    else
-                      _RequestForm(
-                        initial: r,
-                        onSent: () {
-                          setState(() => _editing = false);
-                          ref.invalidate(doctorRequestProvider);
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                const AccountSection(),
-                const SizedBox(height: 22),
-                const LogoutButton(),
-              ],
-            ),
+            ],
           ),
-        ),
+          const SizedBox(height: 22),
+          const AccountSection(),
+          const SizedBox(height: 22),
+          const LogoutButton(),
+        ],
       ),
     );
   }
@@ -168,7 +156,7 @@ class _StatusCard extends StatelessWidget {
               Container(
                 width: 56,
                 height: 56,
-                decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
+                decoration: ShapeDecoration(color: bg, shape: smooth(18)),
                 child: Icon(icon, color: fg, size: 30),
               ),
               const SizedBox(width: 14),

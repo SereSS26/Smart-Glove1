@@ -68,7 +68,7 @@ APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se
 | `lib/state/` | starea aplicației (Riverpod): conexiunea, datele live, sesiunea, alertele |
 | `lib/services/` | regula de alertă, notificările, asistentul vocal, efectul dozei, analiza vocii și a spiralei, exportul PDF/CSV |
 | `lib/auth/` | conturile, verificarea medicilor, exemplele fără cont |
-| `lib/ui/` | piesele de interfață folosite pe mai multe ecrane |
+| `lib/ui/` | piesele de interfață folosite pe mai multe ecrane; regulile lor sunt în [DESIGN.md](DESIGN.md) |
 | `lib/features/` | ecranele pacientului și ale medicului |
 | `test/`, `tool/` | testele automate; verificările și uneltele pornite de mână |
 

@@ -141,8 +141,11 @@ class TestResultRecord {
     required this.value,
     this.metrics = const {},
     this.trace = const [],
+    this.sessionId,
   });
 
+  /// Sesiunea din telefon în care s-a făcut testul; null = încă nesalvat sau citit de pe server.
+  final int? sessionId;
   final String test;
   final DateTime startedAt;
   final DateTime endedAt;
@@ -183,5 +186,6 @@ class TestResultRecord {
     value: (r['value']! as num).toDouble(),
     metrics: (jsonDecode(r['metrics']! as String) as Map<String, dynamic>).map((k, v) => MapEntry(k, v as num)),
     trace: (jsonDecode(r['trace']! as String) as List<dynamic>).cast<num>(),
+    sessionId: r['session_id'] as int?,
   );
 }

@@ -108,72 +108,67 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
     return UnsavedGuard(
       changed: _changed && !_busy,
       child: Scaffold(
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
-            children: [
-              BackHeader(
-                title: _test ? tr('Reminder de test') : (editing ? tr('Editează reminderul') : tr('Reminder nou')),
-                subtitle: _test ? tr('Te anunță când e timpul pentru evaluarea zilnică (cam 3 minute).') : null,
-              ),
-              if (!_test) ...[
-                LabeledField(
-                  label: tr('Ce îți amintim'),
-                  child: TextField(
-                    controller: _title,
-                    textCapitalization: TextCapitalization.sentences,
-                    style: const TextStyle(fontSize: 18),
-                    decoration: InputDecoration(hintText: tr('ex. Exerciții pentru mâini')),
-                    onChanged: (v) => setState(() => _r = _r.copyWith(title: v)),
-                  ),
+        body: AppPage(
+          title: _test ? tr('Reminder de test') : (editing ? tr('Editează reminderul') : tr('Reminder nou')),
+          subtitle: _test ? tr('Te anunță când e timpul pentru evaluarea zilnică (cam 3 minute).') : null,
+          children: [
+            if (!_test) ...[
+              LabeledField(
+                label: tr('Ce îți amintim'),
+                child: TextField(
+                  controller: _title,
+                  textCapitalization: TextCapitalization.sentences,
+                  style: const TextStyle(fontSize: 18),
+                  decoration: InputDecoration(hintText: tr('ex. Exerciții pentru mâini')),
+                  onChanged: (v) => setState(() => _r = _r.copyWith(title: v)),
                 ),
-              ],
-              FieldLabel(tr('Ora')),
-              OutlineBigButton(
-                icon: Symbols.schedule_rounded,
-                title: _r.time,
-                subtitle: tr('Apasă ca s-o schimbi'),
-                onPressed: () async {
-                  final t = await pickTime(context, _r.time);
-                  if (mounted && t != null) setState(() => _r = _r.copyWith(time: t));
-                },
               ),
-              FieldLabel(tr('Zilele'), hint: _r.days.isEmpty ? tr('alege cel puțin o zi') : _r.daysLabel),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var d = 1; d <= 7; d++)
-                    ToggleChip(
-                      label: letters[d - 1],
-                      semanticsLabel: names[d - 1],
-                      selected: _r.days.contains(d),
-                      onTap: () => setState(
-                        () => _r = _r.copyWith(days: _r.days.contains(d) ? (_r.days.toList()..remove(d)) : ([..._r.days, d]..sort())),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 28),
-              GradientButton(
-                label: _busy ? tr('Se salvează…') : tr('Salvează'),
-                icon: Symbols.check_rounded,
-                onPressed: _valid && !_busy ? _save : null,
-              ),
-              if (editing) ...[
-                const SizedBox(height: 20),
-                TextButton.icon(
-                  onPressed: _busy ? null : _delete,
-                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
-                  icon: Icon(Symbols.delete_rounded, color: AppColors.badFg),
-                  label: Text(
-                    tr('Șterge reminderul'),
-                    style: TextStyle(color: AppColors.badFg, fontSize: 17, fontWeight: FontWeight.w800),
-                  ),
-                ),
-              ],
             ],
-          ),
+            FieldLabel(tr('Ora')),
+            OutlineBigButton(
+              icon: Symbols.schedule_rounded,
+              title: _r.time,
+              subtitle: tr('Apasă ca s-o schimbi'),
+              onPressed: () async {
+                final t = await pickTime(context, _r.time);
+                if (mounted && t != null) setState(() => _r = _r.copyWith(time: t));
+              },
+            ),
+            FieldLabel(tr('Zilele'), hint: _r.days.isEmpty ? tr('alege cel puțin o zi') : _r.daysLabel),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var d = 1; d <= 7; d++)
+                  ToggleChip(
+                    label: letters[d - 1],
+                    semanticsLabel: names[d - 1],
+                    selected: _r.days.contains(d),
+                    onTap: () => setState(
+                      () => _r = _r.copyWith(days: _r.days.contains(d) ? (_r.days.toList()..remove(d)) : ([..._r.days, d]..sort())),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 28),
+            GradientButton(
+              label: _busy ? tr('Se salvează…') : tr('Salvează'),
+              icon: Symbols.check_rounded,
+              onPressed: _valid && !_busy ? _save : null,
+            ),
+            if (editing) ...[
+              const SizedBox(height: 20),
+              TextButton.icon(
+                onPressed: _busy ? null : _delete,
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
+                icon: Icon(Symbols.delete_rounded, color: AppColors.badFg),
+                label: Text(
+                  tr('Șterge reminderul'),
+                  style: TextStyle(color: AppColors.badFg, fontSize: 17, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ],
+          ],
         ),
       ),
     );

@@ -45,7 +45,7 @@ class CareCodeCard extends StatelessWidget {
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
+            decoration: ShapeDecoration(color: Colors.white, shape: smooth(18)),
             child: QrImageView(data: code, size: 176, padding: EdgeInsets.zero, semanticsLabel: tr('Codul tău ca QR')),
           ),
           const SizedBox(height: 14),
@@ -107,74 +107,60 @@ class CareCodeScreen extends ConsumerWidget {
     final online = ref.watch(careTeamProvider) != null;
     final doctors = ref.watch(myDoctorsProvider);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-              children: [
-                BackHeader(title: tr('Codul pentru medic')),
-                const SizedBox(height: 16),
-                if (code != null) ...[
-                  CareCodeCard(code: code),
-                  const SizedBox(height: 12),
-                  GradientButton(
-                    label: tr('Copiază codul'),
-                    icon: Symbols.content_copy_rounded,
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: code));
-                      showMessage(tr('Cod copiat: {0}', [code]));
-                    },
-                  ),
-                  if (online) ...[
-                    const SizedBox(height: 10),
-                    OutlineBigButton(
-                      icon: Symbols.autorenew_rounded,
-                      title: tr('Fă un cod nou'),
-                      centered: true,
-                      onPressed: () => _newCode(context, ref),
-                    ),
-                  ],
-                ],
-                const SizedBox(height: 24),
-                SectionLabel(tr('Cine îmi vede datele')),
-                const SizedBox(height: 10),
-                if (!online)
-                  AppCard(
-                    child: Text(
-                      tr('În modul demonstrativ datele rămân pe acest telefon.'),
-                      style: const TextStyle(fontSize: 17, height: 1.4),
-                    ),
-                  )
-                else
-                  doctors.when(
-                    skipLoadingOnRefresh: true,
-                    loading: () => const SkeletonCard(lines: 2),
-                    error: (_, _) => ErrorCard(
-                      message: tr('Nu am putut citi lista. Verifică internetul.'),
-                      onRetry: () => ref.invalidate(myDoctorsProvider),
-                    ),
-                    data: (list) => list.isEmpty
-                        ? AppCard(
-                            child: Text(
-                              tr('Niciun medic încă. Apare aici după ce folosește codul tău.'),
-                              style: const TextStyle(fontSize: 17, height: 1.4),
-                            ),
-                          )
-                        : Column(
-                            children: [
-                              for (final d in list) ...[
-                                _DoctorRow(doctor: d, onRevoke: () => _revoke(context, ref, d)),
-                                const SizedBox(height: 10),
-                              ],
-                            ],
-                          ),
-                  ),
-              ],
+      body: AppPage(
+        title: tr('Codul pentru medic'),
+        children: [
+          if (code != null) ...[
+            CareCodeCard(code: code),
+            const SizedBox(height: 12),
+            GradientButton(
+              label: tr('Copiază codul'),
+              icon: Symbols.content_copy_rounded,
+              onPressed: () async {
+                await Clipboard.setData(ClipboardData(text: code));
+                showMessage(tr('Cod copiat: {0}', [code]));
+              },
             ),
-          ),
-        ),
+            if (online) ...[
+              const SizedBox(height: 10),
+              OutlineBigButton(
+                icon: Symbols.autorenew_rounded,
+                title: tr('Fă un cod nou'),
+                centered: true,
+                onPressed: () => _newCode(context, ref),
+              ),
+            ],
+          ],
+          const SizedBox(height: 24),
+          SectionLabel(tr('Cine îmi vede datele')),
+          const SizedBox(height: 10),
+          if (!online)
+            AppCard(
+              child: Text(tr('În modul demonstrativ datele rămân pe acest telefon.'), style: const TextStyle(fontSize: 17, height: 1.4)),
+            )
+          else
+            doctors.when(
+              skipLoadingOnRefresh: true,
+              loading: () => const SkeletonCard(lines: 2),
+              error: (_, _) =>
+                  ErrorCard(message: tr('Nu am putut citi lista. Verifică internetul.'), onRetry: () => ref.invalidate(myDoctorsProvider)),
+              data: (list) => list.isEmpty
+                  ? AppCard(
+                      child: Text(
+                        tr('Niciun medic încă. Apare aici după ce folosește codul tău.'),
+                        style: const TextStyle(fontSize: 17, height: 1.4),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (final d in list) ...[
+                          _DoctorRow(doctor: d, onRevoke: () => _revoke(context, ref, d)),
+                          const SizedBox(height: 10),
+                        ],
+                      ],
+                    ),
+            ),
+        ],
       ),
     );
   }
@@ -211,7 +197,7 @@ class _DoctorRow extends StatelessWidget {
           const SizedBox(height: 10),
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.recording,
+              foregroundColor: AppColors.badFg,
               side: BorderSide(color: AppColors.recordingBorder, width: 1.5),
               minimumSize: const Size.fromHeight(AppSizes.touchTarget),
             ),

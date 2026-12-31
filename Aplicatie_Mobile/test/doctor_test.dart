@@ -17,6 +17,7 @@ import 'package:manusa_app/services/dose_curve.dart';
 import 'package:manusa_app/services/history_stats.dart';
 import 'package:manusa_app/services/report_service.dart';
 import 'package:manusa_app/state/clinic_providers.dart';
+import 'package:manusa_app/ui/ui.dart';
 
 import 'helpers.dart';
 
@@ -248,29 +249,33 @@ void main() {
 
     testWidgets('lista, filtrele, ordonarea, detaliul pe toate filele și rapoartele, la text 130 %', (tester) async {
       await pumpApp(tester, prefs: {'authUserId': 'd-pavel'}, textScale: 1.3);
-      expect(find.text('NECESITĂ ATENȚIE'), findsOneWidget);
-      expect(find.textContaining('Tremor în creștere · 1'), findsOneWidget);
-      await tapText(tester, 'Tremor în creștere · 1');
-      expect(find.text('Maria Ionescu, 72 ani'), findsOneWidget);
-      expect(find.text('Gheorghe Dumitru, 65 ani'), findsNothing);
-      await tapText(tester, 'Tremor în creștere · 1');
+      expect(find.text('Necesită atenție'), findsOneWidget);
+      final worsening = find.bySemanticsLabel('Tremor în creștere: 1');
+      expect(worsening, findsOneWidget);
+      await tester.ensureVisible(worsening);
+      await tester.tap(worsening);
+      await settle(tester);
+      expect(find.text('Maria Ionescu, 72\u00A0ani'), findsOneWidget);
+      expect(find.text('Gheorghe Dumitru, 65\u00A0ani'), findsNothing);
+      await tester.tap(worsening);
+      await settle(tester);
 
-      await tester.tap(find.byTooltip('Ordonează lista'));
+      await tester.tap(find.byTooltip('Ordonează lista: Prioritate'));
       await settle(tester);
       await tapText(tester, 'Nume');
-      expect(find.text('NECESITĂ ATENȚIE'), findsNothing);
+      expect(find.text('Necesită atenție'), findsNothing);
       expect(tester.takeException(), isNull);
 
       final search = find.byType(TextField);
       await tester.ensureVisible(search);
       await tester.enterText(search, 'elena');
       await settle(tester);
-      expect(find.text('Elena Stan, 59 ani'), findsOneWidget);
-      expect(find.text('Maria Ionescu, 72 ani'), findsNothing);
+      expect(find.text('Elena Stan, 59\u00A0ani'), findsOneWidget);
+      expect(find.text('Maria Ionescu, 72\u00A0ani'), findsNothing);
       await tester.enterText(search, 'maria');
       await settle(tester);
 
-      await tapText(tester, 'Maria Ionescu, 72 ani');
+      await tapText(tester, 'Maria Ionescu, 72\u00A0ani');
       await settle(tester);
       expect(find.text('Media indicelui'), findsOneWidget);
       for (final tab in ['Sesiuni', 'Medicație', '90 zile', 'Prezentare', '7 zile']) {
@@ -298,7 +303,7 @@ void main() {
       expect(find.textContaining('stabil'), findsNothing);
       expect(find.textContaining('fără date'), findsNothing);
 
-      await tapText(tester, 'Ana Radu, 61 ani');
+      await tapText(tester, 'Ana Radu, 61\u00A0ani');
       expect(find.text('fără măsurători cu mănușa'), findsOneWidget);
       expect(find.text('Nicio înregistrare în această perioadă.'), findsNothing);
       expect(find.text('Indicele de tremor'), findsNothing);
@@ -321,7 +326,8 @@ void main() {
       final db = (await tester.runAsync(openTestDatabase))!;
       final clinic = _LinkingClinic(db);
       await pumpApp(tester, prefs: {'authUserId': 'd-pavel'}, database: db, overrides: [clinicProvider.overrideWithValue(clinic)]);
-      await tapText(tester, 'Adaugă pacient cu codul lui');
+      await tester.tap(find.byTooltip('Adaugă pacient cu codul lui'));
+      await settle(tester);
       final code = find.byType(TextField);
       await tester.enterText(code, '12');
       await tapText(tester, 'Adaugă');
@@ -339,8 +345,9 @@ void main() {
     testWidgets('pe tabletă: lista în stânga, detaliul în dreapta', (tester) async {
       await pumpApp(tester, prefs: {'authUserId': 'd-pavel'}, size: const Size(1280, 800));
       expect(find.textContaining('Alege un pacient din listă'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Elena Stan, 59 ani'), 300, scrollable: find.byType(Scrollable).first);
-      await tapText(tester, 'Elena Stan, 59 ani');
+      final page = find.descendant(of: find.byType(AppPage), matching: find.byType(Scrollable)).first;
+      await tester.scrollUntilVisible(find.text('Elena Stan, 59\u00A0ani'), 300, scrollable: page);
+      await tapText(tester, 'Elena Stan, 59\u00A0ani');
       expect(find.text('Media indicelui'), findsOneWidget);
       expect(find.text('Elena Stan'), findsOneWidget);
       expect(find.byTooltip('Raport PDF sau CSV'), findsOneWidget);

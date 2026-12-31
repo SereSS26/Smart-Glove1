@@ -135,24 +135,24 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pumpSmall(
       tester,
-      const Padding(
-        padding: EdgeInsets.all(16),
+      Padding(
+        padding: const EdgeInsets.all(16),
         child: Column(
           children: [
             MetricGrid(
               children: [
-                MetricTile(label: 'Media indicelui', value: '45'),
-                MetricTile(label: 'Sesiuni', value: '12'),
+                Metric(title: 'Media indicelui', value: '45', color: AppColors.text),
+                Metric(title: 'Sesiuni', value: '12', color: AppColors.text),
               ],
             ),
-            LiveHand(fingers: [20, 35]),
+            const HeroHand(index: 45, threshold: 60, fingers: [20, 35], describeFingers: true, height: 160),
           ],
         ),
       ),
     );
     expect(tester.takeException(), isNull);
     expect(tester.getTopLeft(find.text('Sesiuni')).dy, greaterThan(tester.getBottomLeft(find.text('Media indicelui')).dy));
-    expect(find.bySemanticsLabel('Mâna: degetul mare 20 la sută, arătătorul 35 la sută'), findsOneWidget);
+    expect(find.bySemanticsLabel(RegExp('Mâna: degetul mare 20 la sută, arătătorul 35 la sută\$')), findsOneWidget);
     expect(find.bySemanticsLabel(RegExp('necalibrat')), findsNothing);
     semantics.dispose();
   });
@@ -172,9 +172,16 @@ void main() {
         ('text', p.text, [...surfaces, p.accentSoft, p.track]),
         ('text secundar', p.textMuted, [...surfaces, p.accentSoft, p.track]),
         ('accent închis', p.accentDark, [...surfaces, p.accentSoft]),
-        ('buton', p.onAccent, [p.accent]),
+        ('buton', Colors.white, [AppColors.accentFill, ...AppColors.voiceGradient.colors]),
         ('buton cu degrade', Colors.white, [...AppColors.gradient.colors, ...AppColors.dangerGradient.colors]),
-        ('buton de pericol', AppColors.onDanger, [p.recording]),
+        ('buton de pericol', AppColors.onDanger, [AppColors.danger]),
+        ('varianta aleasă', p.text, [p.segment]),
+        ('tremor', p.healthRedFg, [...surfaces, p.healthRedSoft]),
+        ('degete', p.healthTealFg, [...surfaces, p.healthTealSoft]),
+        ('voce', p.healthIndigoFg, [...surfaces, p.healthIndigoSoft]),
+        ('spirală', p.healthPurpleFg, [...surfaces, p.healthPurpleSoft]),
+        // Cifra din palmă, pe culoarea fiecărei trepte.
+        ('cifra din palmă', const Color(0xFF111113), [p.ok, p.mod, p.bad]),
         ('înregistrare', p.recordingText, [p.recordingSoft, p.surface]),
         ('avertisment', p.warningFg, [p.warningBg, p.surface]),
         ('ușor', p.okFg, [p.okBg, p.surface]),
@@ -188,7 +195,15 @@ void main() {
         }
       }
       // Semnele grafice fără text (linii, puncte, contururi de stare).
-      for (final (name, mark) in [('accent', p.accent), ('albastru', AppColors.chartBlue), ('alertă', p.recording), ('puternic', p.bad)]) {
+      for (final (name, mark) in [
+        ('accent', p.accent),
+        ('alertă', p.recording),
+        ('puternic', p.bad),
+        ('tremor', p.healthRed),
+        ('degete', p.healthTeal),
+        ('voce', p.healthIndigo),
+        ('spirală', p.healthPurple),
+      ]) {
         expect(contrast(mark, p.surface), greaterThanOrEqualTo(3), reason: '$name, ${brightness.name}');
       }
     }

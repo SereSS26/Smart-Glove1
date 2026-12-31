@@ -73,7 +73,7 @@ void main() {
       prefs: {..._patient, ...prefs},
       overrides: [speech.provider, FakeRecorder().provider, FakePlayer().provider, bleProvider.overrideWithValue(FakeBle())],
     );
-    await tester.tap(find.byType(AssistantBar));
+    await tester.tap(find.byType(AssistantButton));
     await settle(tester);
   }
 
@@ -112,9 +112,9 @@ void main() {
       await settle(tester);
       expect(speech.listening, isFalse, reason: 'la ieșire microfonul se oprește');
       for (var i = 0; i < 4; i++) {
-        await tester.tap(find.byType(NavigationDestination).at(i));
+        await tester.tap(find.byKey(ValueKey('fila $i')));
         await settle(tester, times: 3);
-        expect(find.byType(AssistantBar).hitTestable(), findsOneWidget);
+        expect(find.byType(AssistantButton).hitTestable(), findsOneWidget);
       }
     });
 

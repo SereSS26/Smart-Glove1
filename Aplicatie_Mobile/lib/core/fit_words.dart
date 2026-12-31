@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
@@ -8,11 +10,32 @@ class FitWords extends SingleChildRenderObjectWidget {
 
   FitWords.text(String text, {super.key, TextStyle? style, TextAlign? textAlign})
     : super(
-        child: Text(text, style: style, textAlign: textAlign),
+        child: Text(together(text), style: style, textAlign: textAlign),
       );
 
   @override
   RenderFitWords createRenderObject(BuildContext context) => RenderFitWords();
+}
+
+/// Numărul și semnul „%” rămân pe același rând.
+String together(String text) => text.replaceAll(' %', '\u00A0%');
+
+/// Cât ocupă cel mai lat dintre [texts], la mărimea de text din telefon: rândul întreg și cuvântul cel mai lung.
+({double line, double word}) widestOf(BuildContext context, Iterable<String> texts, TextStyle style, {double maxScale = double.infinity}) {
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: maxScale),
+  );
+  var line = 0.0, word = 0.0;
+  for (final text in texts) {
+    painter
+      ..text = TextSpan(text: text, style: DefaultTextStyle.of(context).style.merge(style))
+      ..layout();
+    line = math.max(line, painter.width);
+    word = math.max(word, painter.minIntrinsicWidth);
+  }
+  painter.dispose();
+  return (line: line, word: word);
 }
 
 class RenderFitWords extends RenderProxyBox {

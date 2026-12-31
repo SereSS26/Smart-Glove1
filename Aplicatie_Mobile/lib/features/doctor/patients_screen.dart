@@ -4,8 +4,10 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart' show showMessage;
+import '../../core/adaptive_row.dart';
 import '../../core/fit_words.dart';
 import '../../core/format.dart';
+import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/clinic_repository.dart';
@@ -45,12 +47,12 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
         : _selected;
     return LayoutBuilder(
       builder: (context, c) {
-        if (c.maxWidth < 840) return _list(context, wide: false);
+        if (c.maxWidth < 800) return _list(context, wide: false);
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(width: 400, child: _list(context, wide: true)),
-            VerticalDivider(width: 1, color: AppColors.divider),
+            SizedBox(width: (c.maxWidth * 0.38).clamp(320, 410), child: _list(context, wide: true)),
+            VerticalDivider(width: 0.6, color: AppColors.borderStrong),
             Expanded(
               child: selected == null
                   ? Center(
@@ -131,105 +133,101 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
     final grouped = _order == _Order.priority;
     final attention = grouped ? shown.where((s) => s.needsAttention).toList() : const <PatientSummary>[];
     final others = grouped ? shown.where((s) => !s.needsAttention).toList() : shown;
-    final largeText = MediaQuery.textScalerOf(context).scale(16) > 22;
-    return RefreshIndicator(
+    final canLink = ref.watch(clinicProvider).canLink;
+    Widget label(String text) => Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(text));
+    return AppPage(
+      title: tr(S.tabPatients),
+      subtitle: user == null ? null : '${Fmt.greeting(DateTime.now())} ${user.name}',
+      showBack: false,
+      trailing: canLink && all.isNotEmpty
+          ? IconButton.filled(
+              tooltip: tr('Adaugă pacient cu codul lui'),
+              style: IconButton.styleFrom(
+                minimumSize: const Size.square(AppSizes.touchTarget),
+                backgroundColor: AppColors.accentFill,
+                foregroundColor: Colors.white,
+              ),
+              onPressed: _addPatient,
+              icon: const Icon(Symbols.person_add_rounded, fill: 1),
+            )
+          : null,
       onRefresh: () async {
         ref.invalidate(clinicPatientsProvider);
         ref.invalidate(patientSummariesProvider);
         await ref.read(patientSummariesProvider.future);
       },
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
-        children: [
+      children: [
+        if (all.isNotEmpty)
+          // Cartonașele numără pacienții și, apăsate, arată doar pe cei cu acel motiv.
+          TopicStrip(
+            children: [
+              TopicChip(
+                leading: IconBadge(Symbols.group_rounded, color: AppColors.accent, size: 32),
+                title: tr(S.tabPatients),
+                value: '${all.length}',
+                selected: filter == null,
+                onTap: () => setState(() => _filter = null),
+              ),
+              for (final flag in RiskFlag.values)
+                if (all.where((s) => s.risks.containsKey(flag)).length case final count when count > 0)
+                  TopicChip(
+                    leading: IconBadge(riskIcon(flag), color: flag == RiskFlag.impact ? AppColors.danger : AppColors.mod, size: 32),
+                    title: _riskName(flag),
+                    value: '$count',
+                    selected: filter == flag,
+                    onTap: () => setState(() => _filter = filter == flag ? null : flag),
+                  ),
+            ],
+          ),
+        if (all.length > 1) ...[
+          const SizedBox(height: 14),
           Row(
             children: [
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(Fmt.greeting(DateTime.now()), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-                    Text(
-                      (largeText ? user?.shortName : user?.name) ?? '',
-                      style: const TextStyle(fontSize: 25, fontWeight: FontWeight.w800),
+                child: Semantics(
+                  container: true,
+                  label: tr('Caută pacient…'),
+                  child: TextField(
+                    onChanged: (v) => setState(() => _query = v),
+                    style: const TextStyle(fontSize: 17),
+                    decoration: InputDecoration(
+                      fillColor: AppColors.track,
+                      hint: ExcludeSemantics(
+                        child: FitWords.text(tr('Caută pacient…'), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
+                      ),
+                      prefixIcon: const Icon(Symbols.search_rounded),
                     ),
-                  ],
+                  ),
                 ),
               ),
-              if (user != null && !largeText) Avatar(initials: user.initials, size: 48),
+              const SizedBox(width: 8),
+              PopupMenuButton<_Order>(
+                tooltip: '${tr('Ordonează lista')}: ${_orderName(_order)}',
+                onSelected: (order) => setState(() => _order = order),
+                itemBuilder: (_) => [
+                  for (final order in _Order.values)
+                    CheckedPopupMenuItem(value: order, checked: order == _order, height: 56, child: Text(_orderName(order))),
+                ],
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: AppColors.surface,
+                    shape: CircleBorder(side: hairline()),
+                  ),
+                  child: const SizedBox.square(dimension: AppSizes.touchTarget, child: Icon(Symbols.swap_vert_rounded)),
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 14),
-          if (all.isNotEmpty)
-            MetricGrid(
-              children: [
-                _CountTile(icon: Symbols.group_rounded, value: '${all.length}', label: all.length == 1 ? tr('pacient') : tr('pacienți')),
-                _CountTile(
-                  icon: Symbols.priority_high_rounded,
-                  value: '${all.where((s) => s.needsAttention).length}',
-                  label: tr('de urmărit'),
-                  warn: all.any((s) => s.needsAttention),
-                ),
-              ],
-            ),
-          if (ref.watch(clinicProvider).canLink && all.isNotEmpty) ...[
-            const SizedBox(height: 12),
-            OutlinedButton.icon(
-              onPressed: _addPatient,
-              icon: const Icon(Symbols.person_add_rounded),
-              label: Text(tr('Adaugă pacient cu codul lui')),
-            ),
-          ],
-          if (all.length > 1) ...[
-            const SizedBox(height: 12),
-            Semantics(
-              container: true,
-              label: tr('Caută pacient…'),
-              child: TextField(
-                onChanged: (v) => setState(() => _query = v),
-                style: const TextStyle(fontSize: 17),
-                decoration: InputDecoration(
-                  hint: ExcludeSemantics(
-                    child: FitWords.text(tr('Caută pacient…'), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
-                  ),
-                  prefixIcon: const Icon(Symbols.search_rounded),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                PopupMenuButton<_Order>(
-                  tooltip: tr('Ordonează lista'),
-                  onSelected: (order) => setState(() => _order = order),
-                  itemBuilder: (_) => [
-                    for (final order in _Order.values)
-                      CheckedPopupMenuItem(value: order, checked: order == _order, height: 52, child: Text(_orderName(order))),
-                  ],
-                  child: _FilterChip(icon: Symbols.sort_rounded, label: _orderName(_order), selected: false),
-                ),
-                for (final flag in RiskFlag.values)
-                  if (all.where((s) => s.risks.containsKey(flag)).length case final count when count > 0)
-                    _FilterChip(
-                      icon: filter == flag ? Symbols.check_rounded : riskIcon(flag),
-                      label: '${_riskName(flag)} · $count',
-                      selected: filter == flag,
-                      onTap: () => setState(() => _filter = filter == flag ? null : flag),
-                    ),
-              ],
-            ),
-          ],
-          if (async.isLoading && !async.hasError && all.isEmpty) ...[
-            const SizedBox(height: 16),
-            const SkeletonCard(lines: 4),
-            const SizedBox(height: 10),
-            const SkeletonCard(lines: 4),
-          ],
-          if (async.hasError) ...[
-            const SizedBox(height: 16),
-            AppCard(
+        ],
+        if (async.isLoading && !async.hasError && all.isEmpty) ...[
+          const SkeletonCard(lines: 4),
+          const SizedBox(height: 10),
+          const SkeletonCard(lines: 4),
+        ],
+        if (async.hasError)
+          Padding(
+            padding: const EdgeInsets.only(top: 14),
+            child: AppCard(
               child: EmptyState(
                 icon: Symbols.cloud_off_rounded,
                 text: tr('Nu am putut încărca pacienții. Verifică internetul și încearcă din nou.'),
@@ -237,91 +235,34 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
                 onAction: () => ref.invalidate(patientSummariesProvider),
               ),
             ),
-          ],
-          if (!async.isLoading && !async.hasError && all.isEmpty) ...[
-            const SizedBox(height: 16),
-            AppCard(
-              child: EmptyState(
-                icon: Symbols.group_rounded,
-                text: tr('Nu ai pacienți în listă. Cere pacientului codul din aplicația lui, de la Setări › Codul pentru medic.'),
-                actionLabel: ref.watch(clinicProvider).canLink ? tr('Adaugă pacient') : null,
-                onAction: _addPatient,
-              ),
+          ),
+        if (!async.isLoading && !async.hasError && all.isEmpty)
+          AppCard(
+            child: EmptyState(
+              icon: Symbols.group_rounded,
+              text: tr('Nu ai pacienți în listă. Cere pacientului codul din aplicația lui, de la Setări › Codul pentru medic.'),
+              actionLabel: canLink ? tr('Adaugă pacient') : null,
+              onAction: _addPatient,
             ),
-          ],
-          if (attention.isNotEmpty) ...[
-            Padding(padding: EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(tr('Necesită atenție'))),
-            for (final s in attention) ...[_card(s, wide), const SizedBox(height: 10)],
-          ],
-          if (others.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(4, 14, 4, 8),
-              child: SectionLabel(attention.isEmpty ? tr('Pacienți') : tr('Ceilalți')),
-            ),
-            for (final s in others) ...[_card(s, wide), const SizedBox(height: 10)],
-          ],
-          if (!async.isLoading && shown.isEmpty && q.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.all(24),
-              child: Text(
-                tr('Niciun pacient nu se potrivește cu „{0}”.', [_query]),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: AppColors.textMuted, fontSize: 16),
-              ),
-            ),
+          ),
+        if (attention.isNotEmpty) ...[
+          label(tr('Necesită atenție')),
+          Column(spacing: 10, children: [for (final s in attention) _card(s, wide)]),
         ],
-      ),
-    );
-  }
-}
-
-class _CountTile extends StatelessWidget {
-  const _CountTile({required this.icon, required this.value, required this.label, this.warn = false});
-
-  final IconData icon;
-  final String value;
-  final String label;
-  final bool warn;
-
-  @override
-  Widget build(BuildContext context) {
-    return AppCard(
-      color: warn ? AppColors.warningBg : null,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      child: MediaQuery.textScalerOf(context).scale(17) > 22
-          ? Row(
-              children: [
-                Icon(icon, color: warn ? AppColors.warningFg : AppColors.accentDark, fill: 1),
-                const SizedBox(width: 12),
-                Text(
-                  value,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: tabular),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: FitWords.text(
-                    label,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: warn ? AppColors.warningFg : AppColors.textMuted),
-                  ),
-                ),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: warn ? AppColors.warningFg : AppColors.accentDark, fill: 1),
-                const SizedBox(height: 4),
-                Text(
-                  value,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: tabular),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: warn ? AppColors.warningFg : AppColors.textMuted),
-                ),
-              ],
+        if (others.isNotEmpty) ...[
+          label(attention.isEmpty ? tr('Pacienți') : tr('Ceilalți')),
+          Column(spacing: 10, children: [for (final s in others) _card(s, wide)]),
+        ],
+        if (!async.isLoading && shown.isEmpty && q.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              tr('Niciun pacient nu se potrivește cu „{0}”.', [_query]),
+              textAlign: TextAlign.center,
+              style: TextStyle(color: AppColors.textMuted, fontSize: 16),
             ),
+          ),
+      ],
     );
   }
 }
@@ -357,7 +298,7 @@ class PatientCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(AppSizes.radius),
         onTap: onOpen ?? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PatientDetailScreen(patient: p))),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 12, 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -374,38 +315,76 @@ class PatientCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FitWords.text(p.nameAndAge, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                        FitWords.text(tr(p.diagnosis), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                        FitWords.text(
+                          p.nameAndAge.replaceFirst('${p.age} ', '${p.age}\u00A0'),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                        ),
+                        FitWords.text(tr(p.diagnosis), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                       ],
                     ),
                   ),
-                  Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted),
+                  Icon(Icons.chevron_right_rounded, size: 28, color: AppColors.mutedDot),
                 ],
               ),
-              const SizedBox(height: 10),
-              if (values.length >= 2)
-                TrendChart(values: values, threshold: p.threshold, height: 44, semanticsLabel: tr('Tendința pe 14 zile'))
-              else if (s.mean7 == null)
+              const SizedBox(height: 12),
+              if (sev == null)
                 Text(
                   s.risks.containsKey(RiskFlag.silent) ? tr('Fără date recente') : tr('Doar teste făcute cu telefonul'),
                   style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+                )
+              else
+                LayoutBuilder(
+                  builder: (context, c) {
+                    final numbers = Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          label: tr('Indice mediu: {0}', [s.mean7!.round()]),
+                          excludeSemantics: true,
+                          child: Text.rich(
+                            TextSpan(
+                              text: '${s.mean7!.round()}',
+                              children: [
+                                TextSpan(
+                                  text: '\u00A0${tr('din 100')}',
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0, color: AppColors.textMuted),
+                                ),
+                              ],
+                            ),
+                            style: const TextStyle(
+                              fontSize: 32,
+                              height: 1.1,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -0.8,
+                              fontFeatures: tabular,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            SeverityChip(sev),
+                            if (s.delta7 != null) DeltaBadge(percent: s.delta7!, showWord: false),
+                          ],
+                        ),
+                      ],
+                    );
+                    if (values.length < 2) return numbers;
+                    final chart = TrendChart(values: values, threshold: p.threshold, height: 50, semanticsLabel: tr('Tendința pe 14 zile'));
+                    return AdaptiveRow.columns(context, c.maxWidth, 150) < 2
+                        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: [numbers, chart])
+                        : Row(
+                            children: [
+                              Expanded(child: numbers),
+                              const SizedBox(width: 12),
+                              Expanded(child: chart),
+                            ],
+                          );
+                  },
                 ),
-              if (s.mean7 != null) ...[
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    FitWords.text(
-                      tr('Indice mediu: {0}', [s.mean7!.round()]),
-                      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800, fontFeatures: tabular),
-                    ),
-                    SeverityChip(sev!),
-                    if (s.delta7 != null) DeltaBadge(percent: s.delta7!, showWord: false),
-                  ],
-                ),
-              ],
               const SizedBox(height: 8),
               if (!s.needsAttention) ...[
                 if (calm != null) FitWords.text(calm, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
@@ -451,45 +430,3 @@ IconData riskIcon(RiskFlag flag) => switch (flag) {
   RiskFlag.lowAdherence => Symbols.medication_rounded,
   RiskFlag.silent => Symbols.sensors_off_rounded,
 };
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.icon, required this.label, required this.selected, this.onTap});
-
-  final IconData icon;
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final fg = selected ? AppColors.onAccent : AppColors.text;
-    final chip = Material(
-      color: selected ? AppColors.accent : AppColors.surface,
-      shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.accent : AppColors.borderStrong)),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 48),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(12, 6, 16, 6),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 20, color: fg),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: FitWords.text(
-                    label,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: fg),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-    return onTap == null ? chip : Semantics(button: true, selected: selected, child: chip);
-  }
-}

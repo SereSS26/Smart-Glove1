@@ -106,10 +106,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     const SizedBox(height: 20),
     Container(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: AppColors.warningBg,
-        borderRadius: BorderRadius.circular(AppSizes.radius),
-        border: Border.all(color: AppColors.warningBorder),
+        shape: smooth(AppSizes.radius, side: BorderSide(color: AppColors.warningBorder)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,7 +287,7 @@ class _Done extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Container(
     padding: const EdgeInsets.all(14),
-    decoration: BoxDecoration(color: AppColors.okBg, borderRadius: BorderRadius.circular(16)),
+    decoration: ShapeDecoration(color: AppColors.okBg, shape: smooth(16)),
     child: Row(
       children: [
         Icon(Symbols.check_circle_rounded, color: AppColors.okFg, fill: 1),

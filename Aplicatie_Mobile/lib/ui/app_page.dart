@@ -1,0 +1,261 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+
+import '../core/adaptive_row.dart';
+import '../core/responsive.dart';
+import '../core/theme.dart';
+import '../core/widgets.dart';
+import 'glass.dart';
+
+/// O pagină care se derulează: titlul mare urcă odată cu conținutul, iar sus rămân butonul înapoi și titlul mic, pe sticlă.
+/// Conținutul stă la mijloc, cel mult [maxWidth], dar derularea merge pe toată lățimea ecranului.
+class AppPage extends StatefulWidget {
+  const AppPage({
+    super.key,
+    required this.title,
+    required this.children,
+    this.subtitle,
+    this.trailing,
+    this.showBack = true,
+    this.onBack,
+    this.maxWidth = 720,
+    this.bottom = 24,
+    this.onRefresh,
+    this.controller,
+    this.keyboardDismissBehavior = ScrollViewKeyboardDismissBehavior.manual,
+  });
+
+  final String title;
+  final String? subtitle;
+
+  /// Ce stă în dreapta titlului: pe rândul butonului înapoi sau, fără el, pe rândul titlului.
+  final Widget? trailing;
+
+  /// Fără butonul înapoi: filele și detaliul din dreapta, pe tabletă.
+  final bool showBack;
+  final VoidCallback? onBack;
+  final List<Widget> children;
+  final double maxWidth;
+  final double bottom;
+  final RefreshCallback? onRefresh;
+  final ScrollController? controller;
+  final ScrollViewKeyboardDismissBehavior keyboardDismissBehavior;
+
+  @override
+  State<AppPage> createState() => _AppPageState();
+}
+
+class _AppPageState extends State<AppPage> {
+  /// Cât s-a derulat și dacă titlul mare a trecut cu totul pe sub bară.
+  final _scrolled = ValueNotifier<(double, bool)>((0, false));
+  double _titleHeight = 40;
+
+  @override
+  void dispose() {
+    _scrolled.dispose();
+    super.dispose();
+  }
+
+  bool _track(ScrollMetrics metrics, int depth) {
+    if (depth != 0 || metrics.axis != Axis.vertical) return false;
+    _scrolled.value = (metrics.pixels, metrics.pixels > _titleHeight - (widget.showBack ? 4 : 26));
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
+    final page = LayoutBuilder(
+      builder: (context, constraints) {
+        final side = AppBreakpoints.page(constraints.maxWidth, maxWidth: widget.maxWidth).left;
+        final left = math.max(side, safe.left + 12), right = math.max(side, safe.right + 12);
+        final title = _Measured(
+          onHeight: (height) => _titleHeight = height,
+          child: PageTitle(widget.title, subtitle: widget.subtitle),
+        );
+        return PageMargin(
+          value: math.min(left, right),
+          child: NotificationListener<ScrollMetricsNotification>(
+            onNotification: (n) => _track(n.metrics, n.depth),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) => _track(n.metrics, n.depth),
+              child: CustomScrollView(
+                controller: widget.controller,
+                keyboardDismissBehavior: widget.keyboardDismissBehavior,
+                physics: widget.onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+                slivers: [
+                  ValueListenableBuilder(
+                    valueListenable: _scrolled,
+                    builder: (context, scrolled, _) => _PinnedOverlay(
+                      covers: widget.showBack || scrolled.$2,
+                      child: _TopBar(
+                        title: widget.title,
+                        offset: scrolled.$1,
+                        passed: scrolled.$2,
+                        showBack: widget.showBack,
+                        onBack: widget.onBack,
+                        trailing: widget.showBack ? widget.trailing : null,
+                        margin: math.min(left, 28),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(left, safe.top + (widget.showBack ? 74 : 14), right, safe.bottom + widget.bottom),
+                    sliver: SliverList.list(
+                      children: [
+                        if (widget.trailing case final trailing? when !widget.showBack)
+                          AdaptiveRow(minChildWidth: 170, side: trailing, child: title)
+                        else
+                          title,
+                        const SizedBox(height: 16),
+                        ...widget.children,
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    return switch (widget.onRefresh) {
+      final refresh? => RefreshIndicator(onRefresh: refresh, edgeOffset: safe.top, child: page),
+      null => page,
+    };
+  }
+}
+
+/// Bara de sus. Până la derulare se vede doar butonul înapoi, direct pe fond.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.title,
+    required this.offset,
+    required this.passed,
+    required this.showBack,
+    required this.margin,
+    this.onBack,
+    this.trailing,
+  });
+
+  final String title;
+  final double offset, margin;
+  final bool passed, showBack;
+  final VoidCallback? onBack;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    // Fără butonul înapoi, bara apare abia când trece titlul: altfel l-ar acoperi pe jumătate.
+    final strength = showBack ? (offset / 14).clamp(0.0, 1.0) : (passed ? 1.0 : 0.0);
+    return DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        border: Border(
+          bottom: BorderSide(color: AppColors.borderStrong.withValues(alpha: strength), width: 0.6),
+        ),
+      ),
+      child: Glass(
+        floating: false,
+        strength: strength,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(margin, top, margin, 0),
+          child: SizedBox(
+            height: showBack ? 68 : 48,
+            child: NavigationToolbar(
+              leading: showBack ? Center(widthFactor: 1, child: RoundBackButton(onBack: onBack)) : null,
+              middle: ExcludeSemantics(
+                child: AnimatedOpacity(
+                  opacity: passed ? 1 : 0,
+                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+                  child: MediaQuery.withClampedTextScaling(
+                    maxScaleFactor: 1.3,
+                    // Scris doar când se vede: altfel titlul ar fi de două ori pe ecran.
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        passed ? title : '',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              trailing: trailing,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Spune ce înălțime are [child], la fiecare așezare.
+class _Measured extends SingleChildRenderObjectWidget {
+  const _Measured({required this.onHeight, required Widget super.child});
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMeasured(onHeight);
+}
+
+class _RenderMeasured extends RenderProxyBox {
+  _RenderMeasured(this.onHeight);
+
+  final ValueChanged<double> onHeight;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    onHeight(size.height);
+  }
+}
+
+/// Rămâne sus, peste conținut, fără să-i ia din loc. Derularea știe de ea: ce e adus în vedere (un câmp în care se scrie,
+/// un buton la care ajunge cititorul de ecran) se oprește sub bară, nu în spatele ei.
+class _PinnedOverlay extends SingleChildRenderObjectWidget {
+  const _PinnedOverlay({required this.covers, required Widget super.child});
+
+  /// Cât bara încă nu se vede, nu acoperă nimic: butoanele de lângă titlu rămân întregi și pentru cititorul de ecran.
+  final bool covers;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderPinnedOverlay(covers);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderPinnedOverlay renderObject) => renderObject.covers = covers;
+}
+
+class _RenderPinnedOverlay extends RenderSliverSingleBoxAdapter {
+  _RenderPinnedOverlay(this._covers);
+
+  bool _covers;
+  set covers(bool value) {
+    if (value == _covers) return;
+    _covers = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double childMainAxisPosition(RenderBox child) => 0;
+
+  @override
+  void performLayout() {
+    child!.layout(constraints.asBoxConstraints(), parentUsesSize: true);
+    final height = child!.size.height;
+    final shown = _covers ? math.min(height, constraints.remainingPaintExtent) : 0.0;
+    geometry = SliverGeometry(
+      paintOrigin: constraints.overlap,
+      paintExtent: shown,
+      layoutExtent: 0,
+      maxPaintExtent: height,
+      maxScrollObstructionExtent: height,
+      hitTestExtent: shown,
+      hasVisualOverflow: true,
+    );
+  }
+}

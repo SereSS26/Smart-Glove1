@@ -1,6 +1,6 @@
 # Plan: aspectul nou al aplicației — autentificare, pacient și medic
 
-> Plan din noiembrie 2026, păstrat pentru istoric. De atunci mănușa se leagă numai prin Bluetooth, iar exemplele merg fără cont. Starea de acum: [README](README.md).
+> Plan din noiembrie 2026, păstrat pentru istoric. De atunci mănușa se leagă numai prin Bluetooth, exemplele merg fără cont, iar aspectul s-a schimbat: vezi [DESIGN.md](DESIGN.md). Starea de acum: [README](README.md).
 
 ## Stare (21 noiembrie 2026)
 Toate cele 10 etape (0–9) sunt făcute în cod: `flutter analyze` nu are probleme, iar cele 102 teste automate trec. Aplicația rulează în emulator.

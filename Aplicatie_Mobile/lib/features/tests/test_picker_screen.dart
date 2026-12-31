@@ -12,6 +12,7 @@ import '../../core/glove_source.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../ui/ui.dart';
 import '../../data/db/models.dart';
 import '../../state/providers.dart';
 import '../connect/connect_screen.dart';
@@ -74,40 +75,37 @@ class TestPickerScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 12),
-          children: [
-            BackHeader(title: tr('Ce verificăm azi?')),
-            const SizedBox(height: 8),
-            if (!connected) ...[_GloveBanner(onTap: openConnection), const SizedBox(height: 8)],
-            _AssessmentCard(last: last, onStart: () => run(TestKind.assessment)),
-            const SizedBox(height: 12),
-            Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: SectionLabel(tr('Sau un singur test'))),
-            const SizedBox(height: 6),
-            _TestGrid(
-              tiles: [
-                for (final t in TestKind.values)
-                  _TestTile(
-                    icon: testIcon(t),
-                    title: t.title,
-                    seconds: t.seconds,
-                    noGlove: !t.needsGlove,
-                    enabled: connected || !t.needsGlove,
-                    onTap: () => run([t]),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _TestRow(
-              icon: Symbols.radio_button_checked_rounded,
-              title: tr('Înregistrare liberă'),
-              subtitle: tr('cât vrei · cu note și momente marcate'),
-              enabled: connected,
-              onTap: free,
-            ),
-          ],
-        ),
+      body: AppPage(
+        title: tr('Ce verificăm azi?'),
+        children: [
+          if (!connected) ...[_GloveBanner(onTap: openConnection), const SizedBox(height: 8)],
+          _AssessmentCard(last: last, onStart: () => run(TestKind.assessment)),
+          const SizedBox(height: 12),
+          Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: SectionLabel(tr('Sau un singur test'))),
+          const SizedBox(height: 6),
+          _TestGrid(
+            tiles: [
+              for (final t in TestKind.values)
+                _TestTile(
+                  icon: testIcon(t),
+                  color: testTint(t).color,
+                  title: t.title,
+                  seconds: t.seconds,
+                  noGlove: !t.needsGlove,
+                  enabled: connected || !t.needsGlove,
+                  onTap: () => run([t]),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _TestRow(
+            icon: Symbols.radio_button_checked_rounded,
+            title: tr('Înregistrare liberă'),
+            subtitle: tr('cât vrei · cu note și momente marcate'),
+            enabled: connected,
+            onTap: free,
+          ),
+        ],
       ),
     );
   }
@@ -124,10 +122,7 @@ class _GloveBanner extends StatelessWidget {
     final fg = AppColors.warningFg;
     return Material(
       color: AppColors.warningBg,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: AppColors.warningBorder),
-      ),
+      shape: smooth(20, side: hairline(AppColors.warningBorder)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -174,10 +169,9 @@ class _AssessmentCard extends StatelessWidget {
     final average = tremor.isEmpty ? null : (tremor.reduce((a, b) => a + b) / tremor.length).round();
     const white = Colors.white;
     final soft = Colors.white.withValues(alpha: 0.88);
-    final buttonText = AppColors.isDark ? const Color(0xFF7A1F47) : const Color(0xFFA3214F);
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-      decoration: BoxDecoration(gradient: AppColors.gradient, borderRadius: BorderRadius.circular(24), boxShadow: AppShadows.button),
+      decoration: ShapeDecoration(gradient: AppColors.gradient, shape: smooth(AppSizes.radius + 4), shadows: AppShadows.button),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -199,25 +193,25 @@ class _AssessmentCard extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           Material(
-            color: AppColors.isDark ? const Color(0xFFFFE3EE) : white,
-            borderRadius: BorderRadius.circular(18),
+            color: white,
+            shape: const StadiumBorder(),
             child: InkWell(
-              borderRadius: BorderRadius.circular(18),
+              customBorder: const StadiumBorder(),
               onTap: onStart,
               child: Container(
-                height: 52,
+                height: 56,
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(Symbols.play_arrow_rounded, fill: 1, color: buttonText),
+                    Icon(Symbols.play_arrow_rounded, fill: 1, color: AppPalette.light.accentDark),
                     const SizedBox(width: 8),
                     Flexible(
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
                         child: Text(
                           tr('Începe evaluarea'),
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: buttonText),
+                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppPalette.light.accentDark),
                         ),
                       ),
                     ),
@@ -271,6 +265,7 @@ class _TestGrid extends StatelessWidget {
 class _TestTile extends StatelessWidget {
   const _TestTile({
     required this.icon,
+    required this.color,
     required this.title,
     required this.seconds,
     required this.enabled,
@@ -279,6 +274,7 @@ class _TestTile extends StatelessWidget {
   });
 
   final IconData icon;
+  final Color color;
   final String title;
   final int seconds;
   final bool enabled;
@@ -295,29 +291,21 @@ class _TestTile extends StatelessWidget {
       child: Opacity(
         opacity: enabled ? 1 : 0.5,
         child: DecoratedBox(
-          decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppShadows.card),
+          decoration: ShapeDecoration(shape: smooth(AppSizes.radius), shadows: AppShadows.card),
           child: Material(
             color: AppColors.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-              side: BorderSide(color: AppColors.cardBorder),
-            ),
+            shape: smooth(AppSizes.radius, side: hairline()),
             clipBehavior: Clip.antiAlias,
             child: InkWell(
               onTap: onTap,
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
                       children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(11)),
-                          child: Icon(icon, size: 22, color: AppColors.accentDark),
-                        ),
+                        IconBadge(icon, color: color, size: 38),
                         const Spacer(),
                         Text(
                           '$seconds s',
@@ -359,13 +347,10 @@ class _TestRow extends StatelessWidget {
     return Opacity(
       opacity: enabled ? 1 : 0.5,
       child: DecoratedBox(
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppShadows.card),
+        decoration: ShapeDecoration(shape: smooth(AppSizes.radius), shadows: AppShadows.card),
         child: Material(
           color: AppColors.surface,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20),
-            side: BorderSide(color: AppColors.cardBorder),
-          ),
+          shape: smooth(AppSizes.radius, side: hairline()),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
@@ -375,12 +360,7 @@ class _TestRow extends StatelessWidget {
                 padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
                 child: Row(
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(14)),
-                      child: Icon(icon, color: AppColors.accentDark),
-                    ),
+                    IconBadge(icon, size: 40),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -391,7 +371,7 @@ class _TestRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted, size: 26),
+                    Icon(Icons.chevron_right_rounded, color: AppColors.mutedDot, size: 28),
                   ],
                 ),
               ),

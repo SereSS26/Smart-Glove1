@@ -10,11 +10,15 @@ Filmul arată versiunea 0.4, cu date demonstrative. Interfața de acum:
 
 | Mâna, în timp real | Istoricul săptămânii | Asistentul vocal |
 |---|---|---|
-| <img src="docs/media/ecran-live.webp" width="230" alt="Ecranul Live: inelul cu indicele de tremor 16 din 100, tremor ușor, și îndoirea degetelor"> | <img src="docs/media/ecran-istoric.webp" width="230" alt="Istoricul: media săptămânii, graficul pe zile cu pragul de alertă și observația că tremorul revine la cam 4 ore după doză"> | <img src="docs/media/ecran-asistent.webp" width="230" alt="Asistentul: lista cu ce poți spune sau apăsa și butonul mare cu microfon"> |
+| <img src="docs/media/ecran-live.webp" width="230" alt="Ecranul Live: o mână verde, mare, cu indicele de tremor 16 din 100 în palmă; degetul mare și arătătorul se umplu cât sunt îndoite, iar dedesubt scrie „Tremor ușor”"> | <img src="docs/media/ecran-istoric.webp" width="230" alt="Istoricul: media săptămânii, comparația cu săptămâna trecută, graficul pe zile cu pragul de alertă și observația că tremorul revine la cam 4 ore după doză"> | <img src="docs/media/ecran-asistent.webp" width="230" alt="Asistentul: lista cu ce poți spune sau apăsa și butonul mare cu microfon"> |
 
-| Testul vocal | Pagina pentru consultație | Lista medicului |
+| Testul vocal | Dozele de azi | Pacientul, văzut de medic |
 |---|---|---|
-| <img src="docs/media/ecran-voce.webp" width="230" alt="Rezultatul testului vocal: indicele, comparația cu nivelul obișnuit și butonul de salvare"> | <img src="docs/media/ecran-consultatie.webp" width="230" alt="Consultația: întrebările pentru medic și ce s-a schimbat de la ultima vizită"> | <img src="docs/media/ecran-medic.webp" width="230" alt="Lista medicului: pacienții care necesită atenție și motivul fiecăruia"> |
+| <img src="docs/media/ecran-voce.webp" width="230" alt="Rezultatul testului vocal: inelul cu indicele 24 din 100, cuvântul „obișnuit” și comparația cu nivelul tău"> | <img src="docs/media/ecran-doze.webp" width="230" alt="Dozele de azi: un inel cu câte un arc pentru fiecare doză, 3 din 5 făcute, și programul pe ore"> | <img src="docs/media/ecran-medic.webp" width="230" alt="Pagina unui pacient, la medic: mâna cu media tremorului pe 30 de zile, comparația cu perioada dinainte și episoadele de urmărit"> |
+
+Pe tabletă și pe telefonul ținut culcat, filele trec într-un meniu lateral, iar conținutul se așază pe două coloane. Aplicația are și temă întunecată.
+
+<img src="docs/media/ecran-tableta.webp" width="720" alt="Pe tabletă: meniul lateral, mâna mare în stânga, iar în dreapta concluzia, ultimele 30 de secunde și cele două degete">
 
 ## Încearcă aplicația, fără cont
 

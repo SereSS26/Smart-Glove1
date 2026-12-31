@@ -134,7 +134,7 @@ void main() {
     final db = (await tester.runAsync(openTestDatabase))!;
     await tester.runAsync(() => fillDemoHistory(db, days: 40));
     await pumpApp(tester, database: db, prefs: {'authUserId': 'p-ion'});
-    await tester.tap(find.byType(NavigationDestination).at(1));
+    await tester.tap(find.byKey(const ValueKey('fila 1')));
     await settle(tester);
     await tapText(tester, 'Consultația');
     expect(find.byType(ConsultationScreen), findsOneWidget);

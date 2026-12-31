@@ -6,6 +6,7 @@ import '../core/fit_words.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../l10n/messages.dart';
+import '../services/feedback.dart';
 
 /// O serie de pe grafic: o valoare pe zi, null = nemăsurat.
 class ChartSeries {
@@ -63,7 +64,9 @@ class _EvolutionChartState extends State<EvolutionChart> {
   void _select(double x, double width) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
     final at = ((rtl ? width - x : x) / width * widget.days.length).floor().clamp(0, widget.days.length - 1);
-    if (at != _selected) setState(() => _selected = at);
+    if (at == _selected) return;
+    Haptics.selection();
+    setState(() => _selected = at);
   }
 
   @override
@@ -91,7 +94,7 @@ class _EvolutionChartState extends State<EvolutionChart> {
                     Container(
                       width: 12,
                       height: s.bars ? 12 : 4,
-                      decoration: BoxDecoration(color: s.color, borderRadius: BorderRadius.circular(2)),
+                      decoration: ShapeDecoration(color: s.color, shape: smooth(2)),
                     ),
                     const SizedBox(width: 6),
                     Flexible(
@@ -192,26 +195,24 @@ class _EvolutionPainter extends CustomPainter {
           Paint()..color = severity.background.withValues(alpha: dark ? 0.5 : 0.75),
         );
       }
-    } else {
-      canvas.drawRect(Offset.zero & size, Paint()..color = AppColors.surfaceRaised);
     }
     final grid = Paint()
-      ..color = AppColors.borderStrong.withValues(alpha: 0.6)
-      ..strokeWidth = 1;
+      ..color = AppColors.borderStrong.withValues(alpha: 0.7)
+      ..strokeWidth = 0.7;
     for (var i = 1; i < 4; i++) {
       canvas.drawLine(Offset(0, size.height * i / 4), Offset(size.width, size.height * i / 4), grid);
     }
 
     for (final s in series.where((s) => s.bars)) {
-      final width = (size.width / count * 0.62).clamp(1.5, 22.0);
+      final width = (size.width / count * 0.56).clamp(1.5, 20.0);
       for (var i = 0; i < count; i++) {
         final v = s.values[i];
         if (v == null) continue;
         canvas.drawRRect(
           RRect.fromRectAndCorners(
             Rect.fromLTRB(x(i) - width / 2, y(v), x(i) + width / 2, size.height),
-            topLeft: const Radius.circular(3),
-            topRight: const Radius.circular(3),
+            topLeft: Radius.circular(width / 2),
+            topRight: Radius.circular(width / 2),
           ),
           Paint()..color = s.color,
         );
@@ -243,9 +244,10 @@ class _EvolutionPainter extends CustomPainter {
     if (threshold case final t?) {
       final dash = Paint()
         ..color = AppColors.recording
-        ..strokeWidth = 2;
-      for (var at = 0.0; at < size.width; at += 11) {
-        canvas.drawLine(Offset(at, y(t.toDouble())), Offset(at + 6, y(t.toDouble())), dash);
+        ..strokeWidth = 1.5
+        ..strokeCap = StrokeCap.round;
+      for (var at = 0.0; at < size.width; at += 9) {
+        canvas.drawLine(Offset(at, y(t.toDouble())), Offset(at + 4, y(t.toDouble())), dash);
       }
     }
     if (selected case final i? when i < count) {

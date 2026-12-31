@@ -46,19 +46,25 @@ void main() {
       testWidgets('$name ($language, ${brightness.name}, $size, text $text)', (tester) async {
         final problems = <String>[];
         final folder = 'build/screenshots/${language}_${brightness.name}_${width.round()}_$text';
-        await walk(
-          Walkthrough(
-            tester,
-            (screen) async {
-              await capture(tester, '$folder/$screen.png');
-              problems.addAll([for (final p in await layoutProblems(tester)) '$screen: $p']);
-            },
-            size: Size(width, height),
-            textScale: double.parse(text),
-            language: language,
-            brightness: brightness,
-          ),
-        );
+        // În teste, umbrele se desenează tari, ca niște pete; aici le vrem ca pe telefon.
+        debugDisableShadows = false;
+        try {
+          await walk(
+            Walkthrough(
+              tester,
+              (screen) async {
+                await capture(tester, '$folder/$screen.png');
+                problems.addAll([for (final p in await layoutProblems(tester)) '$screen: $p']);
+              },
+              size: Size(width, height),
+              textScale: double.parse(text),
+              language: language,
+              brightness: brightness,
+            ),
+          );
+        } finally {
+          debugDisableShadows = true;
+        }
         expect(problems, isEmpty, reason: problems.join('\n'));
       });
     }

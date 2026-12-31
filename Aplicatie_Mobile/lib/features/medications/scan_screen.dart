@@ -168,102 +168,96 @@ class _ScanScreenState extends State<ScanScreen> {
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
-          children: [
-            BackHeader(
-              title: _package ? tr('Scanează cutia') : tr('Scanează rețeta'),
-              subtitle: tr('Poza se citește pe dispozitiv. Nu o trimitem unui server.'),
-            ),
-            const SizedBox(height: 18),
-            if (_reading)
-              AppCard(
-                child: Padding(
-                  padding: EdgeInsets.symmetric(vertical: 30),
-                  child: Column(
-                    children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 16),
-                      Text(tr('Citesc poza…'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                    ],
-                  ),
-                ),
-              )
-            else ...[
-              GradientButton(label: tr('Fă o poză'), icon: Symbols.photo_camera_rounded, onPressed: () => _pick(ImageSource.camera)),
-              const SizedBox(height: 12),
-              OutlineBigButton(
-                icon: Symbols.photo_library_rounded,
-                title: tr('Alege din galerie'),
-                subtitle: tr('o poză făcută deja'),
-                onPressed: () => _pick(ImageSource.gallery),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const ImportTextScreen())),
-                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-                child: Text(tr('Introdu textul manual')),
-              ),
-              const SizedBox(height: 12),
-              AppCard(
+      body: AppPage(
+        title: _package ? tr('Scanează cutia') : tr('Scanează rețeta'),
+        subtitle: tr('Poza se citește pe dispozitiv. Nu o trimitem unui server.'),
+        children: [
+          if (_reading)
+            AppCard(
+              child: Padding(
+                padding: EdgeInsets.symmetric(vertical: 30),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      _package ? tr('O singură cutie, în lumină bună') : tr('Pune rețeta pe o masă'),
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      _package
-                          ? tr(
-                              'Fotografiază codul QR, DataMatrix sau codul de bare. Dacă nu este recunoscut, fotografiază fața cutiei, cu numele și concentrația.',
-                            )
-                          : tr(
-                              'Fotografiază pagina întreagă, drept și fără umbre. Textul tipărit se citește mai bine; scrisul de mână poate necesita corectare.',
-                            ),
-                      style: const TextStyle(fontSize: 18, height: 1.4),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      _package
-                          ? tr('Cutia poate identifica produsul. Doza și orele se completează numai după rețetă.')
-                          : tr('Nu stabilim un tratament. Vei confirma numele, doza și fiecare oră înainte de salvare.'),
-                      style: TextStyle(fontSize: 17, color: AppColors.textMuted),
-                    ),
+                    CircularProgressIndicator(),
+                    SizedBox(height: 16),
+                    Text(tr('Citesc poza…'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   ],
                 ),
               ),
-              if (_error != null) ...[
-                const SizedBox(height: 12),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _error!,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.warningFg),
+            )
+          else ...[
+            GradientButton(label: tr('Fă o poză'), icon: Symbols.photo_camera_rounded, onPressed: () => _pick(ImageSource.camera)),
+            const SizedBox(height: 12),
+            OutlineBigButton(
+              icon: Symbols.photo_library_rounded,
+              title: tr('Alege din galerie'),
+              subtitle: tr('o poză făcută deja'),
+              onPressed: () => _pick(ImageSource.gallery),
+            ),
+            const SizedBox(height: 12),
+            TextButton(
+              onPressed: () => Navigator.of(context).pushReplacement(MaterialPageRoute<void>(builder: (_) => const ImportTextScreen())),
+              style: TextButton.styleFrom(minimumSize: const Size.fromHeight(64)),
+              child: Text(tr('Introdu textul manual')),
+            ),
+            const SizedBox(height: 12),
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _package ? tr('O singură cutie, în lumină bună') : tr('Pune rețeta pe o masă'),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                   ),
-                ),
-              ],
-              const SizedBox(height: 18),
-              if (kIsWeb)
-                Text(
-                  tr('La prima citire, browserul descarcă modelul. Fotografia rămâne pe dispozitiv.'),
-                  style: TextStyle(fontSize: 16, color: AppColors.textMuted),
-                ),
-              if (_package) ...[
-                const SizedBox(height: 10),
-                Text(
-                  tr(
-                    'Catalogul local acoperă {0} produse. Pentru celelalte folosim textul fotografiei, pe care îl vei verifica. Codul nu confirmă autenticitatea cutiei.',
-                    [MedicineCatalog.entries.length],
+                  const SizedBox(height: 10),
+                  Text(
+                    _package
+                        ? tr(
+                            'Fotografiază codul QR, DataMatrix sau codul de bare. Dacă nu este recunoscut, fotografiază fața cutiei, cu numele și concentrația.',
+                          )
+                        : tr(
+                            'Fotografiază pagina întreagă, drept și fără umbre. Textul tipărit se citește mai bine; scrisul de mână poate necesita corectare.',
+                          ),
+                    style: const TextStyle(fontSize: 18, height: 1.4),
                   ),
-                  style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+                  const SizedBox(height: 12),
+                  Text(
+                    _package
+                        ? tr('Cutia poate identifica produsul. Doza și orele se completează numai după rețetă.')
+                        : tr('Nu stabilim un tratament. Vei confirma numele, doza și fiecare oră înainte de salvare.'),
+                    style: TextStyle(fontSize: 17, color: AppColors.textMuted),
+                  ),
+                ],
+              ),
+            ),
+            if (_error != null) ...[
+              const SizedBox(height: 12),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _error!,
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.warningFg),
                 ),
-              ],
+              ),
+            ],
+            const SizedBox(height: 18),
+            if (kIsWeb)
+              Text(
+                tr('La prima citire, browserul descarcă modelul. Fotografia rămâne pe dispozitiv.'),
+                style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+              ),
+            if (_package) ...[
+              const SizedBox(height: 10),
+              Text(
+                tr(
+                  'Catalogul local acoperă {0} produse. Pentru celelalte folosim textul fotografiei, pe care îl vei verifica. Codul nu confirmă autenticitatea cutiei.',
+                  [MedicineCatalog.entries.length],
+                ),
+                style: TextStyle(fontSize: 16, color: AppColors.textMuted),
+              ),
             ],
           ],
-        ),
+        ],
       ),
     );
   }

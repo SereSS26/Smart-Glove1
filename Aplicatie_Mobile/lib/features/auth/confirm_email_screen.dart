@@ -80,7 +80,7 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
             Container(
               width: 52,
               height: 52,
-              decoration: BoxDecoration(color: AppColors.okBg, borderRadius: BorderRadius.circular(16)),
+              decoration: ShapeDecoration(color: AppColors.okBg, shape: smooth(16)),
               child: Icon(Symbols.mark_email_unread_rounded, color: AppColors.okFg, size: 28),
             ),
             const SizedBox(width: 14),

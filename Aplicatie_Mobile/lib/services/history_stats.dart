@@ -1,6 +1,7 @@
 import '../l10n/messages.dart';
 import '../core/format.dart';
 import '../data/db/models.dart';
+import 'insight.dart';
 
 /// Perioada din Istoric.
 enum Period { day, week, month }
@@ -41,8 +42,13 @@ PeriodRange rangeFor(Period p, int offset, DateTime now) {
 
 /// O bară din grafic: eticheta, media (null = fără date) și dacă e „acum”.
 class StatBar {
-  const StatBar(this.label, this.value, {this.highlight = false, this.dose = false});
+  const StatBar(this.label, this.value, {this.highlight = false, this.dose = false, this.detail});
+
+  /// Ce scrie sub bară; gol când nu e loc pentru toate.
   final String label;
+
+  /// Ora sau ziua întreagă.
+  final String? detail;
   final double? value;
   final bool highlight;
 
@@ -64,6 +70,7 @@ class PeriodStats {
   const PeriodStats({
     required this.range,
     required this.mean,
+    this.previousMean,
     required this.deltaPercent,
     required this.overThreshold,
     required this.peak,
@@ -78,6 +85,9 @@ class PeriodStats {
 
   /// Media indicelui pe toate secundele înregistrate; null = fără date.
   final double? mean;
+
+  /// Media perioadei la fel de lungi de dinainte.
+  final double? previousMean;
 
   /// Diferența față de perioada anterioară, în procente (minus = mai puțin tremor = mai bine).
   final int? deltaPercent;
@@ -167,6 +177,7 @@ PeriodStats _statsFrom({
   return PeriodStats(
     range: range,
     mean: mean,
+    previousMean: prevMean,
     deltaPercent: delta,
     overThreshold: samples.count == 0 ? null : 100 * samples.over / samples.count,
     peak: samples.peak,
@@ -204,6 +215,7 @@ PeriodStats computeStats({
             aggregate.byHour[h]?.mean,
             highlight: range.contains(now) && now.hour == h,
             dose: doseHours.contains(h),
+            detail: '$h:00',
           ),
         );
       }
@@ -211,7 +223,7 @@ PeriodStats computeStats({
       final letters = Fmt.weekdayLabels(narrow: true);
       for (var d = 0; d < 7; d++) {
         final day = DateTime(range.start.year, range.start.month, range.start.day + d);
-        bars.add(StatBar(letters[d], aggregate.byDay[_dayKey(day)]?.mean, highlight: day == today));
+        bars.add(StatBar(letters[d], aggregate.byDay[_dayKey(day)]?.mean, highlight: day == today, detail: Fmt.weekdayDate(day)));
       }
     case Period.month:
       blanks = range.start.weekday - 1;
@@ -235,15 +247,20 @@ PeriodStats computeStats({
 }
 
 /// Observații simple din datele tale (nu sfaturi medicale): dimineața față de seară.
-String? morningEveningInsight(List<SampleRecord> samples) {
+Insight? morningEveningInsight(List<SampleRecord> samples) {
   final morning = _mean(samples.where((s) => s.at.hour >= 6 && s.at.hour < 12).map((s) => s.index));
   final evening = _mean(samples.where((s) => s.at.hour >= 18 && s.at.hour <= 23).map((s) => s.index));
   if (morning == null || evening == null || morning == 0) return null;
   final d = ((evening - morning) / morning * 100).round();
-  if (d.abs() < 8) return tr('Tremorul e cam la fel dimineața și seara.');
-  return d > 0
-      ? tr('Seara, tremorul e cu {0} % mai mare decât dimineața.', [d])
-      : tr('Seara, tremorul e cu {0} % mai mic decât dimineața.', [-d]);
+  return Insight(
+    d.abs() < 8
+        ? tr('Tremorul e cam la fel dimineața și seara.')
+        : d > 0
+        ? tr('Seara, tremorul e cu {0} % mai mare decât dimineața.', [d])
+        : tr('Seara, tremorul e cu {0} % mai mic decât dimineața.', [-d]),
+    reference: (tr('Dimineața'), morning),
+    value: (tr('Seara'), evening),
+  );
 }
 
 /// Statisticile ultimelor [days] zile (7, 30 sau 90), pentru medic: bare pe zile (pe săptămâni la 90)

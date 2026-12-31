@@ -46,59 +46,48 @@ class ConsultationScreen extends ConsumerWidget {
     final tr = translationsOf(context);
     final visit = ref.watch(visitSummaryProvider);
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 28),
-              children: [
-                BackHeader(title: tr('Consultația'), subtitle: tr('ce îi arăți medicului')),
-                const SizedBox(height: 12),
-                if (visit.value?.record.simulated ?? false) ...[
-                  SimulatedBanner(tr('Date simulate · mod demonstrativ')),
-                  const SizedBox(height: 12),
-                ],
-                const _LastVisitRow(),
-                const SizedBox(height: 12),
-                const _QuestionsCard(),
-                const SizedBox(height: 12),
-                ...visit.when(
-                  skipLoadingOnReload: true,
-                  loading: () => const [SkeletonCard(lines: 4), SizedBox(height: 12), SkeletonCard(lines: 5)],
-                  error: (_, _) => [
-                    ErrorCard(
-                      message: tr('Nu am putut strânge datele pentru consultație.'),
-                      onRetry: () => ref.invalidate(visitSummaryProvider),
-                    ),
-                  ],
-                  data: (v) => [
-                    _ChangesCard(v),
-                    const SizedBox(height: 12),
-                    _DosesCard(v),
-                    const SizedBox(height: 12),
-                    DoseCurveCard(curve: v.curve),
-                    const SizedBox(height: 12),
-                    _EpisodesCard(v),
-                    const SizedBox(height: 18),
-                    GradientButton(
-                      label: tr('Vezi pagina PDF'),
-                      icon: Symbols.description_rounded,
-                      onPressed: () => openVisitReport(context, ref),
-                    ),
-                    const SizedBox(height: 10),
-                    Text(
-                      tr('Pagina strânge date. Nu pune diagnostic și nu recomandă doze.'),
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.35),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+      body: AppPage(
+        title: tr('Consultația'),
+        subtitle: tr('ce îi arăți medicului'),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          if (visit.value?.record.simulated ?? false) ...[
+            SimulatedBanner(tr('Date simulate · mod demonstrativ')),
+            const SizedBox(height: 12),
+          ],
+          const _LastVisitRow(),
+          const SizedBox(height: 12),
+          const _QuestionsCard(),
+          const SizedBox(height: 12),
+          ...visit.when(
+            skipLoadingOnReload: true,
+            loading: () => const [SkeletonCard(lines: 4), SizedBox(height: 12), SkeletonCard(lines: 5)],
+            error: (_, _) => [
+              ErrorCard(message: tr('Nu am putut strânge datele pentru consultație.'), onRetry: () => ref.invalidate(visitSummaryProvider)),
+            ],
+            data: (v) => [
+              _ChangesCard(v),
+              const SizedBox(height: 12),
+              _DosesCard(v),
+              const SizedBox(height: 12),
+              DoseCurveCard(curve: v.curve),
+              const SizedBox(height: 12),
+              _EpisodesCard(v),
+              const SizedBox(height: 18),
+              GradientButton(
+                label: tr('Vezi pagina PDF'),
+                icon: Symbols.description_rounded,
+                onPressed: () => openVisitReport(context, ref),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                tr('Pagina strânge date. Nu pune diagnostic și nu recomandă doze.'),
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 15, color: AppColors.textMuted, height: 1.35),
+              ),
+            ],
           ),
-        ),
+        ],
       ),
     );
   }
@@ -266,7 +255,7 @@ class _QuestionSheetState extends ConsumerState<_QuestionSheet> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
+            FitWords.text(
               widget.question == null ? tr('O întrebare pentru medic') : tr('Întrebarea ta'),
               style: Theme.of(context).textTheme.titleLarge,
             ),

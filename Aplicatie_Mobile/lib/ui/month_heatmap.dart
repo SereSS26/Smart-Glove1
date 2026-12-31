@@ -71,9 +71,8 @@ class MonthHeatmap extends StatelessWidget {
                 Container(
                   width: 12,
                   height: 12,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(4),
-                    border: Border.all(color: AppColors.text, width: 2),
+                  decoration: ShapeDecoration(
+                    shape: smooth(4, side: BorderSide(color: AppColors.text, width: 2)),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -93,14 +92,16 @@ class MonthHeatmap extends StatelessWidget {
       label: v == null ? tr('ziua {0}: fără date', [c.day]) : tr('ziua {0}: {1}, {2}', [c.day, v.round(), sev!.label]),
       excludeSemantics: true,
       child: Container(
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: sev?.background ?? Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color: c.today
-                ? AppColors.text
-                : (v == null && !c.future ? AppColors.border : (c.future ? AppColors.divider : Colors.transparent)),
-            width: c.today ? 2 : 1,
+          shape: smooth(
+            10,
+            side: BorderSide(
+              color: c.today
+                  ? AppColors.text
+                  : (v == null && !c.future ? AppColors.border : (c.future ? AppColors.divider : Colors.transparent)),
+              width: c.today ? 2 : 1,
+            ),
           ),
         ),
         alignment: Alignment.center,
@@ -122,10 +123,9 @@ class MonthHeatmap extends StatelessWidget {
       Container(
         width: 12,
         height: 12,
-        decoration: BoxDecoration(
+        decoration: ShapeDecoration(
           color: s.background,
-          borderRadius: BorderRadius.circular(4),
-          border: Border.all(color: s.dot),
+          shape: smooth(4, side: BorderSide(color: s.dot)),
         ),
       ),
       const SizedBox(width: 6),

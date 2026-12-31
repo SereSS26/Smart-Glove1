@@ -3,10 +3,10 @@
     "short_name": "Smart Glove",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#F7F8FA",
-    "theme_color": "#F7F8FA",
+    "background_color": "#F2F2F7",
+    "theme_color": "#F2F2F7",
     "description": "Monitorizarea tremorului mâinii: versiunea web demonstrativă, cu mănușa simulată.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "lang": "ro",
     "prefer_related_applications": false,
     "icons": [

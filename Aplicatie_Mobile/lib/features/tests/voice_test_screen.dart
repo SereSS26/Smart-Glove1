@@ -347,35 +347,31 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
       body: tr('Înregistrarea și rezultatul nesalvat se pierd.'),
       leaveLabel: tr('Renunț'),
       child: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: ListView(
-                // O poziție proprie pentru fiecare pas: rezultatul începe de sus.
-                key: ValueKey(_step),
-                padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-                children: [
-                  BackHeader(title: title, subtitle: subtitle),
-                  const SizedBox(height: 18),
-                  ...switch (_step) {
-                    _Step.intro => _intro(),
-                    _Step.countdown => [
-                      const SizedBox(height: 24),
-                      Center(
-                        child: CountdownRing(fraction: _count / 3, label: '$_count', caption: tr('începem imediat')),
-                      ),
-                    ],
-                    _Step.recording => _recording(),
-                    _Step.checking => [const _Waiting()],
-                    _Step.review => _review(),
-                    _Step.analyzing => _analyzing(),
-                    _Step.result => _resultView(),
-                  },
-                ],
-              ),
-            ),
-          ),
+        body: AppPage(
+          key: ValueKey(_step),
+          title: title,
+          subtitle: subtitle,
+          children: [
+            ...switch (_step) {
+              _Step.intro => _intro(),
+              _Step.countdown => [
+                const SizedBox(height: 24),
+                Center(
+                  child: CountdownRing(
+                    fraction: _count / 3,
+                    label: '$_count',
+                    caption: tr('începem imediat'),
+                    color: AppColors.healthIndigo,
+                  ),
+                ),
+              ],
+              _Step.recording => _recording(),
+              _Step.checking => [const _Waiting()],
+              _Step.review => _review(),
+              _Step.analyzing => _analyzing(),
+              _Step.result => _resultView(),
+            },
+          ],
         ),
       ),
     );
@@ -435,8 +431,8 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                     Container(
                       width: 48,
                       height: 48,
-                      decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(15)),
-                      child: Icon(icon, color: AppColors.accentDark, size: 27),
+                      decoration: ShapeDecoration(color: AppColors.healthIndigoSoft, shape: smooth(15)),
+                      child: Icon(icon, color: AppColors.healthIndigoFg, size: 27),
                     ),
                     const SizedBox(width: 14),
                     Expanded(child: Text(text, style: const TextStyle(fontSize: 19, height: 1.3))),
@@ -455,12 +451,14 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
 
   List<Widget> _recording() {
     final total = TestKind.voice.seconds;
+    final left = (total - _elapsed).ceil();
     return [
       Center(
         child: CountdownRing(
           fraction: (1 - _elapsed / total).clamp(0, 1),
-          label: '${(total - _elapsed).ceil()}',
-          caption: tr('secunde rămase'),
+          label: '$left',
+          caption: secondsLeftCaption(left),
+          color: AppColors.healthIndigo,
         ),
       ),
       const SizedBox(height: 22),
@@ -534,61 +532,38 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
     final band = result.band;
     final history = ref.watch(voiceHistoryProvider).value ?? const <double>[];
     return [
-      AppCard(
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SectionLabel(tr('Indice de tremor vocal')),
-            const SizedBox(height: 8),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 16,
-              runSpacing: 10,
-              children: [
-                Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '${result.index}',
-                        style: const TextStyle(fontSize: 56, fontWeight: FontWeight.w800, height: 1),
-                      ),
-                      TextSpan(
-                        text: ' / 100',
-                        style: TextStyle(fontSize: 20, color: AppColors.textMuted),
-                      ),
-                    ],
-                  ),
-                ),
-                _BandChip(label: band.label, icon: band.icon, severity: band.severity),
-              ],
-            ),
-            const SizedBox(height: 12),
-            FitWords.text(
-              result.tremorHz == null
-                  ? tr('Nu se aude un tremor regulat.')
-                  : tr('Vocea oscilează regulat, de circa {0} ori pe secundă.', [result.tremorHz!.round()]),
-              style: const TextStyle(fontSize: 18, height: 1.35),
-            ),
-            if (result.onPhone) ...[
-              const SizedBox(height: 10),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(Symbols.smartphone_rounded, size: 22, color: AppColors.textMuted),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      tr('Estimare făcută pe telefon, cu aceeași formulă ca pe server.'),
-                      style: TextStyle(fontSize: 16, height: 1.35, color: AppColors.textMuted),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ],
+      Center(
+        child: HeroRing(
+          fraction: result.index / 100,
+          value: '${result.index}',
+          caption: tr('din 100'),
+          icon: Symbols.mic_rounded,
+          color: band.severity.dot,
+          semanticsLabel: '${tr('Indice de tremor vocal')}: ${result.index} / 100',
         ),
       ),
+      const SizedBox(height: 18),
+      SectionLabel(tr('Indice de tremor vocal'), color: AppColors.healthIndigoFg),
+      const SizedBox(height: 8),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: _BandChip(label: band.label, icon: band.icon, severity: band.severity),
+      ),
+      const SizedBox(height: 8),
+      FitWords.text(
+        result.tremorHz == null
+            ? tr('Nu se aude un tremor regulat.')
+            : tr('Vocea oscilează regulat, de circa {0} ori pe secundă.', [result.tremorHz!.round()]),
+        style: const TextStyle(fontSize: 19, height: 1.35),
+      ),
+      if (result.onPhone) ...[
+        const SizedBox(height: 6),
+        Text(
+          tr('Estimare făcută pe telefon, cu aceeași formulă ca pe server.'),
+          style: TextStyle(fontSize: 16, height: 1.35, color: AppColors.textMuted),
+        ),
+      ],
+      const SizedBox(height: 6),
       const SizedBox(height: 12),
       _ComparisonCard(index: result.index, history: history),
       const SizedBox(height: 12),
@@ -678,7 +653,7 @@ class _Waiting extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 36),
       child: Column(
         children: [
-          SizedBox.square(dimension: 56, child: CircularProgressIndicator(strokeWidth: 5, color: AppColors.accent)),
+          SizedBox.square(dimension: 56, child: CircularProgressIndicator(strokeWidth: 5, color: AppColors.healthIndigo)),
           if (text != null) ...[
             const SizedBox(height: 22),
             Semantics(
@@ -734,7 +709,7 @@ class _LevelCard extends StatelessWidget {
               children: [
                 Container(
                   height: 18,
-                  decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(9)),
+                  decoration: ShapeDecoration(color: AppColors.track, shape: smooth(9)),
                 ),
                 PositionedDirectional(
                   start: c.maxWidth * _at(-32),
@@ -747,7 +722,7 @@ class _LevelCard extends StatelessWidget {
                   duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 90),
                   height: 18,
                   width: c.maxWidth * _at(db),
-                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9)),
+                  decoration: ShapeDecoration(color: color, shape: smooth(9)),
                 ),
               ],
             ),
@@ -769,7 +744,7 @@ class _BandChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(10, 6, 14, 6),
-      decoration: BoxDecoration(color: severity.background, borderRadius: BorderRadius.circular(999)),
+      decoration: ShapeDecoration(color: severity.background, shape: const StadiumBorder()),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -851,6 +826,7 @@ class _ComparisonCard extends StatelessWidget {
             TrendChart(
               values: [...history.reversed, index.toDouble()],
               height: 60,
+              color: AppColors.healthIndigo,
               semanticsLabel: tr('Ultimele {0} teste vocale', [history.length + 1]),
             ),
             const SizedBox(height: 4),

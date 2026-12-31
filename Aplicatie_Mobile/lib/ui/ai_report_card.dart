@@ -26,9 +26,9 @@ class _AiReportCardState extends State<AiReportCard> {
     final report = widget.report;
     final (IconData icon, Color bg, Color fg, String tag) = switch (report.trend) {
       ProgressTrend.improved => (Symbols.trending_down_rounded, AppColors.okBg, AppColors.okFg, tr('Progres')),
-      ProgressTrend.stable => (Symbols.check_circle_rounded, AppColors.accentSoft, AppColors.accentDark, tr('Stabil')),
+      ProgressTrend.stable => (Symbols.check_circle_rounded, AppColors.healthIndigoSoft, AppColors.healthIndigoFg, tr('Stabil')),
       ProgressTrend.elevated => (Symbols.trending_up_rounded, AppColors.warningBg, AppColors.warningFg, tr('De urmărit')),
-      ProgressTrend.baseline => (Symbols.auto_awesome_rounded, AppColors.accentSoft, AppColors.accentDark, tr('Reper inițial')),
+      ProgressTrend.baseline => (Symbols.auto_awesome_rounded, AppColors.healthIndigoSoft, AppColors.healthIndigoFg, tr('Reper inițial')),
     };
 
     return AppCard(
@@ -40,7 +40,7 @@ class _AiReportCardState extends State<AiReportCard> {
               Container(
                 width: 40,
                 height: 40,
-                decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12)),
+                decoration: ShapeDecoration(color: bg, shape: smooth(12)),
                 child: Icon(icon, color: fg, size: 22),
               ),
               const SizedBox(width: 12),
@@ -53,10 +53,10 @@ class _AiReportCardState extends State<AiReportCard> {
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        SectionLabel(tr('Raport automat')),
+                        SectionLabel(tr('Raport automat'), color: AppColors.healthIndigoFg),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+                          decoration: ShapeDecoration(color: bg, shape: const StadiumBorder()),
                           child: FitWords.text(
                             tag,
                             style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
@@ -72,17 +72,13 @@ class _AiReportCardState extends State<AiReportCard> {
             ],
           ),
           const SizedBox(height: 10),
-          Text(_together(report.summary), style: const TextStyle(fontSize: 16, height: 1.4)),
+          Text(together(report.summary), style: const TextStyle(fontSize: 16, height: 1.4)),
           if (_expanded) ...[
             if (report.highlights.isNotEmpty) ...[
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.surfaceRaised,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: AppColors.divider),
-                ),
+                decoration: ShapeDecoration(color: AppColors.surfaceRaised, shape: smooth(AppSizes.tileRadius)),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -100,7 +96,7 @@ class _AiReportCardState extends State<AiReportCard> {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          Expanded(child: Text(_together(report.highlights[i]), style: const TextStyle(fontSize: 15, height: 1.35))),
+                          Expanded(child: Text(together(report.highlights[i]), style: const TextStyle(fontSize: 15, height: 1.35))),
                         ],
                       ),
                     ],
@@ -112,7 +108,7 @@ class _AiReportCardState extends State<AiReportCard> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Symbols.lightbulb_rounded, size: 20, color: AppColors.accentDark),
+                Icon(Symbols.lightbulb_rounded, size: 20, color: AppColors.healthIndigoFg),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -140,6 +136,3 @@ class _AiReportCardState extends State<AiReportCard> {
     );
   }
 }
-
-/// Numărul și semnul „%” rămân pe același rând.
-String _together(String text) => text.replaceAll(' %', '\u00A0%');

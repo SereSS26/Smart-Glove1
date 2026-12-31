@@ -75,16 +75,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
     if (session == null) {
       return Scaffold(
-        body: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
-            children: [
-              BackHeader(title: tr(S.session)),
-              const SizedBox(height: 16),
-              const SkeletonCard(),
-            ],
-          ),
-        ),
+        body: AppPage(title: tr(S.session), children: [const SkeletonCard()]),
       );
     }
     final p = live.stale ? null : live.packet;
@@ -103,10 +94,9 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
               Container(
                 constraints: const BoxConstraints(minHeight: 64),
                 padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
-                decoration: BoxDecoration(
+                decoration: ShapeDecoration(
                   color: AppColors.recordingSoft,
-                  borderRadius: BorderRadius.circular(AppSizes.radius),
-                  border: Border.all(color: AppColors.recordingBorder),
+                  shape: smooth(AppSizes.radius, side: BorderSide(color: AppColors.recordingBorder)),
                 ),
                 child: Row(
                   children: [
@@ -156,70 +146,40 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 12,
-                      runSpacing: 8,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            if (p != null && p.hasTremor)
-                              Text(
-                                Fmt.hz(p.frequencyHz),
-                                style: const TextStyle(fontSize: 48, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
-                              )
-                            else
-                              // Fără tremor sau fără date: o liniuță discretă, nu o cifră mare.
-                              Text(
-                                '–',
-                                style: TextStyle(fontSize: 44, fontWeight: FontWeight.w700, height: 1.18, color: AppColors.textMuted),
-                              ),
-                            const SizedBox(width: 6),
-                            if (p != null && p.hasTremor)
-                              Text(
-                                'Hz',
-                                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: AppColors.textMuted),
-                              ),
-                          ],
-                        ),
-                        Column(
-                          crossAxisAlignment: MediaQuery.textScalerOf(context).scale(16) > 20
-                              ? CrossAxisAlignment.start
-                              : CrossAxisAlignment.end,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (p != null) SeverityChip(Severity.fromIndex(p.tremorIndex)) else Text(tr(S.noData), style: muted),
-                            const SizedBox(height: 6),
-                            Text.rich(
-                              TextSpan(
-                                text: '${tr(S.index)} ',
-                                style: muted,
-                                children: [
-                                  TextSpan(
-                                    text: p == null ? '—' : '${p.tremorIndex}',
-                                    style: TextStyle(color: AppColors.text, fontWeight: FontWeight.w700),
-                                  ),
-                                  const TextSpan(text: '/100'),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TrendChart(values: live.history, threshold: threshold, height: 64),
-                  ],
-                ),
+              Center(
+                child: HeroHand(index: p?.tremorIndex, threshold: threshold, fingers: p?.fingers ?? const [null, null], height: 196),
               ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 12,
+                runSpacing: 8,
+                children: [
+                  if (p != null) SeverityChip(Severity.fromIndex(p.tremorIndex)) else Text(tr(S.noData), style: muted),
+                  if (p != null && p.hasTremor)
+                    Text.rich(
+                      TextSpan(
+                        text: Fmt.hz(p.frequencyHz),
+                        children: [
+                          TextSpan(
+                            text: '\u00A0Hz',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ),
+                      style: const TextStyle(
+                        fontSize: 30,
+                        height: 1.1,
+                        letterSpacing: -0.6,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: tabular,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              TrendChart(values: live.history, threshold: threshold, height: 60),
               const SizedBox(height: 16),
               SectionLabel(tr(S.whatAreYouDoing)),
               const SizedBox(height: 10),

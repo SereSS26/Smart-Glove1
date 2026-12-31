@@ -39,6 +39,8 @@ abstract final class UiMessages {
     _catalog = catalog;
     language = code;
     Intl.defaultLocale = code;
+    // Toate cifrele din aplicație sunt 0–9; și datele în arabă le folosesc pe aceleași.
+    DateFormat.useNativeDigitsByDefaultFor('ar', false);
     setDocumentLanguage(code);
     return true;
   }
@@ -55,6 +57,9 @@ String tr(String message, [List<Object?> args = const []]) {
 /// Un nume cu litere latine (o persoană, un medicament) urmat de un număr. În arabă, semnul invizibil de la capăt
 /// ține numărul lângă cuvântul de după el; altfel „1 comprimat” s-ar rupe de o parte și de alta a numelui.
 String latin(String name) => UiMessages.language == 'ar' ? '$name\u200F' : name;
+
+/// O cifră cu unitatea ei latină („3,2/s”): și în arabă se citește de la stânga la dreapta.
+String ltr(String value) => UiMessages.language == 'ar' ? '\u2066$value\u2069' : value;
 
 typedef MessageLookup = String Function(String message, [List<Object?> args]);
 

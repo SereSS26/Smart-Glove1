@@ -147,7 +147,7 @@ void main() {
       final intakes = [
         Intake(medId: 1, scheduledAt: DateTime(2026, 11, 20, 8), status: IntakeStatus.taken, at: DateTime(2026, 11, 20, 8, 10)),
       ];
-      expect(afterDoseInsight(samples, intakes), 'În cele 2 ore după o doză, indicele e în medie cu 20 % mai mic.');
+      expect(afterDoseInsight(samples, intakes)?.text, 'În cele 2 ore după o doză, indicele e în medie cu 20 % mai mic.');
       expect(afterDoseInsight(samples, const []), isNull);
     });
   });
@@ -242,7 +242,7 @@ void main() {
     );
     await _settle(tester);
     expect(find.textContaining('Mai ai Madopar 250 mg pentru 3 zile'), findsOneWidget);
-    expect(find.text('AZI · 0 DIN 3 FĂCUTE'), findsWidgets);
+    expect(find.text('Azi · 0 din 3 făcute'), findsWidgets);
     expect(find.text('Am luat'), findsOneWidget);
     expect(tester.takeException(), isNull);
 

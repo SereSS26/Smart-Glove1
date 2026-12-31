@@ -24,6 +24,7 @@ import '../../services/voice/voice_analysis.dart';
 import '../../services/voice/voice_measures.dart';
 import '../../services/voice/voice_texts.dart';
 import '../tests/test_picker_screen.dart';
+import '../tests/test_widgets.dart';
 import '../tests/voice_details.dart';
 import 'charts.dart';
 
@@ -103,14 +104,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
   }
 
   /// Antetul cu „înapoi” rămâne și când sesiunea se încarcă, lipsește sau nu se poate citi.
-  Widget _missing(Widget child) => ListView(
-    padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-    children: [
-      BackHeader(title: tr(S.session)),
-      const SizedBox(height: 16),
-      child,
-    ],
-  );
+  Widget _missing(Widget child) => AppPage(title: tr(S.session), children: [child]);
 
   @override
   Widget build(BuildContext context) {
@@ -119,133 +113,194 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
 
     return Scaffold(
-      body: SafeArea(
-        child: detail.when(
-          loading: () => _missing(const SkeletonCard(lines: 6)),
-          error: (_, _) => _missing(
-            ErrorCard(message: tr('Sesiunea nu s-a putut încărca.'), onRetry: () => ref.invalidate(_detailProvider(widget.sessionId))),
-          ),
-          data: (d) {
-            if (d == null) return _missing(EmptyState(icon: Symbols.history_rounded, text: tr('Sesiunea nu mai există.')));
-            final s = d.session;
-            final duration = s.duration.inSeconds.clamp(1, 1 << 30);
-            final alerts = d.events.where((e) => e.kind == EventKind.alert).toList();
-            final motorSummary = MotorStateSummary.of(
-              ref.watch(motorStateProvider),
-              from: s.startedAt.subtract(const Duration(days: 7)),
-              to: s.startedAt.add(const Duration(days: 1)),
-            );
-            final aiReport = AiProgressReportGenerator.generate(
-              AiSessionContext(
-                threshold: threshold,
-                session: s,
-                results: d.results,
-                previousSessions: d.background.previous,
-                previousTestAverages: d.background.averages,
-                simulated: s.simulated,
-                motorSummary: motorSummary,
-              ),
-            );
-            return ListView(
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-              children: [
-                BackHeader(
-                  title: tr(S.session),
-                  subtitle: [Fmt.longDate(s.startedAt), if (s.usesGlove) s.activity.label].join(' · '),
-                  trailing: s.simulated ? _Tag(tr(S.simulatedTag)) : null,
-                ),
-                const SizedBox(height: 14),
-                AiReportCard(report: aiReport),
+      body: detail.when(
+        loading: () => _missing(const SkeletonCard(lines: 6)),
+        error: (_, _) => _missing(
+          ErrorCard(message: tr('Sesiunea nu s-a putut încărca.'), onRetry: () => ref.invalidate(_detailProvider(widget.sessionId))),
+        ),
+        data: (d) {
+          if (d == null) return _missing(EmptyState(icon: Symbols.history_rounded, text: tr('Sesiunea nu mai există.')));
+          final s = d.session;
+          final duration = s.duration.inSeconds.clamp(1, 1 << 30);
+          final alerts = d.events.where((e) => e.kind == EventKind.alert).toList();
+          final motorSummary = MotorStateSummary.of(
+            ref.watch(motorStateProvider),
+            from: s.startedAt.subtract(const Duration(days: 7)),
+            to: s.startedAt.add(const Duration(days: 1)),
+          );
+          final aiReport = AiProgressReportGenerator.generate(
+            AiSessionContext(
+              threshold: threshold,
+              session: s,
+              results: d.results,
+              previousSessions: d.background.previous,
+              previousTestAverages: d.background.averages,
+              simulated: s.simulated,
+              motorSummary: motorSummary,
+            ),
+          );
+          return AppPage(
+            title: tr(S.session),
+            subtitle: [Fmt.longDate(s.startedAt), if (s.usesGlove) s.activity.label].join(' · '),
+            trailing: s.simulated ? _Tag(tr(S.simulatedTag)) : null,
+            children: [
+              _SessionHero(session: s, samples: d.samples, results: d.results, threshold: threshold),
+              AiReportCard(report: aiReport),
+              // Testele fără mănușă nu au frecvență, medie și maxim: au doar rezultatul lor, mai jos.
+              if (d.samples.isNotEmpty) ...[const SizedBox(height: 12), AppCard(child: SessionNumbers(session: s))],
+              if (d.samples.isNotEmpty) ...[
                 const SizedBox(height: 12),
-                // Testele fără mănușă nu au frecvență, medie și maxim: au doar rezultatul lor, mai jos.
-                if (d.samples.isNotEmpty)
-                  MetricGrid(
+                AppCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      MetricTile(label: tr(S.durationLabel), value: Fmt.duration(s.duration)),
-                      MetricTile(label: tr(S.avgFrequency), value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)])),
-                      MetricTile(label: tr(S.avgIndex), value: '${s.avgIndex}', sub: Severity.fromIndex(s.avgIndex).label),
-                      MetricTile(label: tr(S.maxIndex), value: '${s.maxIndex}', sub: Severity.fromIndex(s.maxIndex).label),
+                      AdaptiveRow(
+                        minChildWidth: 140,
+                        spacing: 8,
+                        side: _AlertCount(alerts.length),
+                        child: FitWords.text(tr(S.indexOverTime), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                      ),
+                      const SizedBox(height: 8),
+                      SessionChart(
+                        values: [for (final x in d.samples) x.index.toDouble()],
+                        alertPositions: [for (final a in alerts) a.at.difference(s.startedAt).inSeconds / duration],
+                        threshold: threshold,
+                      ),
+                      const SizedBox(height: 6),
+                      // Graficul merge de la stânga la dreapta în toate limbile, deci și orele de sub el.
+                      Row(
+                        textDirection: TextDirection.ltr,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          for (final f in [0.0, 0.5, 1.0])
+                            Text(
+                              f == 0 ? '0' : Fmt.duration(Duration(seconds: (duration * f).round())),
+                              style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+                            ),
+                        ],
+                      ),
                     ],
                   ),
-                if (d.samples.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  AppCard(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AdaptiveRow(
-                          minChildWidth: 140,
-                          spacing: 8,
-                          side: _AlertCount(alerts.length),
-                          child: FitWords.text(tr(S.indexOverTime), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
-                        ),
-                        const SizedBox(height: 8),
-                        SessionChart(
-                          values: [for (final x in d.samples) x.index.toDouble()],
-                          alertPositions: [for (final a in alerts) a.at.difference(s.startedAt).inSeconds / duration],
-                          threshold: threshold,
-                        ),
-                        const SizedBox(height: 6),
-                        // Graficul merge de la stânga la dreapta în toate limbile, deci și orele de sub el.
-                        Row(
-                          textDirection: TextDirection.ltr,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            for (final f in [0.0, 0.5, 1.0])
-                              Text(
-                                f == 0 ? '0' : Fmt.duration(Duration(seconds: (duration * f).round())),
-                                style: TextStyle(fontSize: 15, color: AppColors.textMuted),
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (d.results.isNotEmpty) ...[const SizedBox(height: 12), TestResultsCard(results: d.results)],
-                if (s.note.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  AppCard(
-                    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(tr(S.note), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-                        FitWords.text(s.note, style: const TextStyle(fontSize: 18)),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 18),
-                if (d.samples.isNotEmpty || d.results.isNotEmpty)
-                  GradientButton(
-                    label: tr(S.sendPdf),
-                    icon: Symbols.send_rounded,
-                    onPressed: _busy ? null : () => _run(() => ExportService.sharePdf(s, d.samples, d.events, aiReport: aiReport)),
-                  ),
-                if (d.samples.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  OutlineBigButton(
-                    icon: Symbols.download_rounded,
-                    title: tr(S.exportCsv),
-                    centered: true,
-                    onPressed: _busy ? null : () => _run(() => ExportService.shareCsv(s, d.samples)),
-                  ),
-                ],
-                if (!widget.readOnly) ...[
-                  const SizedBox(height: 10),
-                  TextButton.icon(
-                    style: TextButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: AppColors.recording),
-                    onPressed: () => _delete(s.id),
-                    icon: const Icon(Symbols.delete_rounded),
-                    label: Text(tr(S.deleteSession), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  ),
-                ],
+                ),
               ],
-            );
-          },
-        ),
+              if (d.results.isNotEmpty) ...[const SizedBox(height: 12), TestResultsCard(results: d.results)],
+              if (s.note.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                AppCard(
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(tr(S.note), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+                      FitWords.text(s.note, style: const TextStyle(fontSize: 18)),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
+              if (d.samples.isNotEmpty || d.results.isNotEmpty)
+                GradientButton(
+                  label: tr(S.sendPdf),
+                  icon: Symbols.send_rounded,
+                  onPressed: _busy ? null : () => _run(() => ExportService.sharePdf(s, d.samples, d.events, aiReport: aiReport)),
+                ),
+              if (d.samples.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                OutlineBigButton(
+                  icon: Symbols.download_rounded,
+                  title: tr(S.exportCsv),
+                  centered: true,
+                  onPressed: _busy ? null : () => _run(() => ExportService.shareCsv(s, d.samples)),
+                ),
+              ],
+              if (!widget.readOnly) ...[
+                const SizedBox(height: 10),
+                TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: AppColors.badFg),
+                  onPressed: () => _delete(s.id),
+                  icon: const Icon(Symbols.delete_rounded),
+                  label: Text(tr(S.deleteSession), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ],
+          );
+        },
       ),
+    );
+  }
+}
+
+/// Rezultatul sesiunii, mare, în capul paginii: mâna cu media tremorului sau, la testele fără mănușă, inelul lor.
+class _SessionHero extends StatelessWidget {
+  const _SessionHero({required this.session, required this.samples, required this.results, required this.threshold});
+
+  final SessionRecord session;
+  final List<SampleRecord> samples;
+  final List<TestResultRecord> results;
+  final int threshold;
+
+  int? _bend(int finger) {
+    var sum = 0, count = 0;
+    for (final s in samples) {
+      if (finger < s.fingers.length && s.fingers[finger] != null) {
+        sum += s.fingers[finger]!;
+        count++;
+      }
+    }
+    return count == 0 ? null : (sum / count).round();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    final only = results.length == 1 ? results.single : null;
+    final kind = only == null ? null : TestKind.byId(only.test);
+    final Widget hero;
+    if (samples.isNotEmpty) {
+      hero = HeroHand(index: session.avgIndex, threshold: threshold, fingers: [_bend(0), _bend(1)], describeFingers: true, height: 210);
+    } else if (only != null && kind != null) {
+      final score = kind.isScore;
+      final severity = kind.isVoice ? VoiceBand.of(only.value).severity : Severity.fromIndex(only.value.round());
+      hero = HeroRing(
+        fraction: score ? only.value / 100 : only.value / 6,
+        value: score ? '${only.value.round()}' : Fmt.decimal(only.value),
+        caption: score ? tr('din 100') : tr('atingeri/s'),
+        icon: testIcon(kind),
+        color: score ? severity.dot : AppColors.healthTeal,
+      );
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Center(child: hero),
+    );
+  }
+}
+
+/// Cifrele unei sesiuni cu mănușa: durata, frecvența, media și maximul.
+class SessionNumbers extends StatelessWidget {
+  const SessionNumbers({super.key, required this.session});
+  final SessionRecord session;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    final s = session;
+    Metric index(String title, int value) =>
+        Metric(title: tr(title), color: AppColors.healthRedFg, value: '$value', detail: Severity.fromIndex(value).label);
+    return MetricGrid(
+      spacing: 16,
+      children: [
+        Metric(title: tr(S.durationLabel), color: AppColors.accentDark, value: Fmt.duration(s.duration)),
+        Metric(
+          title: tr(S.avgFrequency),
+          color: AppColors.healthRedFg,
+          value: s.avgFrequency == null ? '—' : tr('{0} Hz', [Fmt.hz(s.avgFrequency!)]),
+        ),
+        index(S.avgIndex, s.avgIndex),
+        index(S.maxIndex, s.maxIndex),
+      ],
     );
   }
 }
@@ -343,10 +398,9 @@ class _Tag extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: AppColors.warningBg,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: AppColors.warningBorder),
+        shape: smooth(10, side: BorderSide(color: AppColors.warningBorder)),
       ),
       child: Text(
         text,

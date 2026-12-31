@@ -68,9 +68,10 @@ void main() {
       await pumpApp(tester, brightness: brightness);
       expect(tester.takeException(), isNull);
       expect(find.text('Pornește o sesiune'), findsOneWidget);
-      // Tremorul și degetele stau într-un singur card, „Mâna ta acum”.
-      expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
-      expect(find.text('Degete'), findsOneWidget);
+      // Mâna cu indicele în palmă, iar sub ea cele două degete măsurate.
+      expect(find.byType(HeroHand), findsOneWidget);
+      expect(find.text('Degetul mare'), findsOneWidget);
+      expect(find.text('Arătătorul'), findsOneWidget);
       expect(Theme.of(tester.element(find.byType(Scaffold).first)).brightness, brightness);
       expect(AppColors.background, (brightness == Brightness.dark ? AppPalette.dark : AppPalette.light).background);
       await tester.tap(find.text('Istoric').last);
@@ -121,7 +122,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final scroll = tester.state<ScrollableState>(find.descendant(of: find.byType(LiveScreen), matching: find.byType(Scrollable)).first);
       expect(scroll.position.maxScrollExtent, 0, reason: 'Pe $phone, Live trebuie să încapă pe ecran.');
-      expect(find.text('Mâna ta acum'.toUpperCase()), findsOneWidget);
+      expect(find.text('Pornește o sesiune').hitTestable(), findsOneWidget, reason: 'butonul nu stă sub bara de file');
     });
   }
 
@@ -130,10 +131,10 @@ void main() {
     testWidgets('Istoricul încape fără derulare pe $phone', (tester) async {
       await pumpApp(tester, brightness: Brightness.light, physicalSize: size, pixelRatio: ratio, padding: padding);
       await tester.tap(find.text('Istoric').last);
-      for (var i = 0; i < 20 && find.text('MEDIA SĂPTĂMÂNII').evaluate().isEmpty; i++) {
+      for (var i = 0; i < 20 && find.text('Media săptămânii').evaluate().isEmpty; i++) {
         await settleDb(tester);
       }
-      expect(find.text('MEDIA SĂPTĂMÂNII'), findsOneWidget);
+      expect(find.text('Media săptămânii'), findsOneWidget);
       expect(tester.takeException(), isNull);
       final scroll = tester.state<ScrollableState>(
         find.descendant(of: find.byType(HistoryScreen), matching: find.byType(Scrollable)).first,

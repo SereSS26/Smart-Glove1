@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 
 import '../core/fit_words.dart';
@@ -13,7 +14,7 @@ class Choice<T> {
 }
 
 /// Plăci mari, una lângă alta, cu iconiță și etichetă (ex. Bluetooth · Demo).
-/// Cea aleasă are contur roz și fundal roz pal.
+/// Cea aleasă are contur albastru și fundal albastru pal.
 class ChoiceTiles<T> extends StatelessWidget {
   const ChoiceTiles({
     super.key,
@@ -57,12 +58,12 @@ class ChoiceTiles<T> extends StatelessWidget {
       inMutuallyExclusiveGroup: true,
       child: Material(
         color: on ? AppColors.accentSoft : AppColors.surfaceRaised,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: on ? AppColors.accent : AppColors.border, width: on ? 2 : 1.4),
+        shape: smooth(
+          AppSizes.tileRadius,
+          side: BorderSide(color: on ? AppColors.accent : AppColors.borderStrong, width: on ? 2 : 1),
         ),
         child: InkWell(
-          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          customBorder: smooth(AppSizes.tileRadius),
           onTap: () {
             if (o.value == selected) return;
             Haptics.selection();
@@ -77,10 +78,14 @@ class ChoiceTiles<T> extends StatelessWidget {
                 children: [
                   if (o.icon != null) ...[Icon(o.icon, size: 22, color: fg), const SizedBox(width: 8)],
                   Flexible(
-                    child: FitWords.text(
-                      o.label,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: fg),
+                    child: FitWords(
+                      child: Text(
+                        o.label,
+                        textAlign: TextAlign.center,
+                        // Pe două rânduri, iconița rămâne lângă cuvinte.
+                        textWidthBasis: TextWidthBasis.longestLine,
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: fg),
+                      ),
                     ),
                   ),
                 ],
@@ -93,7 +98,7 @@ class ChoiceTiles<T> extends StatelessWidget {
   }
 }
 
-/// Comutator segmentat: o „pastilă” albă alunecă peste un fond roz pal (ex. Zi · Săptămână · Lună).
+/// Comutator segmentat: varianta aleasă alunecă de la una la alta pe un fond gri (ex. Zi · Săptămână · Lună).
 class AppSegmented<T> extends StatelessWidget {
   const AppSegmented({
     super.key,
@@ -116,70 +121,131 @@ class AppSegmented<T> extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, c) {
-        final scale = MediaQuery.textScalerOf(context).scale(17) / 17;
-        // Etichetele rămân la mărimea aleasă de utilizator; pe telefon mic trec pe rânduri.
-        final stacked = c.maxWidth / options.length < 88 * scale;
-        return Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(18)),
-          child: stacked
-              ? Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (var i = 0; i < options.length; i++) ...[if (i > 0) const SizedBox(height: 8), _segment(context, options[i])],
-                  ],
-                )
-              : Row(
-                  children: [
-                    for (var i = 0; i < options.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 8),
-                      Expanded(child: _segment(context, options[i])),
+        // Etichetele rămân cam la mărimea aleasă de utilizator: dacă un cuvânt ar trebui micșorat mai mult, trec pe rânduri.
+        final room = (c.maxWidth - 6) / options.length - 16;
+        final stacked = widestOf(context, options.map((o) => o.label), _style(true)).word * 0.86 > room;
+        return DecoratedBox(
+          decoration: ShapeDecoration(color: AppColors.track, shape: stacked ? smooth(24) : const StadiumBorder()),
+          child: Padding(
+            padding: const EdgeInsets.all(3),
+            child: stacked
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final (i, option) in options.indexed) ...[
+                        if (i > 0) const SizedBox(height: 4),
+                        DecoratedBox(
+                          decoration: option.value == selected ? _thumb(smooth(21)) : const BoxDecoration(),
+                          child: _segment(option, smooth(21)),
+                        ),
+                      ],
                     ],
-                  ],
-                ),
+                  )
+                : Stack(
+                    children: [
+                      Positioned.fill(child: _slidingThumb(context)),
+                      Row(children: [for (final option in options) Expanded(child: _segment(option, const StadiumBorder()))]),
+                    ],
+                  ),
+          ),
         );
       },
     );
   }
 
-  Widget _segment(BuildContext context, Choice<T> o) {
+  static TextStyle _style(bool on) =>
+      TextStyle(fontSize: 17, fontWeight: on ? FontWeight.w800 : FontWeight.w700, color: on ? AppColors.text : AppColors.textMuted);
+
+  static ShapeDecoration _thumb(ShapeBorder shape) => ShapeDecoration(color: AppColors.segment, shape: shape, shadows: AppShadows.segment);
+
+  Widget _slidingThumb(BuildContext context) {
+    final at = options.indexWhere((o) => o.value == selected);
+    if (at < 0) return const SizedBox.shrink();
+    return AnimatedAlign(
+      duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: AlignmentDirectional(options.length < 2 ? 0 : -1 + 2 * at / (options.length - 1), 0),
+      child: FractionallySizedBox(
+        widthFactor: 1 / options.length,
+        heightFactor: 1,
+        child: DecoratedBox(decoration: _thumb(const StadiumBorder())),
+      ),
+    );
+  }
+
+  Widget _segment(Choice<T> o, ShapeBorder shape) {
     final on = o.value == selected;
     return Semantics(
       selected: on,
       button: true,
       inMutuallyExclusiveGroup: true,
-      child: AnimatedContainer(
-        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 100),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          // Pe tema întunecată fundalul cardului e mai închis decât șina, deci varianta aleasă se colorează.
-          color: on ? (AppColors.isDark ? AppColors.accentSoft : AppColors.surface) : Colors.transparent,
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: on ? AppShadows.segment : null,
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () {
-              if (o.value == selected) return;
-              Haptics.selection();
-              onChanged(o.value);
-            },
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: (height - 8).clamp(minSegmentHeight, double.infinity)),
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
-                  child: FitWords.text(
-                    o.label,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: on ? AppColors.accentDark : AppColors.textMuted),
-                  ),
-                ),
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: shape,
+          onTap: () {
+            if (on) return;
+            Haptics.selection();
+            onChanged(o.value);
+          },
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: (height - 6).clamp(minSegmentHeight, double.infinity)),
+            child: Center(
+              heightFactor: 1,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                child: FitWords.text(o.label, textAlign: TextAlign.center, style: _style(on)),
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Comutatorul pornit/oprit. Fără [onChanged] e doar desenul: rândul întreg îl schimbă și spune starea cititorului de ecran.
+class AppSwitch extends StatelessWidget {
+  const AppSwitch({super.key, required this.value, this.onChanged, this.label});
+
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+
+  /// Ce pornește și ce oprește, pentru cititorul de ecran.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final drawing = ExcludeSemantics(
+      child: IgnorePointer(
+        child: CupertinoSwitch(
+          value: value,
+          onChanged: (_) {},
+          activeTrackColor: AppColors.connected,
+          inactiveTrackColor: AppColors.switchOff,
+        ),
+      ),
+    );
+    final change = onChanged;
+    if (change == null) return drawing;
+    void toggle() {
+      Haptics.selection();
+      change(!value);
+    }
+
+    return Semantics(
+      container: true,
+      toggled: value,
+      label: label,
+      onTap: toggle,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        excludeFromSemantics: true,
+        onTap: toggle,
+        child: SizedBox(
+          width: 68,
+          height: AppSizes.touchTarget,
+          child: Center(child: drawing),
         ),
       ),
     );
@@ -249,8 +315,7 @@ class _StepButton extends StatelessWidget {
           minimumSize: const Size.square(AppSizes.touchTarget),
           padding: EdgeInsets.zero,
           backgroundColor: AppColors.surfaceRaised,
-          side: BorderSide(color: AppColors.borderStrong, width: 1.4),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: const CircleBorder(),
           foregroundColor: AppColors.accentDark,
         ),
         child: Icon(icon, size: 26, semanticLabel: label),

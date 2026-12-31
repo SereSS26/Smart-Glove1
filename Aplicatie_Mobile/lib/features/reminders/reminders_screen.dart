@@ -58,7 +58,7 @@ class _MotorStateQuickCard extends ConsumerWidget {
               if (todayLatest != null)
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(999)),
+                  decoration: ShapeDecoration(color: AppColors.accentSoft, shape: const StadiumBorder()),
                   child: Text(
                     '${todayLatest.kind.shortLabel} · ${Fmt.time(todayLatest.at)}',
                     style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.accentDark),
@@ -73,9 +73,9 @@ class _MotorStateQuickCard extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 for (final (i, opt) in [
-                  (MotorStateKind.on, Symbols.check_circle_rounded, AppColors.okBg, AppColors.okFg, AppColors.ok),
-                  (MotorStateKind.off, Symbols.pause_circle_rounded, AppColors.warningBg, AppColors.warningFg, AppColors.amber),
-                  (MotorStateKind.dyskinesia, Symbols.waves_rounded, AppColors.accentSoft, AppColors.accentDark, AppColors.accent),
+                  (MotorStateKind.on, Symbols.check_circle_rounded, AppColors.okBg, AppColors.okFg),
+                  (MotorStateKind.off, Symbols.pause_circle_rounded, AppColors.warningBg, AppColors.warningFg),
+                  (MotorStateKind.dyskinesia, Symbols.waves_rounded, AppColors.healthPurpleSoft, AppColors.healthPurpleFg),
                 ].indexed) ...[
                   if (i > 0) const SizedBox(width: 8),
                   Expanded(
@@ -84,9 +84,9 @@ class _MotorStateQuickCard extends ConsumerWidget {
                         final selected = todayLatest?.kind == opt.$1;
                         return Material(
                           color: selected ? opt.$3 : AppColors.surfaceRaised,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                            side: BorderSide(color: selected ? opt.$5 : AppColors.border, width: selected ? 1.8 : 1),
+                          shape: smooth(
+                            18,
+                            side: BorderSide(color: selected ? motorStateColor(opt.$1) : AppColors.border, width: selected ? 2 : 1),
                           ),
                           clipBehavior: Clip.antiAlias,
                           child: InkWell(
@@ -98,7 +98,7 @@ class _MotorStateQuickCard extends ConsumerWidget {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Icon(opt.$2, size: 24, color: selected ? opt.$4 : opt.$5),
+                                    Icon(opt.$2, size: 26, fill: 1, color: selected ? opt.$4 : motorStateColor(opt.$1)),
                                     const SizedBox(height: 5),
                                     FittedBox(
                                       fit: BoxFit.scaleDown,
@@ -222,23 +222,20 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
     final tr = translationsOf(context);
     final async = ref.watch(remindersDataProvider);
     final scheduleError = ref.watch(reminderScheduleErrorProvider);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
-      children: [
-        AdaptiveRow(
-          side: FilledButton.tonalIcon(
-            onPressed: _add,
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(48, 48),
-              backgroundColor: AppColors.accentSoft,
-              foregroundColor: AppColors.accentDark,
-            ),
-            icon: const Icon(Symbols.add_rounded),
-            label: Text(tr('Adaugă'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-          ),
-          child: PageTitle(tr(S.tabReminders)),
+    return AppPage(
+      title: tr(S.tabReminders),
+      showBack: false,
+      trailing: FilledButton.tonalIcon(
+        onPressed: _add,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(48, 48),
+          backgroundColor: AppColors.accentSoft,
+          foregroundColor: AppColors.accentDark,
         ),
-        const SizedBox(height: 12),
+        icon: const Icon(Symbols.add_rounded),
+        label: Text(tr('Adaugă'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+      ),
+      children: [
         _QuickScanBar(
           onScanCode: () =>
               Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ScanScreen(target: ScanTarget.package))),
@@ -309,10 +306,8 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> with WidgetsB
     final done = counted.where((e) => e.finished).length;
     return [
       for (final m in d.lowStock) ...[_LowStockBanner(med: m, onBuy: () => _buy(m)), const SizedBox(height: 10)],
-      Padding(
-        padding: const EdgeInsets.fromLTRB(4, 6, 4, 8),
-        child: SectionLabel(counted.isEmpty ? tr('Azi') : tr('Azi · {0} din {1} făcute', [done, counted.length])),
-      ),
+      _Today(plan: plan, done: done, total: counted.length),
+      const SizedBox(height: 14),
       AppCard(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         child: plan.isEmpty
@@ -427,7 +422,7 @@ Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('Ai cumpărat {0}', [m.title]), style: Theme.of(c).textTheme.titleLarge),
+              FitWords.text(tr('Ai cumpărat {0}', [m.title]), style: Theme.of(c).textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(tr('Acum ai {0} {1}.', [Fmt.stock(m.stock), m.form.plural]), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
               const SizedBox(height: 16),
@@ -473,6 +468,59 @@ Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
   );
 }
 
+/// Ziua dintr-o privire: inelul cu câte un arc pentru fiecare doză, cât s-a făcut și ce urmează.
+class _Today extends StatelessWidget {
+  const _Today({required this.plan, required this.done, required this.total});
+
+  final List<PlanEntry> plan;
+  final int done, total;
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    final next = plan.where((e) => e.counts && !e.finished && e.status != PlanStatus.missed).firstOrNull;
+    final text = Semantics(
+      header: true,
+      child: Headline(
+        total == 0 ? tr('Azi') : tr('Azi · {0} din {1} făcute', [done, total]),
+        size: 26,
+        detail: switch (next) {
+          _ when total == 0 => null,
+          null => done == total ? tr('Ai terminat pe azi.') : null,
+          final e when e.status == PlanStatus.due => '${tr('e ora acum')}: ${_name(e)}',
+          final e => tr('Urmează la {0}: {1}', [Fmt.time(e.status == PlanStatus.snoozed ? e.doneAt! : e.at), _name(e)]),
+        },
+      ),
+    );
+    if (total == 0) return text;
+    final ring = DayRing(
+      size: 104,
+      parts: [
+        for (final e in plan)
+          if (e.counts)
+            switch (e.status) {
+              PlanStatus.done => AppColors.ok,
+              PlanStatus.skipped => AppColors.mutedDot,
+              PlanStatus.due || PlanStatus.snoozed => AppColors.accent,
+              PlanStatus.missed => AppColors.bad,
+              _ => null,
+            },
+      ],
+    );
+    return MediaQuery.textScalerOf(context).scale(16) > 22
+        ? Column(crossAxisAlignment: CrossAxisAlignment.start, spacing: 12, children: [ring, text])
+        : Row(
+            children: [
+              ring,
+              const SizedBox(width: 18),
+              Expanded(child: text),
+            ],
+          );
+  }
+
+  static String _name(PlanEntry e) => e.med == null ? e.reminder!.title : latin(e.med!.title);
+}
+
 class _LowStockBanner extends StatelessWidget {
   const _LowStockBanner({required this.med, required this.onBuy});
 
@@ -485,10 +533,9 @@ class _LowStockBanner extends StatelessWidget {
     final days = med.daysLeft!.floor();
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(14, 12, 8, 12),
-      decoration: BoxDecoration(
+      decoration: ShapeDecoration(
         color: AppColors.warningBg,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.warningBorder),
+        shape: smooth(20, side: hairline(AppColors.warningBorder)),
       ),
       child: AdaptiveRow(
         minChildWidth: 170,
@@ -553,7 +600,9 @@ class _PlanRow extends StatelessWidget {
       PlanStatus.missed => (Symbols.error_rounded, AppColors.bad, true),
       PlanStatus.passed => (Symbols.check_rounded, AppColors.textMuted, false),
     };
-    final title = m != null ? '${latin(m.title)} · ${m.doseShort}' : e.reminder!.title;
+    // Pe un rând îngust, „1 cp” trece întreg pe rândul următor, nu doar „cp”.
+    final dose = m != null && m.hasDose ? m.doseShort.replaceAll(' ', '\u00A0') : m?.doseShort;
+    final title = m != null ? '${latin(m.title)} · $dose' : e.reminder!.title;
     final sub = switch (e.status) {
       PlanStatus.done when m != null => tr('luat la {0}', [Fmt.time(e.doneAt ?? e.at)]),
       PlanStatus.done => tr('făcut azi'),
@@ -616,7 +665,7 @@ class _PlanRow extends StatelessWidget {
             style: TextStyle(
               fontSize: 15,
               color: e.status == PlanStatus.missed
-                  ? AppColors.bad
+                  ? AppColors.badFg
                   : (e.status == PlanStatus.due ? AppColors.accentDark : AppColors.textMuted),
               fontWeight: e.status == PlanStatus.due ? FontWeight.w700 : FontWeight.w400,
             ),
@@ -774,7 +823,7 @@ class _MedCard extends StatelessWidget {
               ),
               child: FitWords.text(
                 m.hasStock ? tr('{0} buc.{1}', [Fmt.stock(m.stock), left]) : tr('Stoc necompletat'),
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.bad : AppColors.textMuted),
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.badFg : AppColors.textMuted),
               ),
             ),
           ),
@@ -792,40 +841,25 @@ class _ReminderRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final r = reminder;
-    return MergeSemantics(
-      child: InkWell(
-        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReminderEditScreen(reminder: r))),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
-          child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 10, 8),
-            child: AdaptiveRow(
-              side: Switch(
-                value: r.enabled,
-                onChanged: (v) => ref.read(remindersActionsProvider).saveReminder(r.copyWith(enabled: v)),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    r.kind == ReminderKind.test ? Symbols.ecg_heart_rounded : Symbols.notifications_rounded,
-                    color: AppColors.accentDark,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        FitWords.text(r.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                        FitWords.text('${r.time} · ${r.daysLabel}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+    return Row(
+      children: [
+        Expanded(
+          child: NavRow(
+            icon: r.kind == ReminderKind.test ? Symbols.ecg_heart_rounded : Symbols.notifications_rounded,
+            iconColor: r.kind == ReminderKind.test ? AppColors.healthRed : AppColors.mod,
+            title: r.title,
+            subtitle: '${r.time} · ${r.daysLabel}',
+            arrow: false,
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ReminderEditScreen(reminder: r))),
           ),
         ),
-      ),
+        AppSwitch(
+          value: r.enabled,
+          label: r.title,
+          onChanged: (v) => ref.read(remindersActionsProvider).saveReminder(r.copyWith(enabled: v)),
+        ),
+        const SizedBox(width: 6),
+      ],
     );
   }
 }

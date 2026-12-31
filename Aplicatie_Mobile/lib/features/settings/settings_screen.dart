@@ -8,7 +8,6 @@ import '../../core/adaptive_row.dart';
 import '../../core/contract.dart';
 import '../../core/format.dart';
 import '../../core/strings.dart';
-import '../../core/fit_words.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/emergency_contact.dart';
@@ -59,28 +58,26 @@ class SettingsScreen extends ConsumerWidget {
     final sosContact = ref.watch(emergencyContactProvider);
     Widget label(String text) => Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(text));
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 28),
+    return AppPage(
+      title: tr(S.settingsTitle),
+      showBack: false,
+      trailing: const LanguagePicker(),
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [PageTitle(tr(S.settingsTitle)), const LanguagePicker()],
-        ),
-        if (user != null) ...[const SizedBox(height: 16), ProfileCard(user: user)],
+        if (user != null) ProfileCard(user: user),
         label(tr(S.gloveSection)),
         SettingsGroup(
+          icons: true,
           children: [
             NavRow(
               icon: Symbols.back_hand_rounded,
+              iconColor: AppColors.healthTeal,
               title: source.deviceName ?? tr('Nicio mănușă aleasă'),
               subtitle: gloveState,
               onTap: () => _open(context, const ConnectScreen()),
             ),
             NavRow(
               icon: Symbols.tune_rounded,
+              iconColor: AppColors.accent,
               title: tr(S.calibration),
               subtitle:
                   '${tr(S.lastCalibration)} ${settings.lastCalibration == null ? tr(S.neverCalibrated) : Fmt.dayAndTime(settings.lastCalibration!)}',
@@ -99,25 +96,11 @@ class SettingsScreen extends ConsumerWidget {
                   onMinus: () => setThreshold(settings.alertThreshold - AppSettings.thresholdStep),
                   onPlus: () => setThreshold(settings.alertThreshold + AppSettings.thresholdStep),
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-                      child: Icon(Symbols.notifications_active_rounded, size: 22, color: AppColors.accentDark),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FitWords.text(tr(S.alertThreshold), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                          FitWords.text(tr(S.alertThresholdHint), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                        ],
-                      ),
-                    ),
-                  ],
+                child: RowLabel(
+                  icon: Symbols.notifications_active_rounded,
+                  iconColor: AppColors.mod,
+                  title: tr(S.alertThreshold),
+                  subtitle: tr(S.alertThresholdHint),
                 ),
               ),
             ),
@@ -126,18 +109,25 @@ class SettingsScreen extends ConsumerWidget {
         if (!kIsWeb) ...[
           label(tr('Notificări')),
           SettingsGroup(
+            icons: true,
             children: [
               SwitchRow(
+                icon: Symbols.pill_rounded,
+                iconColor: AppColors.accent,
                 title: tr('Medicamente'),
                 value: remPrefs.meds,
                 onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(meds: v)),
               ),
               SwitchRow(
+                icon: Symbols.ecg_heart_rounded,
+                iconColor: AppColors.healthRed,
                 title: tr('Testul zilnic'),
                 value: remPrefs.tests,
                 onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(tests: v)),
               ),
               SwitchRow(
+                icon: Symbols.inventory_2_rounded,
+                iconColor: AppColors.mod,
                 title: tr('Stoc mic'),
                 value: remPrefs.stock,
                 onChanged: (v) => ref.read(reminderPrefsProvider.notifier).update((p) => p.copyWith(stock: v)),
@@ -147,9 +137,12 @@ class SettingsScreen extends ConsumerWidget {
         ],
         label(tr(S.appSection)),
         SettingsGroup(
+          icons: true,
           children: [
             if (ref.watch(biometricSupportedProvider).value == true)
               SwitchRow(
+                icon: Symbols.fingerprint_rounded,
+                iconColor: AppColors.ok,
                 title: tr('Face ID / amprentă'),
                 value: ref.watch(biometricEnabledProvider),
                 onChanged: (v) async {
@@ -170,32 +163,47 @@ class SettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(tr(S.theme), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
+                  RowLabel(icon: Symbols.contrast_rounded, iconColor: AppColors.healthIndigo, title: tr(S.theme)),
+                  const SizedBox(height: 12),
                   const ThemePicker(),
                 ],
               ),
             ),
             SwitchRow(
+              icon: Symbols.record_voice_over_rounded,
+              iconColor: AppColors.healthTeal,
               title: tr('Ghidare vocală'),
               value: ref.watch(voiceGuideEnabledProvider),
               onChanged: (v) => ref.read(voiceGuideEnabledProvider.notifier).set(v),
             ),
             SwitchRow(
+              icon: Symbols.vibration_rounded,
+              iconColor: AppColors.healthPurple,
               title: tr('Vibrație'),
               value: ref.watch(hapticsProvider),
               onChanged: (v) => ref.read(hapticsProvider.notifier).set(v),
             ),
             NavRow(
               icon: Symbols.emergency_rounded,
+              iconColor: AppColors.danger,
               title: tr('Contact SOS'),
               subtitle: sosContact == null
                   ? tr('Neconfigurat')
                   : [if (sosContact.name.isNotEmpty) sosContact.name, if (sosContact.phone.isNotEmpty) sosContact.phone].join(' · '),
               onTap: () => _open(context, const EmergencyContactScreen()),
             ),
-            NavRow(icon: Symbols.menu_book_rounded, title: tr(S.instructions), onTap: () => _open(context, const InstructionsScreen())),
-            NavRow(icon: Symbols.info_rounded, title: tr(S.about), onTap: () => _open(context, const AboutScreen())),
+            NavRow(
+              icon: Symbols.menu_book_rounded,
+              iconColor: AppColors.mod,
+              title: tr(S.instructions),
+              onTap: () => _open(context, const InstructionsScreen()),
+            ),
+            NavRow(
+              icon: Symbols.info_rounded,
+              iconColor: AppColors.mutedDot,
+              title: tr(S.about),
+              onTap: () => _open(context, const AboutScreen()),
+            ),
           ],
         ),
         label(tr('Contul')),

@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../l10n/messages.dart';
 
-/// Un set complet de culori: unul pentru tema deschisă, unul pentru cea întunecată.
-/// Paleta „roz medical” din machete (vezi `PLAN_INTERFATA.md`).
+/// Un set complet de culori, în stilul aplicațiilor de sănătate de pe iPhone: fond neutru, cartonașe albe, albastru
+/// pentru acțiuni și câte o culoare pentru fiecare fel de măsurătoare. Unul pentru tema deschisă, unul pentru cea întunecată.
 class AppPalette {
   const AppPalette({
     required this.background,
@@ -16,12 +16,13 @@ class AppPalette {
     required this.text,
     required this.textMuted,
     required this.accent,
-    required this.onAccent,
     required this.accentDark,
     required this.accentSoft,
     required this.gradientStart,
     required this.gradientEnd,
     required this.track,
+    required this.segment,
+    required this.field,
     required this.switchOff,
     required this.connected,
     required this.mutedDot,
@@ -41,6 +42,19 @@ class AppPalette {
     required this.bad,
     required this.badBg,
     required this.badFg,
+    required this.healthRed,
+    required this.healthRedFg,
+    required this.healthRedSoft,
+    required this.healthTeal,
+    required this.healthTealFg,
+    required this.healthTealSoft,
+    required this.healthIndigo,
+    required this.healthIndigoFg,
+    required this.healthIndigoSoft,
+    required this.healthPurple,
+    required this.healthPurpleFg,
+    required this.healthPurpleSoft,
+    required this.tabBar,
     required this.snackBg,
     required this.snackFg,
     required this.snackAction,
@@ -48,95 +62,125 @@ class AppPalette {
   });
 
   final Color background, surface, surfaceRaised, border, borderStrong, cardBorder, divider, text, textMuted;
-  final Color accent, onAccent, accentDark, accentSoft, gradientStart, gradientEnd, track, switchOff, connected, mutedDot;
+  final Color accent, accentDark, accentSoft, gradientStart, gradientEnd, track, segment, field, switchOff, connected, mutedDot;
   final Color recording, recordingSoft, recordingBorder, recordingText, warningBg, warningFg, warningBorder;
   final Color ok, okBg, okFg, mod, modBg, modFg, bad, badBg, badFg;
-  final Color snackBg, snackFg, snackAction;
+  final Color healthRed, healthRedFg, healthRedSoft, healthTeal, healthTealFg, healthTealSoft;
+  final Color healthIndigo, healthIndigoFg, healthIndigoSoft, healthPurple, healthPurpleFg, healthPurpleSoft;
+  final Color tabBar, snackBg, snackFg, snackAction;
   final bool isDark;
 
-  /// Tema deschisă: alb-porțelan cald, roz-zmeură cu profunzime, text prună în loc de negru.
+  /// Tema deschisă. Textul are contrast de cel puțin 4,5 : 1 pe fiecare fond pe care stă.
   static const light = AppPalette(
-    background: Color(0xFFFAF8F9),
+    background: Color(0xFFF2F2F7),
     surface: Color(0xFFFFFFFF),
-    surfaceRaised: Color(0xFFFBF5F8),
-    border: Color(0xFFEADCE2),
-    borderStrong: Color(0xFFDCC6D0),
-    cardBorder: Color(0xFFEFE4E9),
-    divider: Color(0xFFEEE3E8),
-    text: Color(0xFF24151D),
-    textMuted: Color(0xFF66515D),
-    accent: Color(0xFFAD2454),
-    onAccent: Color(0xFFFFFFFF),
-    accentDark: Color(0xFF9C1D4A),
-    accentSoft: Color(0xFFFCE8F0),
-    gradientStart: Color(0xFFBA285B),
-    gradientEnd: Color(0xFF941B46),
-    track: Color(0xFFF3E7EC),
-    switchOff: Color(0xFFDFCFD7),
-    connected: Color(0xFF279971),
-    mutedDot: Color(0xFF9C8792),
-    recording: Color(0xFFC4232F),
-    recordingSoft: Color(0xFFFBE5E7),
-    recordingBorder: Color(0xFFF0B8BE),
-    recordingText: Color(0xFF8E1621),
-    warningBg: Color(0xFFFFF5DA),
-    warningFg: Color(0xFF6B4B00),
-    warningBorder: Color(0xFFEFD68F),
-    ok: Color(0xFF279971),
-    okBg: Color(0xFFE4F5EE),
-    okFg: Color(0xFF1A664C),
-    mod: Color(0xFFE59D36),
-    modBg: Color(0xFFFCF1DE),
-    modFg: Color(0xFF7A4E0B),
-    bad: Color(0xFFD92D3A),
-    badBg: Color(0xFFFBE5E7),
-    badFg: Color(0xFF8E1621),
-    snackBg: Color(0xFF24151D),
+    surfaceRaised: Color(0xFFF7F7FA),
+    border: Color(0xFFE5E5EA),
+    borderStrong: Color(0xFFD1D1D6),
+    cardBorder: Color(0xFFE5E5EA),
+    divider: Color(0xFFE5E5EA),
+    text: Color(0xFF1C1C1E),
+    textMuted: Color(0xFF5A5A60),
+    accent: Color(0xFF0066CC),
+    accentDark: Color(0xFF0055B3),
+    accentSoft: Color(0xFFE5F1FF),
+    gradientStart: Color(0xFF0071E3),
+    gradientEnd: Color(0xFF005EC4),
+    track: Color(0xFFE5E5EA),
+    segment: Color(0xFFFFFFFF),
+    field: Color(0xFFEBEBF0),
+    switchOff: Color(0xFFC7C7CC),
+    connected: Color(0xFF34C759),
+    mutedDot: Color(0xFF86868B),
+    recording: Color(0xFFFF3B30),
+    recordingSoft: Color(0xFFFFEBE9),
+    recordingBorder: Color(0xFFFFC2BE),
+    recordingText: Color(0xFFB31B12),
+    warningBg: Color(0xFFFFF4E0),
+    warningFg: Color(0xFF8C4B00),
+    warningBorder: Color(0xFFFFD699),
+    ok: Color(0xFF34C759),
+    okBg: Color(0xFFE7F7EC),
+    okFg: Color(0xFF196B2E),
+    mod: Color(0xFFFF9500),
+    modBg: Color(0xFFFFF4E0),
+    modFg: Color(0xFF8C4B00),
+    bad: Color(0xFFFF3B30),
+    badBg: Color(0xFFFFEBE9),
+    badFg: Color(0xFFB31B12),
+    healthRed: Color(0xFFFF2D55),
+    healthRedFg: Color(0xFFC41740),
+    healthRedSoft: Color(0xFFFFE8EE),
+    healthTeal: Color(0xFF00A0B0),
+    healthTealFg: Color(0xFF006F7A),
+    healthTealSoft: Color(0xFFE3F5F7),
+    healthIndigo: Color(0xFF5856D6),
+    healthIndigoFg: Color(0xFF3E3CB0),
+    healthIndigoSoft: Color(0xFFEEEDFC),
+    healthPurple: Color(0xFFAF52DE),
+    healthPurpleFg: Color(0xFF7D2BA6),
+    healthPurpleSoft: Color(0xFFF6ECFC),
+    tabBar: Color(0xFFF9F9FB),
+    snackBg: Color(0xFF1C1C1E),
     snackFg: Color(0xFFFFFFFF),
-    snackAction: Color(0xFFFF9CC0),
+    snackAction: Color(0xFF64D2FF),
     isDark: false,
   );
 
-  /// Tema întunecată: aceleași roluri, cu contrast verificat pe fundal prună-negru.
+  /// Tema întunecată: negru adevărat (ecranele OLED sting pixelii), aceleași roluri.
   static const dark = AppPalette(
-    background: Color(0xFF140D11),
-    surface: Color(0xFF1E1419),
-    surfaceRaised: Color(0xFF271A21),
-    border: Color(0xFF3A2830),
-    borderStrong: Color(0xFF543D49),
-    cardBorder: Color(0xFF3A2830),
-    divider: Color(0xFF33232B),
-    text: Color(0xFFF7EAF0),
-    textMuted: Color(0xFFBFA3B1),
-    accent: Color(0xFFF06C9B),
-    onAccent: Color(0xFF2A0F1B),
-    accentDark: Color(0xFFFFB3CC),
-    accentSoft: Color(0xFF3A1A28),
-    gradientStart: Color(0xFFC2386F),
-    gradientEnd: Color(0xFF7A1F47),
-    track: Color(0xFF2E2027),
-    switchOff: Color(0xFF4A3640),
-    connected: Color(0xFF3FBF8F),
-    mutedDot: Color(0xFF8E7783),
-    recording: Color(0xFFF0505C),
-    recordingSoft: Color(0xFF451A20),
-    recordingBorder: Color(0xFF6B2830),
-    recordingText: Color(0xFFFFB4BB),
-    warningBg: Color(0xFF3D2C0E),
-    warningFg: Color(0xFFF6D59A),
-    warningBorder: Color(0xFF5C4316),
-    ok: Color(0xFF3FBF8F),
-    okBg: Color(0xFF173A2E),
-    okFg: Color(0xFF8FE0C0),
-    mod: Color(0xFFF0B04F),
-    modBg: Color(0xFF3D2C0E),
-    modFg: Color(0xFFF6D59A),
-    bad: Color(0xFFF0505C),
-    badBg: Color(0xFF451A20),
-    badFg: Color(0xFFFFB4BB),
-    snackBg: Color(0xFFF7EAF0),
-    snackFg: Color(0xFF24151D),
-    snackAction: Color(0xFFA3214F),
+    background: Color(0xFF000000),
+    surface: Color(0xFF1C1C1E),
+    surfaceRaised: Color(0xFF2C2C2E),
+    border: Color(0xFF38383A),
+    borderStrong: Color(0xFF48484A),
+    cardBorder: Color(0xFF2C2C2E),
+    divider: Color(0xFF38383A),
+    text: Color(0xFFFFFFFF),
+    textMuted: Color(0xFFAEAEB2),
+    accent: Color(0xFF0A84FF),
+    accentDark: Color(0xFF64B5FF),
+    accentSoft: Color(0xFF102A49),
+    gradientStart: Color(0xFF0071E3),
+    gradientEnd: Color(0xFF005EC4),
+    track: Color(0xFF2C2C2E),
+    segment: Color(0xFF5E5E63),
+    field: Color(0xFF2C2C2E),
+    switchOff: Color(0xFF48484A),
+    connected: Color(0xFF30D158),
+    mutedDot: Color(0xFF8E8E93),
+    recording: Color(0xFFFF453A),
+    recordingSoft: Color(0xFF3F1614),
+    recordingBorder: Color(0xFF6D2622),
+    recordingText: Color(0xFFFF9B94),
+    warningBg: Color(0xFF3B2809),
+    warningFg: Color(0xFFFFD085),
+    warningBorder: Color(0xFF63430F),
+    ok: Color(0xFF30D158),
+    okBg: Color(0xFF13351C),
+    okFg: Color(0xFF7BE397),
+    mod: Color(0xFFFF9F0A),
+    modBg: Color(0xFF3B2809),
+    modFg: Color(0xFFFFD085),
+    bad: Color(0xFFFF453A),
+    badBg: Color(0xFF3F1614),
+    badFg: Color(0xFFFF9B94),
+    healthRed: Color(0xFFFF375F),
+    healthRedFg: Color(0xFFFF7A95),
+    healthRedSoft: Color(0xFF3D1420),
+    healthTeal: Color(0xFF40CBE0),
+    healthTealFg: Color(0xFF7CE0EF),
+    healthTealSoft: Color(0xFF0F3238),
+    healthIndigo: Color(0xFF7D7AFF),
+    healthIndigoFg: Color(0xFFA2A1F7),
+    healthIndigoSoft: Color(0xFF201F45),
+    healthPurple: Color(0xFFBF5AF2),
+    healthPurpleFg: Color(0xFFDC9FF9),
+    healthPurpleSoft: Color(0xFF321A3D),
+    tabBar: Color(0xFF121214),
+    snackBg: Color(0xFFF2F2F7),
+    snackFg: Color(0xFF1C1C1E),
+    snackAction: Color(0xFF0062CC),
     isDark: true,
   );
 }
@@ -158,12 +202,13 @@ abstract final class AppColors {
   static Color get text => _p.text;
   static Color get textMuted => _p.textMuted;
   static Color get accent => _p.accent;
-  static Color get onAccent => _p.onAccent;
   static Color get accentDark => _p.accentDark;
   static Color get accentSoft => _p.accentSoft;
-  static Color get gradientStart => _p.gradientStart;
-  static Color get gradientEnd => _p.gradientEnd;
   static Color get track => _p.track;
+
+  /// Varianta aleasă dintr-un selector.
+  static Color get segment => _p.segment;
+  static Color get field => _p.field;
   static Color get switchOff => _p.switchOff;
   static Color get connected => _p.connected;
   static Color get mutedDot => _p.mutedDot;
@@ -183,60 +228,87 @@ abstract final class AppColors {
   static Color get bad => _p.bad;
   static Color get badBg => _p.badBg;
   static Color get badFg => _p.badFg;
+
+  /// Tremorul (și marca aplicației).
+  static Color get healthRed => _p.healthRed;
+  static Color get healthRedFg => _p.healthRedFg;
+  static Color get healthRedSoft => _p.healthRedSoft;
+
+  /// Degetele: cât sunt îndoite, tapping-ul.
+  static Color get healthTeal => _p.healthTeal;
+  static Color get healthTealFg => _p.healthTealFg;
+  static Color get healthTealSoft => _p.healthTealSoft;
+
+  /// Vocea, asistentul și raportul automat.
+  static Color get healthIndigo => _p.healthIndigo;
+  static Color get healthIndigoFg => _p.healthIndigoFg;
+  static Color get healthIndigoSoft => _p.healthIndigoSoft;
+
+  /// Mișcările involuntare și spirala.
+  static Color get healthPurple => _p.healthPurple;
+  static Color get healthPurpleFg => _p.healthPurpleFg;
+  static Color get healthPurpleSoft => _p.healthPurpleSoft;
+
+  static Color get tabBar => _p.tabBar;
   static Color get snackBg => _p.snackBg;
   static Color get snackFg => _p.snackFg;
   static Color get snackAction => _p.snackAction;
 
-  /// Textul de pe butoanele roșii.
-  static Color get onDanger => isDark ? AppPalette.dark.onAccent : Colors.white;
+  /// Fondul albastru plin pe care stă text alb, pe ambele teme.
+  static Color get accentFill => _p.gradientEnd;
 
-  /// A doua linie de pe grafice; se deosebește de roz și pentru cine nu vede bine culorile.
-  static Color get chartBlue => isDark ? const Color(0xFF7FB4F0) : const Color(0xFF2F6DB5);
+  /// Fondul roșu pe care stă text alb (alerta, butonul de ștergere), pe ambele teme.
+  static const danger = Color(0xFFD92B21);
+  static const onDanger = Colors.white;
 
-  /// Degetele pe grafic: mare și arătător în două nuanțe de roz, ca să se deosebească.
-  static Color get fingerBar => _p.accent;
+  /// Degradeurile pe care stă text alb, pe ambele teme: contrast de cel puțin 4,5 : 1 pe toată suprafața.
+  static LinearGradient get gradient => _down(_p.gradientStart, _p.gradientEnd);
+  static final dangerGradient = _down(const Color(0xFFDE2F26), const Color(0xFFC4241B));
+  static final voiceGradient = _down(const Color(0xFF6462E0), const Color(0xFF4B49C8));
 
-  /// Portocaliul pentru „se conectează” și „fără date”.
-  static Color get amber => _p.mod;
-
-  /// Degradeul butonului principal și al antetelor. Textul de pe el e mereu alb, pe ambele teme.
-  static LinearGradient get gradient =>
-      LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_p.gradientStart, _p.gradientEnd]);
-
-  /// Degradeul butonului roșu, tot cu text alb.
-  static const dangerGradient = LinearGradient(
+  /// Pătratul mărcii: roșu, sub sigla albă.
+  static const markGradient = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
-    colors: [Color(0xFFD62B38), Color(0xFFA81B26)],
+    colors: [Color(0xFFFF3B65), Color(0xFFE01E4A)],
   );
+
+  static LinearGradient _down(Color top, Color bottom) =>
+      LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]);
 }
 
-/// Umbrele moi, aerisite, pe tema deschisă. Pe tema întunecată cartonașele au doar margine fină.
+/// Cele trei tonuri ale unei categorii: culoarea plină, textul și fondul pal.
+class Tint {
+  const Tint._(this.color, this.fg, this.soft);
+
+  final Color color, fg, soft;
+
+  static Tint get tremor => Tint._(AppColors.healthRed, AppColors.healthRedFg, AppColors.healthRedSoft);
+  static Tint get fingers => Tint._(AppColors.healthTeal, AppColors.healthTealFg, AppColors.healthTealSoft);
+  static Tint get voice => Tint._(AppColors.healthIndigo, AppColors.healthIndigoFg, AppColors.healthIndigoSoft);
+  static Tint get spiral => Tint._(AppColors.healthPurple, AppColors.healthPurpleFg, AppColors.healthPurpleSoft);
+}
+
+/// Umbre neutre, foarte discrete. Pe tema întunecată cartonașele au doar margine fină.
 abstract final class AppShadows {
-  static List<BoxShadow> get card => AppColors.isDark
-      ? const []
-      : const [
-          BoxShadow(color: Color(0x0A24151D), blurRadius: 16, offset: Offset(0, 4)),
-          BoxShadow(color: Color(0x0524151D), blurRadius: 3, offset: Offset(0, 1)),
-        ];
+  static List<BoxShadow> get card => _one(const Color(0x0A000000), 10, 2);
 
-  static List<BoxShadow> get button => AppColors.isDark
-      ? const []
-      : const [
-          BoxShadow(color: Color(0x2B941B46), blurRadius: 14, offset: Offset(0, 5)),
-          BoxShadow(color: Color(0x1224151D), blurRadius: 3, offset: Offset(0, 1)),
-        ];
+  static List<BoxShadow> get button => glow(const Color(0xFF007AFF));
 
-  static List<BoxShadow> get segment => AppColors.isDark
-      ? const []
-      : const [
-          BoxShadow(color: Color(0x1224151D), blurRadius: 2, offset: Offset(0, 1)),
-          BoxShadow(color: Color(0x149C1D4A), blurRadius: 8, offset: Offset(0, 3)),
-        ];
+  static List<BoxShadow> get segment => _one(const Color(0x1E000000), 4, 1.5);
+
+  /// Umbra unei piese care plutește peste conținut (bara de file, butonul înapoi, eticheta de pe grafic).
+  static List<BoxShadow> get floating => _one(const Color(0x1F000000), 22, 7);
+
+  /// Umbra unui buton colorat, în culoarea lui.
+  static List<BoxShadow> glow(Color color) => _one(color.withValues(alpha: 0.18), 12, 4);
+
+  /// Pe tema întunecată nu se văd umbre. Una de piesă ajunge: sunt cel mai greu lucru de desenat de pe pagină.
+  static List<BoxShadow> _one(Color color, double blur, double down) =>
+      AppColors.isDark ? const [] : [BoxShadow(color: color, blurRadius: blur, offset: Offset(0, down))];
 }
 
 /// Cât de puternic e tremorul. Se arată mereu cu culoare ȘI cuvânt, niciodată doar cu culoare.
-/// Roșul e doar pentru alerte; rozul e doar pentru brand și acțiuni.
 enum Severity {
   mild('ușor'),
   moderate('moderat'),
@@ -246,6 +318,13 @@ enum Severity {
 
   final String _label;
   String get label => tr(_label);
+
+  /// Aceeași treaptă, ca titlu.
+  String get headline => switch (this) {
+    mild => tr('Tremor ușor'),
+    moderate => tr('Tremor moderat'),
+    strong => tr('Tremor puternic'),
+  };
 
   Color get background => switch (this) {
     mild => AppColors.okBg,
@@ -277,7 +356,10 @@ abstract final class AppSizes {
   static const buttonHeight = 64.0;
   static const touchTarget = 56.0;
   static const radius = 24.0;
-  static const buttonRadius = 20.0;
+
+  /// Jumătate din înălțimea butonului: o capsulă. Când textul trece pe două rânduri, colțurile rămân la fel.
+  static const buttonRadius = 28.0;
+  static const tileRadius = 14.0;
   static const gap = 12.0;
   static const pagePadding = 16.0;
 }
@@ -285,18 +367,38 @@ abstract final class AppSizes {
 /// Cifrele care se schimbă des au aceeași lățime, ca să nu „sară” pe ecran.
 const tabular = [FontFeature.tabularFigures()];
 
+/// Colțuri cu curbură continuă, nu un arc de cerc lipit de o linie dreaptă.
+OutlinedBorder smooth(double radius, {BorderSide side = BorderSide.none}) =>
+    _SmoothBorder(borderRadius: BorderRadius.circular(radius), side: side);
+
+/// Umbra se desenează ca a unui dreptunghi rotunjit obișnuit: estompată, arată la fel, dar telefonul are pentru ea o cale
+/// scurtă. Altfel, pe web, paginile cu cartonașe s-ar desena de două-trei ori mai greu.
+class _SmoothBorder extends RoundedSuperellipseBorder {
+  const _SmoothBorder({super.side, super.borderRadius});
+
+  @override
+  void paintInterior(Canvas canvas, Rect rect, Paint paint, {TextDirection? textDirection}) {
+    if (paint.maskFilter == null) return super.paintInterior(canvas, rect, paint, textDirection: textDirection);
+    canvas.drawRRect(borderRadius.resolve(textDirection).toRRect(rect), paint);
+  }
+}
+
+/// Linia cea mai subțire care se vede clar: marginea cartonașelor, liniile dintre rânduri.
+BorderSide hairline([Color? color]) => BorderSide(color: color ?? AppColors.cardBorder, width: 0.6);
+
 ThemeData buildTheme(Brightness brightness) {
   final p = brightness == Brightness.dark ? AppPalette.dark : AppPalette.light;
   final scheme = ColorScheme(
     brightness: brightness,
-    primary: p.accent,
-    onPrimary: p.onAccent,
+    // Pe tema întunecată, albastrul deschis cu text negru: ziua aleasă în calendar se citește bine.
+    primary: p.isDark ? p.accentDark : p.accent,
+    onPrimary: p.isDark ? Colors.black : Colors.white,
     primaryContainer: p.accentSoft,
     onPrimaryContainer: p.accentDark,
-    secondary: p.accentDark,
-    onSecondary: p.onAccent,
-    error: p.recording,
-    onError: p.isDark ? const Color(0xFF2A0F1B) : Colors.white,
+    secondary: p.healthRed,
+    onSecondary: Colors.white,
+    error: p.recordingText,
+    onError: p.isDark ? p.background : Colors.white,
     surface: p.surface,
     onSurface: p.text,
     onSurfaceVariant: p.textMuted,
@@ -306,7 +408,9 @@ ThemeData buildTheme(Brightness brightness) {
   );
   final font = UiMessages.fontFamily;
   const fallback = ['Atkinson', 'NotoSansSC', 'NotoSansJP', 'NotoSansArabic'];
-  final buttonShape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSizes.buttonRadius));
+  final buttonShape = smooth(AppSizes.buttonRadius);
+  OutlineInputBorder fieldShape(BorderSide side) =>
+      OutlineInputBorder(borderRadius: BorderRadius.circular(AppSizes.tileRadius), borderSide: side);
 
   return ThemeData(
     useMaterial3: true,
@@ -317,21 +421,26 @@ ThemeData buildTheme(Brightness brightness) {
     scaffoldBackgroundColor: p.background,
     splashFactory: InkRipple.splashFactory,
     textTheme: const TextTheme(
-      headlineMedium: TextStyle(fontSize: 30, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.3),
-      titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+      headlineMedium: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.12, letterSpacing: -0.5),
+      titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.2),
       titleMedium: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
       bodyLarge: TextStyle(fontSize: 18, height: 1.35),
       bodyMedium: TextStyle(fontSize: 17, height: 1.35),
-      labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, letterSpacing: 1.1),
+      labelLarge: TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, letterSpacing: -0.2),
     ).apply(fontFamily: font, fontFamilyFallback: fallback, bodyColor: p.text, displayColor: p.text),
     iconButtonTheme: IconButtonThemeData(style: IconButton.styleFrom(minimumSize: const Size.square(AppSizes.touchTarget))),
-    iconTheme: IconThemeData(color: p.text, size: 24),
-    dividerTheme: DividerThemeData(color: p.divider, thickness: 1, space: 1),
+    // Linii subțiri și egale la toate iconițele; pline sunt doar cele alese sau colorate.
+    iconTheme: IconThemeData(color: p.text, size: 24, weight: 500),
+    checkboxTheme: CheckboxThemeData(
+      shape: const CircleBorder(),
+      side: BorderSide(color: p.mutedDot, width: 1.8),
+    ),
+    dividerTheme: DividerThemeData(color: p.divider, thickness: 0.6, space: 1),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: p.accent),
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(AppSizes.radius)),
+      shape: smooth(26),
       titleTextStyle: TextStyle(
         fontFamily: font,
         fontFamilyFallback: fallback,
@@ -341,6 +450,14 @@ ThemeData buildTheme(Brightness brightness) {
         color: p.text,
       ),
       contentTextStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 18, height: 1.35, color: p.text),
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: p.surface,
+      surfaceTintColor: Colors.transparent,
+      shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      dragHandleColor: p.borderStrong,
+      // Pe tabletă foaia stă la mijloc, cât un telefon lat.
+      constraints: const BoxConstraints(maxWidth: 640),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
@@ -353,57 +470,32 @@ ThemeData buildTheme(Brightness brightness) {
         fontWeight: FontWeight.w700,
         color: p.snackFg,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      shape: smooth(18),
+    ),
+    popupMenuTheme: PopupMenuThemeData(
+      color: p.surface,
+      surfaceTintColor: Colors.transparent,
+      elevation: 6,
+      shape: smooth(18, side: BorderSide(color: p.cardBorder, width: 0.6)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.surfaceRaised,
+      fillColor: p.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       hintStyle: TextStyle(color: p.textMuted),
       hintMaxLines: 3,
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: p.border, width: 1.4),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: p.border, width: 1.4),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: p.accent, width: 2),
-      ),
-    ),
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Colors.white : Colors.white),
-      trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? p.accent : p.switchOff),
-      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
-    ),
-    navigationBarTheme: NavigationBarThemeData(
-      height: 80,
-      backgroundColor: p.surface,
-      indicatorColor: p.accentSoft,
-      surfaceTintColor: Colors.transparent,
-      shadowColor: Colors.transparent,
-      iconTheme: WidgetStateProperty.resolveWith(
-        (states) => IconThemeData(size: 26, color: states.contains(WidgetState.selected) ? p.accentDark : p.textMuted),
-      ),
-      labelTextStyle: WidgetStateProperty.resolveWith(
-        (states) => TextStyle(
-          fontFamily: font,
-          fontSize: 12.5,
-          overflow: TextOverflow.ellipsis,
-          fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w700,
-          color: states.contains(WidgetState.selected) ? p.accentDark : p.textMuted,
-        ),
-      ),
+      border: fieldShape(BorderSide(color: p.borderStrong)),
+      enabledBorder: fieldShape(BorderSide(color: p.borderStrong)),
+      focusedBorder: fieldShape(BorderSide(color: p.accent, width: 2)),
+      errorBorder: fieldShape(BorderSide(color: p.recording, width: 1.4)),
+      focusedErrorBorder: fieldShape(BorderSide(color: p.recording, width: 2)),
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
         shape: buttonShape,
-        backgroundColor: p.accent,
-        foregroundColor: p.onAccent,
+        backgroundColor: p.gradientEnd,
+        foregroundColor: Colors.white,
         disabledBackgroundColor: p.track,
         disabledForegroundColor: p.textMuted,
         textStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 20, fontWeight: FontWeight.w800),
@@ -412,8 +504,8 @@ ThemeData buildTheme(Brightness brightness) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(AppSizes.touchTarget),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        side: BorderSide(color: p.borderStrong, width: 1.4),
+        shape: buttonShape,
+        side: BorderSide(color: p.borderStrong, width: 1.2),
         backgroundColor: p.surface,
         foregroundColor: p.accentDark,
         textStyle: TextStyle(fontFamily: font, fontFamilyFallback: fallback, fontSize: 18, fontWeight: FontWeight.w800),

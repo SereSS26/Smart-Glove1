@@ -8,7 +8,6 @@ import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/leave_guard.dart';
 import '../../core/theme.dart';
-import '../../core/widgets.dart';
 import '../../data/medications.dart';
 import '../../data/medication_repository.dart';
 import '../../state/reminder_providers.dart';
@@ -364,44 +363,41 @@ class _MedicationEditScreenState extends ConsumerState<MedicationEditScreen> {
     return UnsavedGuard(
       changed: !_saving && '${_m.toRow()}' != _initial,
       child: Scaffold(
-        body: SafeArea(
-          child: ListView(
-            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-            children: [
-              BackHeader(title: widget.medication == null ? tr('Medicament nou') : tr('Editează medicamentul')),
-              MedicationFields(initial: _m, onChanged: (m) => setState(() => _m = m)),
-              if (_error != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 16),
-                  child: Semantics(
-                    liveRegion: true,
-                    child: Text(_error!, style: TextStyle(color: AppColors.badFg, fontSize: 17)),
-                  ),
+        body: AppPage(
+          title: widget.medication == null ? tr('Medicament nou') : tr('Editează medicamentul'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            MedicationFields(initial: _m, onChanged: (m) => setState(() => _m = m)),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 16),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(_error!, style: TextStyle(color: AppColors.badFg, fontSize: 17)),
                 ),
-              const SizedBox(height: 24),
-              GradientButton(
-                label: _saving ? tr('Se salvează…') : tr('Salvează'),
-                icon: Symbols.check_rounded,
-                onPressed: _valid && !_saving ? _save : null,
               ),
-              if (!_valid)
-                Padding(
-                  padding: EdgeInsets.only(top: 10),
-                  child: Text(tr('Completează denumirea și fiecare oră înainte de salvare.'), style: TextStyle(fontSize: 17)),
+            const SizedBox(height: 24),
+            GradientButton(
+              label: _saving ? tr('Se salvează…') : tr('Salvează'),
+              icon: Symbols.check_rounded,
+              onPressed: _valid && !_saving ? _save : null,
+            ),
+            if (!_valid)
+              Padding(
+                padding: EdgeInsets.only(top: 10),
+                child: Text(tr('Completează denumirea și fiecare oră înainte de salvare.'), style: TextStyle(fontSize: 17)),
+              ),
+            if (widget.medication != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: TextButton.icon(
+                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget), foregroundColor: AppColors.badFg),
+                  onPressed: _saving ? null : _delete,
+                  icon: const Icon(Symbols.delete_rounded),
+                  label: Text(tr('Șterge medicamentul')),
                 ),
-              if (widget.medication != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: TextButton.icon(
-                    style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget), foregroundColor: AppColors.badFg),
-                    onPressed: _saving ? null : _delete,
-                    icon: const Icon(Symbols.delete_rounded),
-                    label: Text(tr('Șterge medicamentul')),
-                  ),
-                ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
