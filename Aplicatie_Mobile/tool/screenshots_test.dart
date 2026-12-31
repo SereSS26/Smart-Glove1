@@ -37,6 +37,7 @@ void main() {
       'account': (w) => w.account(),
       'onboarding': (w) => w.onboarding(),
       'patient': (w) => w.patient(),
+      'assistant': (w) => w.assistant(),
       'connection': (w) => w.connection(),
       'tests': (w) => w.tests(),
       'doctor': (w) => w.doctor(),

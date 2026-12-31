@@ -17,10 +17,13 @@ import '../reminders/medication_form.dart';
 
 /// „Verifică medicamentele”: după scanare sau import, nimic nu se salvează fără acest ecran.
 class ReviewMedicationsScreen extends ConsumerStatefulWidget {
-  const ReviewMedicationsScreen({super.key, required this.found, this.originLabel});
+  const ReviewMedicationsScreen({super.key, required this.found, this.originLabel, this.dictated = false});
 
   final List<ParsedMed> found;
   final String? originLabel;
+
+  /// Spus asistentului, nu citit de pe hârtie.
+  final bool dictated;
 
   @override
   ConsumerState<ReviewMedicationsScreen> createState() => _ReviewMedicationsScreenState();
@@ -88,7 +91,11 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
             padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 32),
             children: [
               BackHeader(
-                title: n == 1 ? tr('Am găsit un medicament') : tr('Am găsit {0} medicamente', [n]),
+                title: widget.dictated
+                    ? tr('Verifică medicamentul')
+                    : n == 1
+                    ? tr('Am găsit un medicament')
+                    : tr('Am găsit {0} medicamente', [n]),
                 subtitle: widget.originLabel == null
                     ? tr('Confirmă denumirea, nota și programul înainte de salvare.')
                     : tr('Citit din {0}. Confirmă denumirea și programul.', [widget.originLabel]),
@@ -108,10 +115,12 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                     const SizedBox(width: 10),
                     Expanded(
                       child: FitWords.text(
-                        tr(
-                          'Aplicația poate citi greșit. Confirmă denumirea cu cutia și administrarea cu rețeta. Nu completăm automat orele.{0}',
-                          [''],
-                        ),
+                        widget.dictated
+                            ? tr('Aplicația poate auzi greșit. Compară numele, miligramele și orele cu rețeta.')
+                            : tr(
+                                'Aplicația poate citi greșit. Confirmă denumirea cu cutia și administrarea cu rețeta. Nu completăm automat orele.{0}',
+                                [''],
+                              ),
                         style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg, height: 1.35),
                       ),
                     ),
@@ -156,7 +165,9 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                             ),
                             const SizedBox(height: 12),
                             Text(
-                              tr('Citit din: „{0}”', [widget.found[i].source.trim()]),
+                              widget.dictated
+                                  ? tr('Am auzit: „{0}”', [widget.found[i].source.trim()])
+                                  : tr('Citit din: „{0}”', [widget.found[i].source.trim()]),
                               style: TextStyle(fontSize: 14, color: AppColors.textMuted, fontStyle: FontStyle.italic),
                             ),
                           ],

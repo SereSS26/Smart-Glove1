@@ -22,6 +22,7 @@ void main() {
       ('contul', (w) => w.account()),
       ('prima pornire', (w) => w.onboarding()),
       ('pacientul', (w) => w.patient()),
+      ('asistentul', (w) => w.assistant()),
       ('conectarea', (w) => w.connection()),
       ('testele', (w) => w.tests()),
       ('medicul', (w) => w.doctor()),

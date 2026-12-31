@@ -14,9 +14,11 @@ import '../../data/db/models.dart';
 import '../../data/medications.dart';
 import '../../data/motor_state.dart';
 import '../../data/safety_event.dart';
+import '../../services/dose_curve.dart';
 import '../../services/period_days.dart';
 import '../../state/clinic_providers.dart';
 import '../../ui/ui.dart';
+import '../history/dose_curve_card.dart';
 import '../history/history_screen.dart';
 import '../history/session_detail_screen.dart';
 import '../report_preview_screen.dart';
@@ -143,6 +145,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       motorStates: d.record.motorStates,
       threshold: threshold,
     );
+    final curve = DoseCurve.of(samples: d.record.samples, intakes: d.record.intakes, now: DateTime.now());
     final motorSummary = MotorStateSummary.of(d.record.motorStates, from: s.range.start, to: s.range.end);
     final days = summarizeDays(d.record, from: s.range.start, to: s.range.end, now: DateTime.now());
     final dates = [for (final day in days) day.day];
@@ -203,6 +206,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             ],
           ),
         ),
+      if (curve.hasChart) ...[const SizedBox(height: 12), DoseCurveCard(curve: curve, threshold: threshold, forDoctor: true)],
       if (has((day) => day.voice) || has((day) => day.spiral))
         chart(
           EvolutionChart(
@@ -469,8 +473,7 @@ class _EpisodesCard extends StatelessWidget {
     final rows = [
       for (final e in impacts.take(3))
         (Symbols.emergency_rounded, tr('{0}: impact detectat, {1}', [Fmt.dayAndTime(e.at), e.outcome.label])),
-      for (final s in alerts.take(3))
-        (Symbols.error_rounded, tr('{0}: tremor peste prag de {1} ori, vârf {2}', [Fmt.dayAndTime(s.startedAt), s.alertCount, s.maxIndex])),
+      for (final s in alerts.take(3)) (Symbols.error_rounded, alertText(s, now: DateTime.now())),
     ];
     final fg = impacts.isEmpty ? AppColors.warningFg : AppColors.badFg;
     return AppCard(

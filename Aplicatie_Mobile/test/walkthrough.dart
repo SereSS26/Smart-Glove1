@@ -21,11 +21,14 @@ import 'package:manusa_app/data/demo_seed.dart';
 import 'package:manusa_app/data/emergency_contact.dart';
 import 'package:manusa_app/data/medication_repository.dart';
 import 'package:manusa_app/data/prescription_parser.dart';
+import 'package:manusa_app/features/assistant/assistant_screen.dart';
+import 'package:manusa_app/features/assistant/assistant_widgets.dart';
 import 'package:manusa_app/features/auth/confirm_email_screen.dart';
 import 'package:manusa_app/features/auth/register_screen.dart';
 import 'package:manusa_app/features/auth/reset_password_screen.dart';
 import 'package:manusa_app/features/calibrate/calibrate_screen.dart';
 import 'package:manusa_app/features/connect/connect_screen.dart';
+import 'package:manusa_app/features/consultation/consultation_screen.dart';
 import 'package:manusa_app/features/doctor/add_patient_screen.dart';
 import 'package:manusa_app/features/doctor/patient_detail_screen.dart';
 import 'package:manusa_app/features/history/history_screen.dart';
@@ -49,11 +52,13 @@ import 'package:manusa_app/features/tests/test_result_screen.dart';
 import 'package:manusa_app/features/tests/test_runner_screen.dart';
 import 'package:manusa_app/features/tests/voice_test_screen.dart';
 import 'package:manusa_app/l10n/messages.dart';
+import 'package:manusa_app/services/assistant/speech_input.dart';
 import 'package:manusa_app/services/biometric_auth.dart';
 import 'package:manusa_app/services/history_stats.dart';
 import 'package:manusa_app/services/phone_settings.dart';
 import 'package:manusa_app/services/tapping.dart';
 import 'package:manusa_app/services/voice/voice_analysis.dart';
+import 'package:manusa_app/state/assistant_providers.dart';
 import 'package:manusa_app/state/clinic_providers.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:manusa_app/state/voice_providers.dart';
@@ -313,6 +318,90 @@ class Walkthrough {
     await _page('pacient_35_sterge_contul', const DeleteAccountScreen());
   }
 
+  /// Asistentul: ascultarea, confirmările, refuzurile și butoanele de ajutor, apoi pagina de consultație.
+  Future<void> assistant() async {
+    final db = await _history();
+    final speech = FakeSpeech();
+    await _app(prefs: _patient, database: db, overrides: [speech.provider]);
+    Future<void> hear(Object heard) async {
+      speech.hear(heard);
+      await settle(tester);
+    }
+
+    Future<void> ask(String name, Object heard, {Future<void> Function()? then}) => _page(
+      name,
+      const AssistantScreen(listen: true),
+      then: () async {
+        await hear(heard);
+        await visit('${name}_raspuns');
+        await then?.call();
+      },
+    );
+
+    await _tab(2, 'asistent_00_bara');
+    await _sheet('asistent_01_acord', () => unawaited(askDictationConsent(_context)));
+    await tester.runAsync(() => _container.read(dictationConsentProvider.notifier).set(true));
+    await _page('asistent_02_pornire', const AssistantScreen());
+    await _page(
+      'asistent_03_asculta',
+      const AssistantScreen(listen: true),
+      then: () async {
+        speech.partial(AssistantExample.dose.phrase);
+        await tester.pump();
+        await visit('asistent_04_aude');
+        await hear(AssistantExample.dose.phrase);
+        await visit('asistent_05_doza');
+      },
+    );
+    await ask(
+      'asistent_06_neinteles',
+      'xyz',
+      then: () async {
+        await hear('xyz');
+        await visit('asistent_06_lista');
+      },
+    );
+    await _page(
+      'asistent_07_alege',
+      const AssistantScreen(),
+      then: () async {
+        await _tap(find.text(AssistantExample.dose.title));
+        await visit('asistent_08_bifez');
+      },
+    );
+    await ask('asistent_10_stare', AssistantExample.state.phrase);
+    await ask('asistent_11_ajutor', AssistantExample.help.phrase);
+    await _page(
+      'asistent_12_medicament',
+      const AssistantScreen(listen: true),
+      then: () async {
+        await hear(AssistantExample.medicine.phrase);
+        await visit('asistent_13_verifica');
+      },
+    );
+    await ask('asistent_14_fara_microfon', SpeechIssue.blocked);
+    await _page(
+      'asistent_15_scrie',
+      const AssistantScreen(),
+      then: () async {
+        await _tap(find.text(tr('Scriu')));
+        await visit('asistent_16_camp');
+        await _tap(find.text(AssistantExample.test.title));
+      },
+    );
+    await ask(
+      'asistent_17_intrebare',
+      AssistantExample.question.phrase,
+      then: () async {
+        await hear(tr('de exemplu: pot să beau cafea?'));
+        await visit('asistent_18_notata');
+      },
+    );
+
+    await _page('consultatie_1_pagina', const ConsultationScreen());
+    await _sheet('consultatie_2_intrebare', () => unawaited(editQuestion(_context, _ref)));
+  }
+
   /// Legarea mănușii prin Bluetooth, cu fiecare problemă posibilă.
   Future<void> connection() async {
     Future<FakeBle> open(Access access, {bool known = false}) async {
@@ -506,6 +595,7 @@ class Walkthrough {
     await account();
     await onboarding();
     await patient();
+    await assistant();
     await connection();
     await tests();
     await doctor();

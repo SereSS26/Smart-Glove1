@@ -2,6 +2,7 @@ import 'package:sqflite/sqflite.dart';
 
 import '../../core/contract.dart';
 import '../../core/tests.dart';
+import '../doctor_question.dart';
 import '../motor_state.dart';
 import '../safety_event.dart';
 import 'models.dart';
@@ -13,7 +14,7 @@ class AppDatabase {
 
   final Database _db;
 
-  static const _version = 4;
+  static const _version = 5;
 
   /// Pacientul modului demonstrativ. Datele lui nu trec niciodată într-un cont adevărat.
   static const localPatient = 'p-ion';
@@ -36,6 +37,7 @@ class AppDatabase {
           if (from < 2) await _upgradeTo2(db);
           if (from < 3) await _upgradeTo3(db);
           if (from < 4) await _upgradeTo4(db);
+          if (from < 5) await _upgradeTo5(db);
         },
         onCreate: (db, _) async {
           await db.execute('''
@@ -70,6 +72,7 @@ class AppDatabase {
           await _upgradeTo2(db);
           await _upgradeTo3(db);
           await _upgradeTo4(db);
+          await _upgradeTo5(db);
         },
       ),
     );
@@ -212,9 +215,22 @@ class AppDatabase {
     await db.execute('UPDATE sessions SET simulated = 0 WHERE id IN ($phoneSessions)');
   }
 
+  /// Versiunea 5: întrebările notate pentru medic. Rămân pe telefon; ajung la medic doar în pagina de consultație.
+  static Future<void> _upgradeTo5(Database db) async {
+    await db.execute('''
+      CREATE TABLE doctor_questions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id TEXT NOT NULL,
+        text TEXT NOT NULL,
+        created_at INTEGER NOT NULL,
+        answered_at INTEGER
+      )''');
+    await db.execute('CREATE INDEX doctor_questions_user ON doctor_questions(user_id, created_at)');
+  }
+
   /// Șterge de pe telefon tot ce ține de un cont (după ștergerea contului sau la cerere).
   Future<void> deleteUserData(String userId) => _db.transaction((tx) async {
-    for (final table in ['sessions', 'medications', 'reminders', 'motor_states', 'safety_events', 'sync_deletes']) {
+    for (final table in ['sessions', 'medications', 'reminders', 'motor_states', 'safety_events', 'doctor_questions', 'sync_deletes']) {
       await tx.delete(table, where: 'user_id = ?', whereArgs: [userId]);
     }
     // Declanșatoarele de mai sus notează ce s-a șters, ca să se șteargă și pe server; aici nu mai e cazul.
@@ -244,6 +260,22 @@ class AppDatabase {
     'kind': entry.kind.id,
     if (uploaded) 'dirty': 0,
   });
+
+  /// Întrebările pentru medic, în ordinea în care au fost notate.
+  Future<List<DoctorQuestion>> doctorQuestions({String? userId}) async {
+    final rows = await _db.query('doctor_questions', where: 'user_id = ?', whereArgs: [userId ?? this.userId], orderBy: 'created_at, id');
+    return [for (final r in rows) DoctorQuestion.fromRow(r)];
+  }
+
+  /// Întrebarea nouă primește un număr; una cunoscută se schimbă pe loc.
+  Future<DoctorQuestion> saveDoctorQuestion(DoctorQuestion question) async {
+    final row = {'user_id': userId, ...question.toRow()};
+    if (question.id == null) return question.copyWith(id: await _db.insert('doctor_questions', row));
+    await _db.update('doctor_questions', row, where: 'id = ? AND user_id = ?', whereArgs: [question.id, userId]);
+    return question;
+  }
+
+  Future<void> deleteDoctorQuestion(int id) => _db.delete('doctor_questions', where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
 
   /// Un impact semnalat de mănușă și ce a răspuns omul la „Ești bine?”. Întoarce numărul lui, pentru [answerSafetyEvent].
   Future<int> addSafetyEvent(SafetyEvent event, {required bool simulated}) => _db.insert('safety_events', {

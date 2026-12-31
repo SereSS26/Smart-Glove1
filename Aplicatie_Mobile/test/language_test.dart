@@ -6,8 +6,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/app.dart';
+import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/core/format.dart';
+import 'package:manusa_app/core/tests.dart';
+import 'package:manusa_app/core/theme.dart';
 import 'package:manusa_app/data/db/app_database.dart';
+import 'package:manusa_app/data/medications.dart';
+import 'package:manusa_app/data/motor_state.dart';
+import 'package:manusa_app/data/safety_event.dart';
+import 'package:manusa_app/features/assistant/assistant_widgets.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:manusa_app/l10n/language_picker.dart';
 import 'package:manusa_app/l10n/messages.dart';
@@ -58,6 +65,23 @@ void main() {
       ]);
     }
     expect(missing, isEmpty);
+  });
+
+  test('numele ținute în enumerări au și ele traducere', () {
+    final catalog = (jsonDecode(File('assets/l10n/en.json').readAsStringSync()) as Map).keys.toSet();
+    // În română, textul afișat e chiar cheia din catalog.
+    final names = {
+      for (final t in TestKind.values) ...{t.title, t.instruction},
+      for (final o in SafetyOutcome.values) o.label,
+      for (final s in HandState.values) s.label,
+      for (final s in MotorStateKind.values) ...{s.label, s.shortLabel},
+      for (final f in MedForm.values) ...{f.label, f.short, f.plural},
+      for (final s in Severity.values) s.label,
+      for (final e in AssistantExample.values) ...{e.title, e.phrase},
+      // Cum te simți după un test: ajung în nota sesiunii.
+      ...{'bine', 'așa și așa', 'rău'},
+    };
+    expect(names.difference(catalog).where((n) => n.contains(RegExp('[a-z]{3}'))), isEmpty);
   });
 
   test('fontul arab are singur și literele latine: în PDF, un al doilea font ar dezlega literele', () {

@@ -60,7 +60,7 @@ class AppTabBar extends StatelessWidget {
                   labelTextStyle: WidgetStateProperty.resolveWith((states) => style.resolve(states)!.apply(fontSizeFactor: shrink)),
                 ),
                 child: NavigationBar(
-                  height: 80 + 64 * (textScale - 1).clamp(0, 1.5),
+                  height: 72 + 64 * (textScale - 1).clamp(0, 1.5),
                   selectedIndex: selected,
                   onDestinationSelected: onSelected,
                   destinations: [

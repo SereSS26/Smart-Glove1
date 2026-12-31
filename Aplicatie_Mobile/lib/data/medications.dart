@@ -30,9 +30,6 @@ enum MedForm {
 /// Culorile din care alegi pentru un medicament, ca să-l recunoști ușor (aceleași pe ambele teme).
 const medColors = <Color>[Color(0xFFE8508A), Color(0xFF3F7DE8), Color(0xFF2F9E77), Color(0xFFE8A33D), Color(0xFF8B5CF6), Color(0xFF0E9AA7)];
 
-/// Ore gata făcute pentru program.
-const timePresets = <(String, String)>[('Dimineața', '08:00'), ('Prânz', '14:00'), ('Seara', '20:00'), ('Culcare', '22:00')];
-
 /// „08:00” → (8, 0). Ce nu se poate citi devine 08:00.
 (int, int) parseHm(String hm) {
   final m = RegExp(r'^(\d{1,2})[:.](\d{2})$').firstMatch(hm.trim());
@@ -362,6 +359,32 @@ List<PlanEntry> dayPlan({
   return out;
 }
 
+/// Dozele programate deja trecute în [from, to), una câte una, și dacă au fost luate.
+Iterable<({Medication med, DateTime at, bool taken})> pastDoses({
+  required List<Medication> meds,
+  required List<Intake> intakes,
+  required DateTime from,
+  required DateTime to,
+  required DateTime now,
+}) sync* {
+  final taken = {
+    for (final i in intakes)
+      if (i.status == IntakeStatus.taken) (i.medId, i.scheduledAt.millisecondsSinceEpoch),
+  };
+  final end = to.isBefore(now) ? to : now;
+  for (final m in meds.where((m) => m.active)) {
+    final since = dayOf(m.createdAt);
+    for (var d = dayOf(from); d.isBefore(end); d = DateTime(d.year, d.month, d.day + 1)) {
+      if (d.isBefore(since)) continue;
+      for (final t in m.times) {
+        final at = atTime(d, t);
+        if (at.isBefore(from) || at.isBefore(m.createdAt) || at.isAfter(end)) continue;
+        yield (med: m, at: at, taken: taken.contains((m.id, at.millisecondsSinceEpoch)));
+      }
+    }
+  }
+}
+
 /// Aderența: din dozele programate deja trecute în [from, to), câte au fost luate, în procente.
 int? adherence({
   required List<Medication> meds,
@@ -370,25 +393,8 @@ int? adherence({
   required DateTime to,
   required DateTime now,
 }) {
-  final taken = {
-    for (final i in intakes)
-      if (i.status == IntakeStatus.taken) '${i.medId}@${i.scheduledAt.millisecondsSinceEpoch}',
-  };
-  final end = to.isBefore(now) ? to : now;
-  var scheduled = 0, ok = 0;
-  for (final m in meds.where((m) => m.active)) {
-    final since = dayOf(m.createdAt);
-    for (var d = dayOf(from); d.isBefore(end); d = DateTime(d.year, d.month, d.day + 1)) {
-      if (d.isBefore(since)) continue;
-      for (final t in m.times) {
-        final at = atTime(d, t);
-        if (at.isBefore(from) || at.isBefore(m.createdAt) || at.isAfter(end)) continue;
-        scheduled++;
-        if (taken.contains('${m.id}@${at.millisecondsSinceEpoch}')) ok++;
-      }
-    }
-  }
-  return scheduled == 0 ? null : (100 * ok / scheduled).round();
+  final doses = pastDoses(meds: meds, intakes: intakes, from: from, to: to, now: now).toList();
+  return doses.isEmpty ? null : (100 * doses.where((d) => d.taken).length / doses.length).round();
 }
 
 /// Observație din date: tremorul în cele 2 ore după o doză față de restul timpului.

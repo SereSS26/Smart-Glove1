@@ -15,20 +15,20 @@ import '../ui/ui.dart';
 class ReportPreviewScreen extends StatefulWidget {
   const ReportPreviewScreen({super.key, required this.report});
 
-  final PeriodReport report;
+  final PrintableReport report;
 
   @override
   State<ReportPreviewScreen> createState() => _ReportPreviewScreenState();
 }
 
 class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
-  late final Future<Uint8List> _pdf = ReportService.build(widget.report);
+  late final Future<Uint8List> _pdf = widget.report.build();
   bool _busy = false;
 
   Future<void> _share({required bool pdf}) async {
     setState(() => _busy = true);
     try {
-      await ReportService.share([widget.report], pdf: pdf);
+      await widget.report.share(pdf: pdf);
     } catch (_) {
       showMessage(tr('Nu am putut trimite raportul. Încearcă din nou.'));
     } finally {
@@ -45,7 +45,7 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 10),
-              child: BackHeader(title: tr('Raport'), subtitle: '${widget.report.record.patient.name} · ${widget.report.stats.range.label}'),
+              child: BackHeader(title: widget.report.title, subtitle: widget.report.subtitle),
             ),
             Expanded(
               child: PdfPreview(
@@ -73,13 +73,15 @@ class _ReportPreviewScreenState extends State<ReportPreviewScreen> {
                     icon: Symbols.send_rounded,
                     onPressed: _busy ? null : () => _share(pdf: true),
                   ),
-                  const SizedBox(height: 10),
-                  OutlineBigButton(
-                    icon: Symbols.table_rows_rounded,
-                    title: tr('Trimite datele ca CSV'),
-                    subtitle: tr('un rând pe zi, pentru Excel'),
-                    onPressed: _busy ? null : () => _share(pdf: false),
-                  ),
+                  if (widget.report.hasCsv) ...[
+                    const SizedBox(height: 10),
+                    OutlineBigButton(
+                      icon: Symbols.table_rows_rounded,
+                      title: tr('Trimite datele ca CSV'),
+                      subtitle: tr('un rând pe zi, pentru Excel'),
+                      onPressed: _busy ? null : () => _share(pdf: false),
+                    ),
+                  ],
                 ],
               ),
             ),

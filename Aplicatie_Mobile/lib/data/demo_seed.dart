@@ -6,6 +6,7 @@ import '../core/contract.dart';
 import '../core/tests.dart';
 import '../l10n/messages.dart';
 import '../services/alert_monitor.dart';
+import '../services/dose_curve.dart';
 import '../services/spiral_analysis.dart';
 import '../services/voice/voice_analysis.dart';
 import '../services/voice/voice_measures.dart';
@@ -113,6 +114,24 @@ class _DemoHistory {
       _addSpiral(DateTime(day.year, day.month, day.day, 11, 30 + random.nextInt(20)), level, random);
     }
     _addRecording(DateTime(day.year, day.month, day.day, 20, random.nextInt(40)), (50 + random.nextInt(12)) * level, random);
+    _addAroundDoses(day, level, random);
+  }
+
+  /// Înainte de consultație, Ion a purtat mănușa și la ore diferite după dozele de la 8 și de la 14: medicamentul
+  /// își face efectul cam trei ore, apoi tremorul revine.
+  void _addAroundDoses(DateTime day, double level, Random random) {
+    if (until.difference(day).inDays >= DoseCurve.window) return;
+    const around = [(11, 20, 41), (12, 20, 53), (13, 25, 57), (14, 35, 52), (15, 40, 37), (16, 45, 39), (17, 35, 47), (18, 40, 55)];
+    for (var i = 0; i < 4; i++) {
+      // Pe rând, ca în câteva zile să fie acoperite toate orele.
+      final (hour, minute, index) = around[(day.day * 4 + i * 3) % around.length];
+      _addRecording(
+        DateTime(day.year, day.month, day.day, hour, minute + random.nextInt(12)),
+        (index + random.nextInt(7) - 3) * level,
+        random,
+        length: 120,
+      );
+    }
   }
 
   /// Cam 9 doze din 10 sunt luate. Întoarce dacă s-a uitat vreuna.
@@ -153,21 +172,26 @@ class _DemoHistory {
     batch.insert(table, {'user_id': AppDatabase.localPatient, 'at': at.millisecondsSinceEpoch, ...row});
   }
 
-  /// Cinci minute de purtat mănușa, cu un episod mai puternic la mijloc.
-  void _addRecording(DateTime start, double base, Random random) {
+  /// Câteva minute de purtat mănușa; la cele lungi, cu un episod mai puternic la mijloc.
+  void _addRecording(DateTime start, double base, Random random, {int length = 300}) {
     const step = 5;
     final monitor = AlertMonitor();
     final samples = <SampleRecord>[];
     final alerts = <DateTime>[];
     var index = base;
-    for (var s = 0; s < 300; s += step) {
+    for (var s = 0; s < length; s += step) {
       final at = start.add(Duration(seconds: s));
       final episode = s > 120 && s < 170 ? 18 : 0;
       index = (index + (base + episode - index) * 0.3 + (random.nextDouble() - 0.5) * 8).clamp(0, 100);
       samples.add(_sample(at, index, HandState.rest, random, bend: s / 20));
       if (monitor.onSample(at, index.round(), threshold)) alerts.add(at);
     }
-    _addSession(start, const Duration(minutes: 5), samples: samples, alerts: alerts);
+    _addSession(
+      start,
+      Duration(seconds: length),
+      samples: samples,
+      alerts: alerts,
+    );
   }
 
   void _addAssessment(DateTime start, double level, double progress, Random random) {
