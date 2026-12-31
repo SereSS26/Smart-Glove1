@@ -72,6 +72,7 @@ Mănușa folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Se
 | Mănușa și protocolul de date | [Firmware ESP32](src/glove.cpp) · [Montaj și protocol](docs/HARDWARE.md) |
 | Analiza vocii | [Server și instrucțiuni](voice_server/README.md) · [Ce măsoară și cât de bine](voice_server/EVALUATION.md) |
 | Prezentarea live, în 3 minute | [Scenariu și plan de rezervă](docs/SCMUPT_DEMO.md) |
+| Ce urmează | [Propuneri pentru concurs și după el](docs/COMPETITION_ROADMAP.md) |
 | Verificări, semnare și publicare | [Ghidul proiectului](docs/DEPLOYMENT.md) · [Rezultate CI](https://github.com/SereSS26/Smart-Glove1/actions/workflows/verify-and-publish.yml) |
 
 Proiect realizat de Artur, Solo și Alina.
