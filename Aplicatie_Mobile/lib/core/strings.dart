@@ -3,7 +3,6 @@ import 'backend.dart';
 /// Toate textele aplicației, într-un singur loc.
 abstract final class S {
   static const appTitle = 'Smart Glove';
-  static const tagline = 'Tremorul tău, urmărit cu grijă';
 
   static const tabLive = 'Live';
   static const tabHistory = 'Istoric';
@@ -14,24 +13,14 @@ abstract final class S {
   static const logout = 'Ieși din cont';
   static const logoutConfirm = 'Ieși din cont?';
   static const logoutBody = 'Datele rămân pe telefon. Te poți autentifica din nou oricând.';
-  static const myDoctor = 'Medicul meu';
-  static const myCode = 'Codul meu pentru medic';
 
   // Live
-  static const gloveConnected = 'Mănușă conectată';
   static const gloveConnecting = 'Se conectează…';
-  static const gloveDisconnected = 'Mănușă deconectată';
   static const noData = 'Fără date';
   static const simulatedBanner = 'Date simulate · mod demonstrativ';
-  static const powerUsb = 'USB';
-  static const batteryLow = 'Baterie descărcată';
   static const tremor = 'Tremor';
-  static const noTremor = 'nemăsurabilă';
-  static const index = 'indice';
   static const last30s = 'ultimele 30 s';
   static const stateLabel = 'stare:';
-  static const fingers = 'Degete';
-  static const bendPercent = 'îndoire, %';
   static const fingerNames = ['Mare', 'Arătător'];
   static const fingersNotCalibrated = 'Degetele nu sunt calibrate.';
   static const calibrateNow = 'Calibrează acum';
@@ -61,16 +50,9 @@ abstract final class S {
   static const notePlaceholder = 'Scrie nota aici';
 
   // Istoric
-  static const historyTitle = 'Istoric';
   static const day = 'Zi';
   static const week = 'Săptămână';
-  static const tremorIndex = 'Indice de tremor';
-  static const dayAverage = 'media zilei, din 100';
-  static const hourAverage = 'media pe oră, din 100';
   static const sessions = 'Sesiuni';
-  static const noSessions = 'Nicio sesiune încă. Pornește una din ecranul Live.';
-  static const noSessionsDemo = 'Nicio sesiune simulată încă. Pornește una din Live sau adaugă date demo din Setări.';
-  static const threshold = 'prag';
 
   // Detaliu
   static const session = 'Sesiune';
@@ -79,7 +61,6 @@ abstract final class S {
   static const avgIndex = 'Indice mediu';
   static const maxIndex = 'Indice maxim';
   static const indexOverTime = 'Indice în timp';
-  static const alerts = 'alerte';
   static const note = 'Notă';
   static const sendPdf = 'Trimite raport PDF';
   static const exportCsv = 'Exportă date CSV';
@@ -124,15 +105,12 @@ abstract final class S {
   // Setări
   static const settingsTitle = 'Setări';
   static const gloveSection = 'Mănușă';
-  static const alertsSection = 'Alerte';
   static const appSection = 'Aplicație';
   static const calibration = 'Calibrare';
   static const lastCalibration = 'ultima:';
   static const neverCalibrated = 'nefăcută încă';
   static const alertThreshold = 'Prag alertă';
   static const alertThresholdHint = 'indice, din 100';
-  static const addDemoData = 'Adaugă 3 luni de date demo';
-  static const demoDataAdded = 'Am adăugat sesiuni demo în Istoric.';
   static const theme = 'Temă';
   static const themeSystem = 'Sistem';
   static const themeLight = 'Deschisă';
@@ -140,8 +118,6 @@ abstract final class S {
   static const instructions = 'Instrucțiuni';
   static const about = 'Despre';
   static const notMedicalDevice = 'Nu este dispozitiv medical';
-  static const gallery = 'Galerie de piese';
-  static const galleryHint = 'doar în modul de dezvoltare';
   static const decrease = 'Scade pragul';
   static const increase = 'Crește pragul';
 
@@ -160,7 +136,6 @@ abstract final class S {
 
   /// Textul despre date, după cum aplicația are server sau nu.
   static String get dataPolicy => Backend.enabled ? dataSynced : dataStaysLocal;
-  static const understood = 'Am înțeles';
   static const haveGlove = 'Conectez mănușa';
   static const tryDemo = 'Încerc cu date simulate';
   static const pdfFooter = 'Generat de aplicația Smart Glove. Nu este dispozitiv medical; valorile sunt orientative.';

@@ -56,9 +56,10 @@ class VoiceMeasuresGrid extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         MetricGrid(
+          spacing: 16,
           children: [
             for (final (label, text, sub) in tiles)
-              if (text != null) MetricTile(label: label, value: text, sub: sub),
+              if (text != null) Metric(title: label, color: AppColors.healthIndigoFg, value: text, detail: sub),
           ],
         ),
         const SizedBox(height: 10),

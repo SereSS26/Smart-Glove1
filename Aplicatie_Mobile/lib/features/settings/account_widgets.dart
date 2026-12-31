@@ -53,6 +53,7 @@ class ProfileCard extends StatelessWidget {
       user.isDemo ? tr('mod demonstrativ') : user.email.trim(),
     ].where((s) => s.isNotEmpty).join(' · ');
     return SettingsGroup(
+      icons: true,
       children: [
         Padding(
           padding: const EdgeInsets.all(16),
@@ -75,6 +76,7 @@ class ProfileCard extends StatelessWidget {
         if (user.isPatient && user.code != null)
           NavRow(
             icon: Symbols.qr_code_2_rounded,
+            iconColor: AppColors.healthTeal,
             title: tr('Codul pentru medic'),
             subtitle: '${user.code} · ${tr('cine îmi vede datele')}',
             onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CareCodeScreen())),
@@ -94,9 +96,11 @@ class AccountSection extends ConsumerWidget {
     final demo = ref.watch(authProvider.select((user) => user?.isDemo ?? false));
     void open(Widget page) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
     return SettingsGroup(
+      icons: true,
       children: [
         NavRow(
           icon: Symbols.shield_person_rounded,
+          iconColor: AppColors.accent,
           title: tr('Datele mele'),
           subtitle: tr('ce se păstrează, unde și cine vede'),
           onTap: () => open(const PrivacyScreen()),
@@ -127,8 +131,8 @@ class LogoutButton extends ConsumerWidget {
     final tr = translationsOf(context);
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
-        foregroundColor: AppColors.recording,
-        side: BorderSide(color: AppColors.recordingBorder, width: 1.5),
+        foregroundColor: AppColors.badFg,
+        side: hairline(AppColors.recordingBorder),
         minimumSize: const Size.fromHeight(56),
       ),
       onPressed: () => confirmLogout(context, ref),

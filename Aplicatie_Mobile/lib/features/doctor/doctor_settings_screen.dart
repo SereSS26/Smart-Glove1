@@ -5,8 +5,8 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../app.dart';
 import '../../core/strings.dart';
-import '../../core/fit_words.dart';
 import '../../core/theme.dart';
+import '../../core/fit_words.dart';
 import '../../core/widgets.dart';
 import '../../l10n/language_picker.dart';
 import '../../l10n/messages.dart';
@@ -31,22 +31,20 @@ class DoctorSettingsScreen extends ConsumerWidget {
     final notifier = ref.read(doctorPrefsProvider.notifier);
     Widget label(String text) => Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(text));
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 28),
+    return AppPage(
+      title: tr(S.settingsTitle),
+      showBack: false,
+      trailing: const LanguagePicker(),
       children: [
-        Wrap(
-          alignment: WrapAlignment.spaceBetween,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 12,
-          runSpacing: 8,
-          children: [PageTitle(tr(S.settingsTitle)), const LanguagePicker()],
-        ),
-        if (user != null) ...[const SizedBox(height: 16), ProfileCard(user: user)],
+        if (user != null) ProfileCard(user: user),
         if (!kIsWeb) ...[
           label(tr('Notificări')),
           SettingsGroup(
+            icons: true,
             children: [
               SwitchRow(
+                icon: Symbols.summarize_rounded,
+                iconColor: AppColors.healthRed,
                 title: tr('Rezumatul săptămânal'),
                 subtitle: tr('luni, la 09:00 · pacienții de urmărit'),
                 value: prefs.weeklySummary,
@@ -66,6 +64,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
         ],
         label(tr('Export')),
         SettingsGroup(
+          icons: true,
           children: [
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
@@ -94,9 +93,12 @@ class DoctorSettingsScreen extends ConsumerWidget {
         ),
         label(tr(S.appSection)),
         SettingsGroup(
+          icons: true,
           children: [
             if (ref.watch(biometricSupportedProvider).value == true)
               SwitchRow(
+                icon: Symbols.fingerprint_rounded,
+                iconColor: AppColors.ok,
                 title: tr('Deblocare cu Face ID / amprentă'),
                 subtitle: tr('intrare rapidă și sigură fără să tastezi parola'),
                 value: ref.watch(biometricEnabledProvider),
@@ -118,14 +120,15 @@ class DoctorSettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(tr(S.theme), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 10),
+                  RowLabel(icon: Symbols.contrast_rounded, iconColor: AppColors.healthIndigo, title: tr(S.theme)),
+                  const SizedBox(height: 12),
                   const ThemePicker(),
                 ],
               ),
             ),
             NavRow(
               icon: Symbols.info_rounded,
+              iconColor: AppColors.mutedDot,
               title: tr('Despre aplicație'),
               subtitle: tr(S.notMedicalDevice),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AboutScreen())),

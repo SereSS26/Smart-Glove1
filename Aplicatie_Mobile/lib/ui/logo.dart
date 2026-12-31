@@ -93,7 +93,7 @@ class HandPulsePainter extends CustomPainter {
   bool shouldRepaint(HandPulsePainter old) => old.color != color || old.strokeWidth != strokeWidth;
 }
 
-/// Iconița aplicației: pătrat rotunjit în degradeu roz, cu sigla albă.
+/// Iconița aplicației: pătrat rotunjit roșu, cu sigla albă.
 class AppMark extends StatelessWidget {
   const AppMark({super.key, this.size = 96, this.shadow = true});
 
@@ -105,14 +105,10 @@ class AppMark extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(size * 0.29),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFE8508A), Color(0xFFB8285F)],
-        ),
-        boxShadow: shadow ? AppShadows.button : null,
+      decoration: ShapeDecoration(
+        shape: smooth(size * 0.24),
+        gradient: AppColors.markGradient,
+        shadows: shadow ? AppShadows.glow(AppColors.healthRed) : null,
       ),
       alignment: Alignment.center,
       child: HandPulseLogo(size: size * 0.64),

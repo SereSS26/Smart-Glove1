@@ -26,50 +26,21 @@ class AuthFormPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: const [0, 0.3, 1],
-            colors: [
-              AppColors.accentSoft.withValues(alpha: AppColors.isDark ? 0.45 : 0.65),
-              AppColors.background,
-              AppColors.background,
-            ],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: ListView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 28),
-                children: [
-                  BackHeader(title: title, showBack: showBack),
-                  const SizedBox(height: 8),
-                  Text(intro, style: TextStyle(fontSize: 16, color: AppColors.textMuted, height: 1.38)),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-                    decoration: BoxDecoration(
-                      color: AppColors.surface,
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: AppColors.border),
-                      boxShadow: AppColors.isDark
-                          ? const []
-                          : const [BoxShadow(color: Color(0x0D24151D), blurRadius: 18, offset: Offset(0, 6))],
-                    ),
-                    child: AutofillGroup(
-                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-                    ),
-                  ),
-                ],
-              ),
+      body: AppPage(
+        title: title,
+        showBack: showBack,
+        maxWidth: 520,
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        children: [
+          Text(intro, style: TextStyle(fontSize: 17, color: AppColors.textMuted, height: 1.38)),
+          const SizedBox(height: 16),
+          AppCard(
+            padding: const EdgeInsets.fromLTRB(18, 18, 18, 20),
+            child: AutofillGroup(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -89,10 +60,9 @@ class FormError extends StatelessWidget {
         liveRegion: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
+          decoration: ShapeDecoration(
             color: AppColors.recordingSoft,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.recordingBorder),
+            shape: smooth(14, side: BorderSide(color: AppColors.recordingBorder)),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -244,7 +214,7 @@ class PasswordStrengthMeter extends StatelessWidget {
                     child: Container(
                       height: 6,
                       margin: EdgeInsetsDirectional.only(end: i < 3 ? 6 : 0),
-                      decoration: BoxDecoration(color: i <= bars ? color : AppColors.track, borderRadius: BorderRadius.circular(999)),
+                      decoration: ShapeDecoration(color: i <= bars ? color : AppColors.track, shape: const StadiumBorder()),
                     ),
                   ),
               ],

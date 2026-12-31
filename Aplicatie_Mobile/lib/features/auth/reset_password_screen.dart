@@ -67,7 +67,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
         if (_sent) ...[
           Container(
             padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(color: AppColors.okBg, borderRadius: BorderRadius.circular(16)),
+            decoration: ShapeDecoration(color: AppColors.okBg, shape: smooth(16)),
             child: Row(
               children: [
                 Icon(Symbols.mark_email_read_rounded, color: AppColors.okFg, size: 26),

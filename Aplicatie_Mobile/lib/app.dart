@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'l10n/messages.dart';
+import 'core/responsive.dart';
 import 'core/strings.dart';
 import 'l10n/language_picker.dart';
 import 'core/tests.dart';
@@ -44,6 +45,7 @@ import 'state/providers.dart';
 import 'state/clinic_providers.dart';
 import 'state/reminder_providers.dart';
 import 'state/sync_providers.dart';
+import 'ui/app_side_menu.dart';
 import 'ui/app_tab_bar.dart';
 import 'ui/logo.dart';
 
@@ -130,6 +132,12 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
     final lockOn = user != null && ref.watch(biometricEnabledProvider);
     final locked = user != null && !recovering && (lockOn && !ref.watch(biometricUnlockedProvider) || ref.watch(sessionTimedOutProvider));
     unawaited(ref.read(phoneSettingsProvider).hideInRecents(lockOn));
+    final mode = ref.watch(settingsProvider.select((s) => s.themeMode));
+    final dark = switch (mode) {
+      ThemeMode.dark => true,
+      ThemeMode.light => false,
+      ThemeMode.system => MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
     return MaterialApp(
       title: S.appTitle,
       navigatorKey: _navigatorKey,
@@ -137,9 +145,11 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
       supportedLocales: UiMessages.names.keys.map(UiMessages.localeFor),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       debugShowCheckedModeBanner: false,
+      // Culoarea barei browserului și a cardului din lista de aplicații: fondul paginii, ca marginile să nu se vadă.
+      color: dark ? AppPalette.dark.background : AppPalette.light.background,
       theme: buildTheme(Brightness.light),
       darkTheme: buildTheme(Brightness.dark),
-      themeMode: ref.watch(settingsProvider.select((s) => s.themeMode)),
+      themeMode: mode,
       themeAnimationDuration: Duration.zero,
       scaffoldMessengerKey: _messengerKey,
       builder: (context, child) {
@@ -312,21 +322,21 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   }
 
   void _showAlert(int index) {
-    final fg = AppColors.onDanger;
     _messengerKey.currentState
       ?..hideCurrentSnackBar()
       ..showSnackBar(
         SnackBar(
-          backgroundColor: AppColors.recording,
+          backgroundColor: AppColors.danger,
+          width: _snackWidth(),
           duration: const Duration(seconds: 6),
           content: Row(
             children: [
-              Icon(Symbols.warning_rounded, color: fg),
+              const Icon(Symbols.warning_rounded, color: AppColors.onDanger),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   tr('{0}: indice {1}', [tr(S.alertTitle), index]),
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: fg),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.onDanger),
                 ),
               ),
             ],
@@ -380,48 +390,91 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     final tab = ref.watch(patientTabProvider);
     _visitedTabs.add(tab);
     final largeText = MediaQuery.textScalerOf(context).scale(15) > 15 * 1.3;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        // IndexedStack păstrează starea fiecărei file când treci de la una la alta.
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: IndexedStack(
-              // Fiecare filă primește tot ecranul: altfel Live ar sta la mijloc până se deschide altă filă.
-              sizing: StackFit.expand,
-              index: tab,
-              children: [
-                TickerMode(
-                  enabled: tab == Tabs.live,
-                  child: LiveScreen(active: tab == Tabs.live),
-                ),
-                _visitedTabs.contains(Tabs.history) ? const HistoryScreen() : const SizedBox.shrink(),
-                _visitedTabs.contains(Tabs.reminders) ? const RemindersScreen() : const SizedBox.shrink(),
-                _visitedTabs.contains(Tabs.settings) ? const SettingsScreen() : const SizedBox.shrink(),
-              ],
-            ),
-          ),
+    return _AppShell(
+      selected: tab,
+      onSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
+      onAssistant: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AssistantScreen(listen: true))),
+      tabs: [
+        AppTab(Symbols.ecg_heart_rounded, tr(S.tabLive)),
+        AppTab(Symbols.bar_chart_rounded, tr(S.tabHistory)),
+        AppTab(Symbols.notifications_rounded, largeText ? tr('Doze') : tr(S.tabReminders), hint: tr(S.tabReminders)),
+        AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+      ],
+      pages: [
+        TickerMode(
+          enabled: tab == Tabs.live,
+          child: LiveScreen(active: tab == Tabs.live),
         ),
-      ),
-      bottomNavigationBar: Column(
-        mainAxisSize: MainAxisSize.min,
+        _visitedTabs.contains(Tabs.history) ? const HistoryScreen() : const SizedBox.shrink(),
+        _visitedTabs.contains(Tabs.reminders) ? const RemindersScreen() : const SizedBox.shrink(),
+        _visitedTabs.contains(Tabs.settings) ? const SettingsScreen() : const SizedBox.shrink(),
+      ],
+    );
+  }
+}
+
+/// Cadrul comun: filele stau jos pe telefon și în lateral pe tabletă sau pe telefonul ținut culcat.
+class _AppShell extends StatelessWidget {
+  const _AppShell({required this.tabs, required this.pages, required this.selected, required this.onSelected, this.onAssistant});
+
+  final List<AppTab> tabs;
+  final List<Widget> pages;
+  final int selected;
+  final ValueChanged<int> onSelected;
+
+  /// Deschide asistentul; numai pacientul îl are.
+  final VoidCallback? onAssistant;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = MediaQuery.sizeOf(context);
+    final side = AppBreakpoints.hasSideMenu(size), wide = AppBreakpoints.hasWideMenu(size);
+    final ltr = Directionality.of(context) == TextDirection.ltr;
+    final assistant = onAssistant;
+    return Scaffold(
+      // Conținutul trece pe sub bara de file, care plutește; paginile lasă jos loc cât ea.
+      extendBody: true,
+      body: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AssistantBar(
-            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AssistantScreen(listen: true))),
-          ),
-          AppTabBar(
-            selected: tab,
-            onSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
-            tabs: [
-              AppTab(Symbols.ecg_heart_rounded, tr(S.tabLive)),
-              AppTab(Symbols.bar_chart_rounded, tr(S.tabHistory)),
-              AppTab(Symbols.notifications_rounded, largeText ? tr('Doze') : tr(S.tabReminders), hint: tr(S.tabReminders)),
-              AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
-            ],
+          if (side)
+            AppSideMenu(
+              tabs: tabs,
+              selected: selected,
+              onSelected: onSelected,
+              wide: wide,
+              action: assistant == null
+                  ? null
+                  : AssistantButton(onTap: assistant, shape: wide ? AssistantButtonShape.short : AssistantButtonShape.narrow),
+            ),
+          Expanded(
+            // La rotirea tabletei, paginile rămân aceleași: nu se pierde nici derularea, nici ce era ales.
+            key: const ValueKey('pagini'),
+            // Context nou: marginea de jos, cât bara de file, vine de la Scaffold.
+            child: Builder(
+              builder: (context) => MediaQuery.removePadding(
+                context: context,
+                removeLeft: side && ltr,
+                removeRight: side && !ltr,
+                // IndexedStack păstrează starea fiecărei file când treci de la una la alta. Fiecare filă primește tot
+                // ecranul: altfel Live ar sta la mijloc până se deschide altă filă.
+                child: IndexedStack(sizing: StackFit.expand, index: selected, children: pages),
+              ),
+            ),
           ),
         ],
       ),
+      bottomNavigationBar: side
+          ? null
+          : AppTabBar(
+              selected: selected,
+              onSelected: onSelected,
+              tabs: tabs,
+              action: assistant == null
+                  ? null
+                  : ({required round}) =>
+                        AssistantButton(onTap: assistant, shape: round ? AssistantButtonShape.round : AssistantButtonShape.long),
+            ),
     );
   }
 }
@@ -455,29 +508,27 @@ class _DoctorShellState extends ConsumerState<DoctorShell> {
       unawaited(syncWeeklySummary(ref));
     });
     _visitedTabs.add(_tab);
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: IndexedStack(
-          index: _tab,
-          children: [
-            const PatientsScreen(),
-            _visitedTabs.contains(1) ? const ReportsScreen() : const SizedBox.shrink(),
-            _visitedTabs.contains(2) ? const DoctorSettingsScreen() : const SizedBox.shrink(),
-          ],
-        ),
-      ),
-      bottomNavigationBar: AppTabBar(
-        selected: _tab,
-        onSelected: (i) => setState(() => _tab = i),
-        tabs: [
-          AppTab(Symbols.group_rounded, tr(S.tabPatients)),
-          AppTab(Symbols.description_rounded, tr(S.tabReports)),
-          AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
-        ],
-      ),
+    return _AppShell(
+      selected: _tab,
+      onSelected: (i) => setState(() => _tab = i),
+      tabs: [
+        AppTab(Symbols.group_rounded, tr(S.tabPatients)),
+        AppTab(Symbols.description_rounded, tr(S.tabReports)),
+        AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+      ],
+      pages: [
+        const PatientsScreen(),
+        _visitedTabs.contains(1) ? const ReportsScreen() : const SizedBox.shrink(),
+        _visitedTabs.contains(2) ? const DoctorSettingsScreen() : const SizedBox.shrink(),
+      ],
     );
   }
+}
+
+/// Pe un ecran lat, mesajele stau la mijloc, nu de la o margine la alta.
+double? _snackWidth() {
+  final context = _messengerKey.currentContext;
+  return context != null && MediaQuery.sizeOf(context).width >= AppBreakpoints.compact ? 560 : null;
 }
 
 /// Arată mesaje scurte de oriunde din aplicație (ex. „Moment marcat”).
@@ -487,6 +538,7 @@ void showMessage(String text, {String? actionLabel, VoidCallback? onAction}) {
     ..showSnackBar(
       SnackBar(
         content: Text(text),
+        width: _snackWidth(),
         duration: Duration(seconds: actionLabel == null ? 4 : 5),
         action: actionLabel == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),
       ),

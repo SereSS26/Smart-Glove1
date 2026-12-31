@@ -3,11 +3,21 @@ import 'package:flutter/material.dart';
 
 import '../core/theme.dart';
 import '../l10n/messages.dart';
+import 'chart_touch.dart';
 
-/// Linia cu arie a indicelui (0–100, cea mai nouă valoare la dreapta), cu banda pragului.
+/// Linia cu arie a indicelui (0–100, cea mai nouă valoare la dreapta), cu linia punctată a pragului.
 /// Bucățile de peste prag se colorează în roșu, ca să se vadă dintr-o privire.
 class TrendChart extends StatelessWidget {
-  const TrendChart({super.key, required this.values, this.threshold, this.height = 72, this.semanticsLabel, this.lastDot = true});
+  const TrendChart({
+    super.key,
+    required this.values,
+    this.threshold,
+    this.height = 72,
+    this.semanticsLabel,
+    this.lastDot = true,
+    this.color,
+    this.pointDetail,
+  });
 
   final List<double> values;
   final int? threshold;
@@ -17,24 +27,39 @@ class TrendChart extends StatelessWidget {
   final String? semanticsLabel;
   final bool lastDot;
 
+  /// Implicit: culoarea tremorului.
+  final Color? color;
+
+  /// Ora sau ziua unui punct. Cu ea, graficul se poate atinge ca să afli valoarea exactă.
+  final String Function(int i)? pointDetail;
+
   @override
   Widget build(BuildContext context) {
+    final label = semanticsLabel ?? translationsOf(context)('Intensitatea tremorului în ultimele 30 de secunde');
+    final painter = _TrendPainter(
+      values: values,
+      threshold: threshold,
+      line: color ?? AppColors.healthRed,
+      danger: AppColors.bad,
+      base: AppColors.border,
+      lastDot: lastDot,
+    );
+    if (pointDetail case final detail?) {
+      return ChartTouch(
+        semanticsLabel: label,
+        height: height,
+        color: painter.line,
+        painter: painter,
+        points: (size) => [for (var i = 0; i < values.length; i++) ChartPoint(painter.point(i, size), '${values[i].round()}', detail(i))],
+      );
+    }
     return Semantics(
-      label: semanticsLabel ?? translationsOf(context)('Intensitatea tremorului în ultimele 30 de secunde'),
+      label: label,
       excludeSemantics: true,
       child: SizedBox(
         height: height,
         width: double.infinity,
-        child: CustomPaint(
-          painter: _TrendPainter(
-            values: values,
-            threshold: threshold,
-            line: AppColors.accent,
-            danger: AppColors.bad,
-            base: AppColors.border,
-            lastDot: lastDot,
-          ),
-        ),
+        child: CustomPaint(painter: painter),
       ),
     );
   }
@@ -55,39 +80,38 @@ class _TrendPainter extends CustomPainter {
   final Color line, danger, base;
   final bool lastDot;
 
+  static const _top = 6.0;
+
+  double _y(double v, Size size) => size.height - 4 - (v.clamp(0, 100) / 100) * (size.height - 4 - _top);
+
+  Offset point(int i, Size size) => Offset(values.length < 2 ? 0 : i * size.width / (values.length - 1), _y(values[i], size));
+
   @override
   void paint(Canvas canvas, Size size) {
-    const top = 6.0;
     final bottom = size.height - 4;
-    double y(double v) => bottom - (v.clamp(0, 100) / 100) * (bottom - top);
 
     canvas.drawLine(
       Offset(0, bottom),
       Offset(size.width, bottom),
       Paint()
         ..color = base
-        ..strokeWidth = 1,
+        ..strokeWidth = 0.8,
     );
 
     double? ty;
     if (threshold != null) {
-      ty = y(threshold!.toDouble());
-      canvas.drawRect(Rect.fromLTRB(0, 0, size.width, ty), Paint()..color = danger.withValues(alpha: 0.07));
+      ty = _y(threshold!.toDouble(), size);
       final dash = Paint()
-        ..color = danger.withValues(alpha: 0.8)
-        ..strokeWidth = 1.5;
-      for (var x = 0.0; x < size.width; x += 10) {
-        canvas.drawLine(Offset(x, ty), Offset((x + 5).clamp(0, size.width), ty), dash);
+        ..color = danger.withValues(alpha: 0.75)
+        ..strokeWidth = 1.2
+        ..strokeCap = StrokeCap.round;
+      for (var x = 1.0; x < size.width; x += 8) {
+        canvas.drawLine(Offset(x, ty), Offset((x + 3).clamp(0, size.width), ty), dash);
       }
     }
     if (values.length < 2) return;
 
-    final step = size.width / (values.length - 1);
-    Offset point(int i) => Offset(i * step, y(values[i]));
-    final path = Path()..moveTo(point(0).dx, point(0).dy);
-    for (var i = 1; i < values.length; i++) {
-      path.lineTo(point(i).dx, point(i).dy);
-    }
+    final path = Path()..addPolygon([for (var i = 0; i < values.length; i++) point(i, size)], false);
     final area = Path.from(path)
       ..lineTo(size.width, bottom)
       ..lineTo(0, bottom)
@@ -99,7 +123,7 @@ class _TrendPainter extends CustomPainter {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [line.withValues(alpha: 0.22), line.withValues(alpha: 0.02)],
-        ).createShader(Rect.fromLTRB(0, top, size.width, bottom)),
+        ).createShader(Rect.fromLTRB(0, _top, size.width, bottom)),
     );
     final stroke = Paint()
       ..color = line
@@ -115,8 +139,9 @@ class _TrendPainter extends CustomPainter {
       canvas.restore();
     }
     if (lastDot) {
-      final last = point(values.length - 1) - const Offset(3, 0);
+      final last = point(values.length - 1, size) - const Offset(4, 0);
       final over = ty != null && last.dy < ty;
+      canvas.drawCircle(last, 7, Paint()..color = AppColors.surface);
       canvas.drawCircle(last, 5, Paint()..color = over ? danger : line);
     }
   }

@@ -7,6 +7,7 @@ import '../../app.dart';
 import '../../core/adaptive_row.dart';
 import '../../core/fit_words.dart';
 import '../../core/format.dart';
+import '../../core/responsive.dart';
 import '../../core/strings.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
@@ -16,6 +17,7 @@ import '../../data/motor_state.dart';
 import '../../services/ai_progress_report.dart';
 import '../../services/dose_curve.dart';
 import '../../services/history_stats.dart';
+import '../../services/insight.dart';
 import '../../services/report_service.dart';
 import '../../state/motor_state_provider.dart';
 import '../../state/providers.dart';
@@ -50,7 +52,7 @@ class HistoryData {
 
   /// Rezultatele tapping-ului cu mănușa, cele mai vechi primele (ultimele 8).
   final List<double> tapping;
-  final List<String> insights;
+  final List<Insight> insights;
   final int? adherence;
 
   /// Efectul dozei; null = niciun medicament în listă.
@@ -61,7 +63,7 @@ class HistoryData {
 }
 
 /// Dozele unei perioade: orele cu doze luate (semne pe grafic), aderența și efectul după doză.
-typedef DoseInfo = ({Set<int> doseHours, int? adherence, String? insight, DoseCurve? curve});
+typedef DoseInfo = ({Set<int> doseHours, int? adherence, Insight? insight, DoseCurve? curve});
 final doseInfoProvider = FutureProvider.autoDispose.family<DoseInfo, (DateTime, DateTime)>((ref, range) async {
   ref.watch(medsVersionProvider);
   final repo = ref.watch(medicationRepositoryProvider);
@@ -114,7 +116,11 @@ final historyDataProvider = FutureProvider.autoDispose.family<HistoryData, (Peri
     stats: stats,
     sessions: sessions.where((s) => range.contains(s.startedAt)).toList(),
     tapping: taps,
-    insights: [if (dose.curve case final curve? when curve.rise != null) curve.finding, ?morningEveningInsight(month), ?dose.insight],
+    insights: [
+      if (dose.curve case final curve? when curve.rise != null) Insight(curve.finding),
+      ?morningEveningInsight(month),
+      ?dose.insight,
+    ],
     adherence: dose.adherence,
     curve: dose.curve,
     simulated: demo && (sessions.isEmpty || sessions.any((s) => s.simulated)),
@@ -168,16 +174,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       threshold: ref.read(settingsProvider).alertThreshold,
     );
 
-    final mean = d.stats.mean;
-    final delta = d.stats.deltaPercent;
-    double? prevMean;
-    if (mean != null && delta != null && delta > -100) {
-      prevMean = (mean / (1 + delta / 100.0)).clamp(0.0, 100.0);
-    }
-
     final profile = MultimodalProfile.patient(
-      tremorAvg: mean,
-      previousTremorAvg: prevMean,
+      tremorAvg: d.stats.mean,
+      previousTremorAvg: d.stats.previousMean,
       tappingRate: taps.isEmpty ? null : taps.first.value,
       previousTappingRate: taps.length > 1 ? taps[1].value : null,
       spiralIndex: spirals.isEmpty ? null : spirals.first.value,
@@ -197,7 +196,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(tr('Profil motor multimodal'), style: Theme.of(c).textTheme.titleLarge),
+              FitWords.text(tr('Profil motor multimodal'), style: Theme.of(c).textTheme.titleLarge),
               const SizedBox(height: 4),
               Text(
                 tr('Combină tremorul din mănușă, dexteritatea degetelor, spirala și vocea.'),
@@ -270,102 +269,115 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final range = rangeFor(period, offset, DateTime.now());
     final d = data.value;
 
-    return RefreshIndicator(
-      onRefresh: () => ref.refresh(historyProvider.future),
-      child: CustomScrollView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        slivers: [
-          SliverPadding(
-            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 10, AppSizes.pagePadding, 0),
-            sliver: SliverList.list(
-              children: [
-                AppSegmented<Period>(
-                  height: 56,
-                  minSegmentHeight: 48,
-                  options: [Choice(Period.day, tr(S.day)), Choice(Period.week, tr(S.week)), Choice(Period.month, tr('Lună'))],
-                  selected: period,
-                  onChanged: show,
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    _NavButton(icon: Symbols.chevron_left_rounded, label: tr('Perioada anterioară'), onTap: () => show(period, offset + 1)),
-                    Expanded(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
+    return SafeArea(
+      bottom: false,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final side = AppBreakpoints.page(constraints.maxWidth, maxWidth: 680).left;
+          return RefreshIndicator(
+            onRefresh: () => ref.refresh(historyProvider.future),
+            child: CustomScrollView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              slivers: [
+                SliverPadding(
+                  padding: EdgeInsets.fromLTRB(side, 8, side, 0),
+                  sliver: SliverList.list(
+                    children: [
+                      AppSegmented<Period>(
+                        height: 56,
+                        minSegmentHeight: 48,
+                        options: [Choice(Period.day, tr(S.day)), Choice(Period.week, tr(S.week)), Choice(Period.month, tr('Lună'))],
+                        selected: period,
+                        onChanged: show,
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
                         children: [
-                          Text(
-                            range.label,
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          _NavButton(
+                            icon: Symbols.chevron_left_rounded,
+                            label: tr('Perioada anterioară'),
+                            onTap: () => show(period, offset + 1),
                           ),
-                          if (offset > 0)
-                            TextButton(
-                              style: TextButton.styleFrom(
-                                minimumSize: const Size(48, 24),
-                                padding: const EdgeInsets.symmetric(horizontal: 8),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              onPressed: () => show(period),
-                              child: Text(tr('Înapoi la azi'), style: const TextStyle(fontSize: 15)),
+                          Expanded(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  range.label,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                                ),
+                                if (offset > 0)
+                                  TextButton(
+                                    style: TextButton.styleFrom(
+                                      minimumSize: const Size(48, 24),
+                                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                      visualDensity: VisualDensity.compact,
+                                    ),
+                                    onPressed: () => show(period),
+                                    child: Text(tr('Înapoi la azi'), style: const TextStyle(fontSize: 15)),
+                                  ),
+                              ],
                             ),
+                          ),
+                          _NavButton(
+                            icon: Symbols.chevron_right_rounded,
+                            label: tr('Perioada următoare'),
+                            onTap: offset == 0 ? null : () => show(period, offset - 1),
+                          ),
                         ],
                       ),
-                    ),
-                    _NavButton(
-                      icon: Symbols.chevron_right_rounded,
-                      label: tr('Perioada următoare'),
-                      onTap: offset == 0 ? null : () => show(period, offset - 1),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (d?.simulated ?? false) ...[SimulatedBanner(tr('Sesiuni simulate · mod demonstrativ')), const SizedBox(height: 8)],
-                data.when(
-                  loading: () => const SkeletonCard(lines: 6),
-                  error: (e, _) => EmptyState(
-                    icon: Symbols.cloud_off_rounded,
-                    text: tr('Istoricul nu s-a putut încărca. Încearcă din nou.'),
-                    actionLabel: tr('Reîncarcă istoricul'),
-                    onAction: () => ref.invalidate(historyDataProvider((period, offset))),
-                  ),
-                  data: (d) => Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _SummaryCard(
-                        period: period,
-                        offset: offset,
-                        stats: d.stats,
-                        threshold: threshold,
-                        adherence: d.adherence,
-                        tapping: d.tapping.isEmpty ? null : d.tapping.last,
-                        onRadar: () => _openRadar(d),
-                        onShare: () => _share(d),
+                      const SizedBox(height: 8),
+                      if (d?.simulated ?? false) ...[SimulatedBanner(tr('Sesiuni simulate · mod demonstrativ')), const SizedBox(height: 8)],
+                      data.when(
+                        loading: () => const SkeletonCard(lines: 6),
+                        error: (e, _) => EmptyState(
+                          icon: Symbols.cloud_off_rounded,
+                          text: tr('Istoricul nu s-a putut încărca. Încearcă din nou.'),
+                          actionLabel: tr('Reîncarcă istoricul'),
+                          onAction: () => ref.invalidate(historyDataProvider((period, offset))),
+                        ),
+                        data: (d) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _SummaryCard(
+                              period: period,
+                              offset: offset,
+                              stats: d.stats,
+                              threshold: threshold,
+                              adherence: d.adherence,
+                              tapping: d.tapping.isEmpty ? null : d.tapping.last,
+                              onRadar: () => _openRadar(d),
+                              onShare: () => _share(d),
+                            ),
+                            // Pe Lună, calendarul are nevoie de loc; observația (din ultimele 30 de zile) rămâne la Zi și Săptămână.
+                            if (d.insights.isNotEmpty && period != Period.month) ...[
+                              const SizedBox(height: 8),
+                              _InsightStrip(insights: d.insights, curve: d.curve, trend: _trend(period, offset, d.stats)),
+                            ],
+                            const SizedBox(height: 14),
+                          ],
+                        ),
                       ),
-                      // Pe Lună, calendarul are nevoie de loc; observația (din ultimele 30 de zile) rămâne la Zi și Săptămână.
-                      if (d.insights.isNotEmpty && period != Period.month) ...[
-                        const SizedBox(height: 8),
-                        _InsightStrip(insights: d.insights, curve: d.curve),
-                      ],
-                      const SizedBox(height: 14),
                     ],
                   ),
                 ),
+                if (d != null)
+                  SliverPadding(
+                    padding: EdgeInsets.fromLTRB(side, 0, side, _bottomPad(context)),
+                    sliver: _RecentSessions(sessions: d.sessions, period: period, offset: offset),
+                  ),
               ],
             ),
-          ),
-          if (d != null)
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, _bottomPad),
-              sliver: _RecentSessions(sessions: d.sessions, period: period, offset: offset),
-            ),
-        ],
+          );
+        },
       ),
     );
   }
 
-  static const _bottomPad = 12.0;
+  /// Sub ultimul rând rămâne loc pentru bara de file, care plutește.
+  static double _bottomPad(BuildContext context) => MediaQuery.paddingOf(context).bottom + 12;
 }
 
 class _NavButton extends StatelessWidget {
@@ -376,21 +388,31 @@ class _NavButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IconButton.outlined(
+    return IconButton(
       tooltip: label,
       constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      style: IconButton.styleFrom(
-        side: BorderSide(color: AppColors.border),
-        backgroundColor: AppColors.surface,
-      ),
+      style: IconButton.styleFrom(side: hairline(), backgroundColor: AppColors.surface, foregroundColor: AppColors.text),
       onPressed: onTap,
       icon: Icon(icon, size: 26),
     );
   }
 }
 
-/// Cardul principal: inelul cu media, cuvântul și comparația spusă în cuvinte, graficul,
-/// iar dedesubt câteva cifre scurte (peste prag, doze, zile cu teste, tapping).
+String _periodTitle(Period period) => switch (period) {
+  Period.day => tr('Media zilei'),
+  Period.week => tr('Media săptămânii'),
+  Period.month => tr('Media lunii'),
+};
+
+/// Perioada dinainte, așa cum intră în propoziția „mai bine decât …”.
+String _periodBefore(Period period, int offset) => switch (period) {
+  Period.day => offset == 0 ? tr('ieri') : tr('ziua dinainte'),
+  Period.week => offset == 0 ? tr('săptămâna trecută') : tr('săptămâna dinainte'),
+  Period.month => offset == 0 ? tr('luna trecută') : tr('luna dinainte'),
+};
+
+/// Cardul principal: media, treapta și comparația spusă în cuvinte, graficul, iar dedesubt câteva cifre scurte
+/// (peste prag, doze, zile cu teste, tapping).
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.period,
@@ -418,34 +440,14 @@ class _SummaryCard extends StatelessWidget {
     final s = stats;
     final mean = s.mean?.round();
     final severity = mean == null ? null : Severity.fromIndex(mean);
-    final largeText = MediaQuery.textScalerOf(context).scale(16) > 20;
-    final title = switch (period) {
-      Period.day => tr('Media zilei'),
-      Period.week => tr('Media săptămânii'),
-      Period.month => tr('Media lunii'),
-    };
-    final before = switch (period) {
-      Period.day => offset == 0 ? tr('ieri') : tr('ziua dinainte'),
-      Period.week => offset == 0 ? tr('săptămâna trecută') : tr('săptămâna dinainte'),
-      Period.month => offset == 0 ? tr('luna trecută') : tr('luna dinainte'),
-    };
+    final title = _periodTitle(period);
+    final before = _periodBefore(period, offset);
     final delta = s.deltaPercent;
     final better = delta == null || delta == 0 ? null : delta < 0;
     final compareColor = better == null ? AppColors.textMuted : (better ? AppColors.okFg : AppColors.badFg);
-    final compare = switch (delta) {
-      null => mean == null ? null : tr('fără comparație'),
-      0 => tr('La fel ca {0}', [before]),
-      final v when v < 0 => tr('Cu {0} % mai bine decât {1}', [-v, before]),
-      final v => tr('Cu {0} % mai rău decât {1}', [v, before]),
-    };
-    final headline = switch (severity) {
-      null => tr('Fără date'),
-      Severity.mild => tr('Tremor ușor'),
-      Severity.moderate => tr('Tremor moderat'),
-      Severity.strong => tr('Tremor puternic'),
-    };
+    final compare = mean == null ? null : tremorComparison(delta, before) ?? tr('fără comparație');
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 10),
+      padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -457,28 +459,46 @@ class _SummaryCard extends StatelessWidget {
               children: [
                 _CardButton(icon: Symbols.radar_rounded, label: tr('Profil multimodal'), onPressed: onRadar),
                 const SizedBox(width: 6),
-                _CardButton(icon: Symbols.download_rounded, label: tr('Trimite raportul perioadei'), onPressed: onShare),
+                _CardButton(icon: Symbols.ios_share_rounded, label: tr('Trimite raportul perioadei'), onPressed: onShare),
               ],
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                MediaQuery.withNoTextScaling(
-                  child: TremorRing(index: mean, threshold: threshold, size: largeText ? 84 : 64),
+                Row(
+                  children: [
+                    Icon(Symbols.ecg_heart_rounded, size: 20, fill: 1, color: AppColors.healthRedFg),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: FitWords.text(
+                        title,
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.healthRedFg),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Semantics(
+                  label: mean == null
+                      ? tr('Indice de tremor: fără date')
+                      : tr('Indice de tremor {0} din 100; pragul tău este {1}', [mean, threshold]),
+                  excludeSemantics: true,
+                  child: Wrap(
+                    spacing: 10,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      SectionLabel(title),
-                      FitWords.text(
-                        headline,
-                        style: TextStyle(
-                          fontSize: 20,
+                      Text(
+                        mean == null ? '—' : '$mean',
+                        style: const TextStyle(
+                          fontSize: 36,
+                          height: 1.15,
+                          letterSpacing: -1,
                           fontWeight: FontWeight.w800,
-                          height: 1.2,
-                          color: severity?.foreground ?? AppColors.textMuted,
+                          fontFeatures: tabular,
                         ),
+                      ),
+                      FitWords.text(
+                        severity?.headline ?? tr('Fără date'),
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: severity?.foreground ?? AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -486,12 +506,11 @@ class _SummaryCard extends StatelessWidget {
               ],
             ),
           ),
-          if (compare != null) ...[
-            const SizedBox(height: 6),
+          if (compare != null)
             Row(
               children: [
                 if (better != null) ...[
-                  Icon(delta! < 0 ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 18, color: compareColor),
+                  Icon(better ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded, size: 18, color: compareColor),
                   const SizedBox(width: 4),
                 ],
                 Expanded(
@@ -502,31 +521,30 @@ class _SummaryCard extends StatelessWidget {
                 ),
               ],
             ),
-          ],
-          SizedBox(height: period == Period.month ? 6 : 2),
+          SizedBox(height: period == Period.month ? 8 : 4),
           if (period == Period.month)
             MonthHeatmap(cells: s.cells, leadingBlanks: s.leadingBlanks, cellAspectRatio: 1.25)
           else
             IndexBarChart(
-              height: 128,
-              bars: [for (final b in s.bars) BarDatum(b.label, b.value, highlight: b.highlight, dose: b.dose)],
+              height: 144,
+              bars: [for (final b in s.bars) BarDatum(b.label, b.value, highlight: b.highlight, dose: b.dose, detail: b.detail)],
               threshold: threshold,
               semanticsLabel: [
                 for (final b in s.bars)
-                  if (b.value != null) '${b.label.isEmpty ? '' : b.label}: ${b.value!.round()}',
+                  if (b.value != null) '${b.detail ?? b.label}: ${b.value!.round()}',
               ].join(', '),
             ),
           if (period == Period.day && s.bars.any((b) => b.dose))
             Text(tr('pastilele de sub bare = doze luate'), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-          Divider(height: 15, color: AppColors.border),
+          const Divider(height: 17),
           _MiniStats([
-            (value: s.overThreshold == null ? '—' : '${s.overThreshold!.round()} %', label: tr('Peste prag')),
-            if (adherence != null) (value: '$adherence %', label: tr('Doze luate')),
+            (value: s.overThreshold == null ? '—' : '${s.overThreshold!.round()} %', label: tr('Peste prag'), color: AppColors.healthRedFg),
+            if (adherence != null) (value: '$adherence %', label: tr('Doze luate'), color: AppColors.accentDark),
             if (period == Period.day)
-              (value: '${s.sessions}', label: tr('Evaluări'))
+              (value: '${s.sessions}', label: tr('Evaluări'), color: AppColors.healthPurpleFg)
             else
-              (value: tr('{0} din {1}', [s.testDays, s.range.days]), label: tr('Zile cu teste')),
-            if (tapping != null) (value: '${Fmt.decimal(tapping!)}/s', label: tr('Tapping')),
+              (value: tr('{0} din {1}', [s.testDays, s.range.days]), label: tr('Zile cu teste'), color: AppColors.healthPurpleFg),
+            if (tapping != null) (value: ltr('${Fmt.decimal(tapping!)}/s'), label: tr('Tapping'), color: AppColors.healthTealFg),
           ]),
         ],
       ),
@@ -534,7 +552,7 @@ class _SummaryCard extends StatelessWidget {
   }
 }
 
-/// Buton mic, cu contur, din antetul cardului principal.
+/// Buton rotund din antetul cardului principal.
 class _CardButton extends StatelessWidget {
   const _CardButton({required this.icon, required this.label, required this.onPressed});
 
@@ -543,25 +561,19 @@ class _CardButton extends StatelessWidget {
   final VoidCallback onPressed;
 
   @override
-  Widget build(BuildContext context) {
-    return IconButton.outlined(
-      tooltip: label,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      style: IconButton.styleFrom(
-        side: BorderSide(color: AppColors.border),
-        foregroundColor: AppColors.accentDark,
-        padding: EdgeInsets.zero,
-      ),
-      onPressed: onPressed,
-      icon: Icon(icon, size: 21),
-    );
-  }
+  Widget build(BuildContext context) => IconButton(
+    tooltip: label,
+    constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+    style: IconButton.styleFrom(backgroundColor: AppColors.accentSoft, foregroundColor: AppColors.accentDark, padding: EdgeInsets.zero),
+    onPressed: onPressed,
+    icon: Icon(icon, size: 23),
+  );
 }
 
-/// Cifrele din josul cardului: pe un rând, despărțite de linii; cu text mare, câte două pe rând.
+/// Cifrele din josul cardului: pe un rând; cu text mare, câte două pe rând.
 class _MiniStats extends StatelessWidget {
   const _MiniStats(this.stats);
-  final List<({String value, String label})> stats;
+  final List<({String value, String label, Color color})> stats;
 
   @override
   Widget build(BuildContext context) {
@@ -573,14 +585,32 @@ class _MiniStats extends StatelessWidget {
             for (var start = 0; start < stats.length; start += perRow) ...[
               if (start > 0) const SizedBox(height: 10),
               Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                // Cifrele stau la aceeași linie și când un nume trece pe două rânduri.
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 10,
                 children: [
-                  for (final (i, stat) in stats.skip(start).take(perRow).indexed) ...[
-                    if (i > 0) Container(width: 1, height: 30, margin: const EdgeInsets.symmetric(horizontal: 6), color: AppColors.border),
+                  for (final stat in stats.skip(start).take(perRow))
                     Expanded(
-                      child: _MiniStat(value: stat.value, label: stat.label),
+                      child: MergeSemantics(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            FitWords.text(
+                              stat.label,
+                              style: TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w700, color: stat.color),
+                            ),
+                            const SizedBox(height: 1),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                stat.value,
+                                style: const TextStyle(fontSize: 19, height: 1.2, fontWeight: FontWeight.w800, fontFeatures: tabular),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                  ],
                 ],
               ),
             ],
@@ -591,40 +621,26 @@ class _MiniStats extends StatelessWidget {
   }
 }
 
-/// O cifră mică din josul cardului principal, cu eticheta sub ea.
-class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.value, required this.label});
-  final String value;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return MergeSemantics(
-      child: Column(
-        children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, fontFeatures: tabular),
-            ),
-          ),
-          FitWords.text(
-            label,
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 14, color: AppColors.textMuted, height: 1.2),
-          ),
-        ],
-      ),
-    );
-  }
+/// „Cu 7 % mai bine decât săptămâna trecută”, cu cele două medii.
+Insight? _trend(Period period, int offset, PeriodStats stats) {
+  final before = _periodBefore(period, offset), previous = stats.previousMean, mean = stats.mean;
+  final text = tremorComparison(stats.deltaPercent, before);
+  if (text == null || previous == null || mean == null) return null;
+  return Insight(
+    text,
+    reference: ('${before.characters.first.toUpperCase()}${before.characters.skip(1)}', previous),
+    value: (_periodTitle(period), mean),
+  );
 }
 
-/// Prima observație, pe cel mult două rânduri; o atingere le deschide pe toate, cu nota că nu sunt sfaturi medicale.
+/// Prima observație; o atingere le deschide pe toate, cu nota că nu sunt sfaturi medicale.
 class _InsightStrip extends StatelessWidget {
-  const _InsightStrip({required this.insights, required this.curve});
-  final List<String> insights;
+  const _InsightStrip({required this.insights, required this.curve, required this.trend});
+  final List<Insight> insights;
   final DoseCurve? curve;
+
+  /// Perioada aceasta față de cea dinainte; propoziția e deja pe cardul principal, deci apare doar în listă.
+  final Insight? trend;
 
   void _open(BuildContext context) {
     showModalBottomSheet<void>(
@@ -637,20 +653,9 @@ class _InsightStrip extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(tr('Observații'), style: Theme.of(c).textTheme.titleLarge),
+              FitWords.text(tr('Observații'), style: Theme.of(c).textTheme.titleLarge),
               const SizedBox(height: 12),
-              for (final i in insights)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(Symbols.lightbulb_rounded, color: AppColors.accentDark),
-                      const SizedBox(width: 10),
-                      Expanded(child: FitWords.text(i, style: const TextStyle(fontSize: 17, height: 1.4))),
-                    ],
-                  ),
-                ),
+              for (final i in [?trend, ...insights]) Padding(padding: const EdgeInsets.only(bottom: 18), child: InsightRow(i)),
               if (curve case final curve? when curve.hasChart) ...[
                 Divider(color: AppColors.divider),
                 const SizedBox(height: 10),
@@ -667,13 +672,9 @@ class _InsightStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(fontSize: 15, height: 1.3);
     return Material(
-      color: AppColors.surfaceRaised,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: AppColors.cardBorder),
-      ),
+      color: AppColors.surface,
+      shape: smooth(AppSizes.radius, side: hairline()),
       clipBehavior: Clip.antiAlias,
       // Pentru cititorul de ecran e un buton, nu o continuare a graficului de deasupra.
       child: Semantics(
@@ -685,24 +686,20 @@ class _InsightStrip extends StatelessWidget {
             padding: const EdgeInsetsDirectional.fromSTEB(12, 9, 6, 9),
             child: Row(
               children: [
-                Icon(Symbols.lightbulb_rounded, size: 22, color: AppColors.accentDark),
+                Icon(Symbols.lightbulb_rounded, size: 24, fill: 1, color: AppColors.mod),
                 const SizedBox(width: 10),
-                Expanded(
-                  child: _cramped(context)
-                      ? FitWords.text(insights.first, style: style)
-                      : Text(insights.first, maxLines: 2, overflow: TextOverflow.ellipsis, style: style),
-                ),
+                Expanded(child: FitWords.text(insights.first.text, style: const TextStyle(fontSize: 15, height: 1.3))),
                 if (insights.length > 1)
                   Container(
                     margin: const EdgeInsetsDirectional.only(start: 6),
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                    decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(999)),
+                    decoration: ShapeDecoration(color: AppColors.accentSoft, shape: const StadiumBorder()),
                     child: Text(
                       '+${insights.length - 1}',
                       style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.accentDark),
                     ),
                   ),
-                Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted),
+                Icon(Icons.chevron_right_rounded, size: 26, color: AppColors.mutedDot),
               ],
             ),
           ),
@@ -732,7 +729,7 @@ class _RecentSessions extends StatelessWidget {
     return SliverLayoutBuilder(
       builder: (context, constraints) {
         // Spațiul de sub card, calculat din înălțimea ecranului (nu din derulare), ca numărul să nu sară la tragere.
-        final left = constraints.viewportMainAxisExtent - constraints.precedingScrollExtent - _HistoryScreenState._bottomPad;
+        final left = constraints.viewportMainAxisExtent - constraints.precedingScrollExtent - _HistoryScreenState._bottomPad(context);
         final fit = ((left - _headerHeight - 10 - _footerHeight) / (_rowHeight + 1)).floor().clamp(0, 8);
         final shown = sessions.take(largeText ? 3 : fit).toList();
         void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -760,7 +757,7 @@ class _RecentSessions extends StatelessWidget {
                   child: Column(
                     children: [
                       for (var i = 0; i < shown.length; i++) ...[
-                        if (i > 0) Divider(height: 1, indent: 68, color: AppColors.border),
+                        if (i > 0) const Divider(indent: 68),
                         _SessionRow(session: shown[i], showDay: period != Period.day, height: largeText ? null : _rowHeight),
                       ],
                     ],
@@ -820,7 +817,6 @@ class _FooterButton extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       backgroundColor: AppColors.accentSoft,
       foregroundColor: AppColors.accentDark,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
     ),
     onPressed: onPressed,
     icon: Icon(icon, size: 24),
@@ -857,87 +853,34 @@ class SessionsScreen extends ConsumerWidget {
       days.putIfAbsent(DateUtils.dateOnly(x.startedAt), () => []).add(x);
     }
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-          children: [
-            BackHeader(title: tr(S.sessions), subtitle: rangeFor(period, offset, DateTime.now()).label),
-            const SizedBox(height: 16),
-            if (days.isEmpty)
-              EmptyState(icon: Symbols.insights_rounded, text: tr('Nicio sesiune în această perioadă.'))
-            else
-              for (final MapEntry(key: day, value: list) in days.entries) ...[
-                if (period != Period.day)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
-                    child: Text(
-                      _dayLabel(day),
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textMuted),
-                    ),
-                  ),
-                _SessionCard(
-                  child: Column(
-                    children: [
-                      for (var i = 0; i < list.length; i++) ...[
-                        if (i > 0) Divider(height: 1, indent: 68, color: AppColors.border),
-                        _SessionRow(session: list[i], showDay: false),
-                      ],
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-              ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Tapping-ul din teste, pe două rânduri: eticheta și diferența, apoi ultima valoare lângă evoluție.
-class TappingCard extends StatelessWidget {
-  const TappingCard({super.key, required this.rates});
-  final List<double> rates;
-
-  @override
-  Widget build(BuildContext context) {
-    final tr = translationsOf(context);
-    final last = rates.last;
-    final before = rates.sublist(0, rates.length - 1);
-    final avg = before.reduce((a, b) => a + b) / before.length;
-    final delta = avg == 0 ? 0 : ((last - avg) / avg * 100).round();
-    return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: AppPage(
+        title: tr(S.sessions),
+        subtitle: rangeFor(period, offset, DateTime.now()).label,
         children: [
-          Row(
-            children: [
-              Expanded(child: SectionLabel(tr('Tapping cu mănușa'))),
-              DeltaBadge(percent: delta, lowerIsBetter: false),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  tr('{0} atingeri/s', [Fmt.decimal(last)]),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, fontFeatures: tabular),
+          if (days.isEmpty)
+            EmptyState(icon: Symbols.insights_rounded, text: tr('Nicio sesiune în această perioadă.'))
+          else
+            for (final MapEntry(key: day, value: list) in days.entries) ...[
+              if (period != Period.day)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 4, 4, 6),
+                  child: Text(
+                    _dayLabel(day),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                  ),
+                ),
+              _SessionCard(
+                child: Column(
+                  children: [
+                    for (var i = 0; i < list.length; i++) ...[
+                      if (i > 0) const Divider(indent: 68),
+                      _SessionRow(session: list[i], showDay: false),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(width: 12),
-              // 6 atingeri/s = sus; graficul folosește aceeași scară 0–100 ca restul.
-              SizedBox(
-                width: 120,
-                child: TrendChart(
-                  values: [for (final r in rates) (r / 6 * 100).clamp(0, 100).toDouble()],
-                  height: 36,
-                  semanticsLabel: tr('Tapping în ultimele teste'),
-                ),
-              ),
+              const SizedBox(height: 10),
             ],
-          ),
         ],
       ),
     );
@@ -951,13 +894,10 @@ class _SessionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(20), boxShadow: AppShadows.card),
+      decoration: ShapeDecoration(shape: smooth(AppSizes.radius), shadows: AppShadows.card),
       child: Material(
         color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(color: AppColors.cardBorder),
-        ),
+        shape: smooth(AppSizes.radius, side: hairline()),
         clipBehavior: Clip.antiAlias,
         child: child,
       ),
@@ -990,10 +930,7 @@ class _SessionRow extends StatelessWidget {
           SizedBox.square(
             dimension: 44,
             child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: s.hasIndex ? severity.background : AppColors.accentSoft,
-                borderRadius: BorderRadius.circular(13),
-              ),
+              decoration: ShapeDecoration(color: s.hasIndex ? severity.background : AppColors.healthTealSoft, shape: smooth(14)),
               child: Center(
                 child: s.hasIndex
                     ? MediaQuery.withNoTextScaling(
@@ -1002,7 +939,7 @@ class _SessionRow extends StatelessWidget {
                           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: severity.foreground, fontFeatures: tabular),
                         ),
                       )
-                    : Icon(Symbols.touch_app_rounded, size: 24, color: AppColors.accentDark),
+                    : Icon(Symbols.touch_app_rounded, size: 24, fill: 1, color: AppColors.healthTealFg),
               ),
             ),
           ),
@@ -1033,7 +970,7 @@ class _SessionRow extends StatelessWidget {
               ],
             ),
           ),
-          if (!readOnly || onTap != null) Icon(Symbols.chevron_right_rounded, color: AppColors.textMuted, size: 26),
+          if (!readOnly || onTap != null) Icon(Icons.chevron_right_rounded, color: AppColors.mutedDot, size: 26),
         ],
       ),
     );

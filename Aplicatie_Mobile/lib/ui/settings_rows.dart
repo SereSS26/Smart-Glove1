@@ -2,30 +2,30 @@ import 'package:flutter/material.dart';
 
 import '../core/fit_words.dart';
 import '../core/theme.dart';
+import '../core/widgets.dart';
+import '../services/feedback.dart';
+import 'choices.dart';
 
 /// Grup de rânduri într-un cartonaș, cu linii subțiri între ele (Setări).
 class SettingsGroup extends StatelessWidget {
-  const SettingsGroup({super.key, required this.children});
+  const SettingsGroup({super.key, required this.children, this.icons = false});
 
   final List<Widget> children;
+
+  /// Rândurile au iconițe: linia dintre ele începe de la text.
+  final bool icons;
 
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(AppSizes.radius), boxShadow: AppShadows.card),
+      decoration: ShapeDecoration(shape: smooth(AppSizes.radius), shadows: AppShadows.card),
       child: Material(
         clipBehavior: Clip.antiAlias,
         color: AppColors.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppSizes.radius),
-          side: BorderSide(color: AppColors.cardBorder),
-        ),
+        shape: smooth(AppSizes.radius, side: hairline()),
         child: Column(
           children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) Divider(height: 1, thickness: 1, indent: 16, endIndent: 16, color: AppColors.divider),
-              children[i],
-            ],
+            for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(indent: icons ? 64 : 16), children[i]],
           ],
         ),
       ),
@@ -33,19 +33,62 @@ class SettingsGroup extends StatelessWidget {
   }
 }
 
+/// Iconița (dacă are), titlul și explicația unui rând.
+class RowLabel extends StatelessWidget {
+  const RowLabel({super.key, required this.title, this.subtitle, this.icon, this.iconColor, this.color});
+
+  final String title;
+  final String? subtitle;
+  final IconData? icon;
+  final Color? iconColor;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      if (icon != null) ...[IconBadge(icon!, color: iconColor), const SizedBox(width: 12)],
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FitWords.text(
+              title,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color ?? AppColors.text),
+            ),
+            if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
 /// Rând care deschide alt ecran: titlu, explicație și săgeată.
 class NavRow extends StatelessWidget {
-  const NavRow({super.key, required this.title, this.subtitle, required this.onTap, this.icon, this.danger = false});
+  const NavRow({
+    super.key,
+    required this.title,
+    this.subtitle,
+    required this.onTap,
+    this.icon,
+    this.iconColor,
+    this.danger = false,
+    this.arrow = true,
+  });
 
   final String title;
   final String? subtitle;
   final VoidCallback onTap;
   final IconData? icon;
+  final Color? iconColor;
   final bool danger;
+
+  /// Fără săgeată, când în dreapta stă altceva (un comutator).
+  final bool arrow;
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? AppColors.recording : AppColors.text;
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
@@ -54,29 +97,16 @@ class NavRow extends StatelessWidget {
           padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
           child: Row(
             children: [
-              if (icon != null) ...[
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(12)),
-                  child: Icon(icon, size: 22, color: AppColors.accentDark),
-                ),
-                const SizedBox(width: 12),
-              ],
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    FitWords.text(
-                      title,
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: color),
-                    ),
-                    if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                  ],
+                child: RowLabel(
+                  title: title,
+                  subtitle: subtitle,
+                  icon: icon,
+                  iconColor: danger ? AppColors.danger : iconColor,
+                  color: danger ? AppColors.badFg : null,
                 ),
               ),
-              Icon(Icons.chevron_right_rounded, color: AppColors.textMuted, size: 28),
+              if (arrow) Icon(Icons.chevron_right_rounded, color: AppColors.mutedDot, size: 28),
             ],
           ),
         ),
@@ -87,36 +117,38 @@ class NavRow extends StatelessWidget {
 
 /// Rând cu comutator pornit/oprit.
 class SwitchRow extends StatelessWidget {
-  const SwitchRow({super.key, required this.title, this.subtitle, required this.value, required this.onChanged});
+  const SwitchRow({super.key, required this.title, this.subtitle, this.icon, this.iconColor, required this.value, required this.onChanged});
 
   final String title;
   final String? subtitle;
+  final IconData? icon;
+  final Color? iconColor;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
+    void toggle() {
+      Haptics.selection();
+      onChanged(!value);
+    }
+
+    return Semantics(
+      container: true,
+      toggled: value,
       child: InkWell(
-        onTap: () => onChanged(!value),
+        onTap: toggle,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 64),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 10, 8),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
             child: Row(
               children: [
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      FitWords.text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-                      if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                    ],
-                  ),
+                  child: RowLabel(title: title, subtitle: subtitle, icon: icon, iconColor: iconColor),
                 ),
                 const SizedBox(width: 8),
-                Switch(value: value, onChanged: onChanged),
+                AppSwitch(value: value),
               ],
             ),
           ),

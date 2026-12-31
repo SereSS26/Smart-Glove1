@@ -4,6 +4,14 @@ import '../l10n/messages.dart';
 import '../core/fit_words.dart';
 import '../core/theme.dart';
 
+/// „Cu 12 % mai bine decât săptămâna trecută”; null = nu e cu ce compara. La tremor, mai puțin înseamnă mai bine.
+String? tremorComparison(int? percent, String before) => switch (percent) {
+  null => null,
+  0 => tr('La fel ca {0}', [before]),
+  final v when v < 0 => tr('Cu {0} % mai bine decât {1}', [-v, before]),
+  final v => tr('Cu {0} % mai rău decât {1}', [v, before]),
+};
+
 /// Diferența față de perioada anterioară: săgeată + procent + cuvânt („▼ 12 % · mai bine”).
 /// La tremor, mai puțin înseamnă mai bine ([lowerIsBetter]); la tapping, invers.
 class DeltaBadge extends StatelessWidget {
@@ -28,7 +36,7 @@ class DeltaBadge extends StatelessWidget {
       excludeSemantics: true,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+        decoration: ShapeDecoration(color: bg, shape: const StadiumBorder()),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -47,64 +55,7 @@ class DeltaBadge extends StatelessWidget {
   }
 }
 
-/// Cartonaș cu o cifră mare: eticheta sus, valoarea, apoi o insignă sau o explicație.
-class MetricTile extends StatelessWidget {
-  const MetricTile({super.key, required this.label, required this.value, this.badge, this.sub, this.valueColor});
-
-  final String label;
-  final String value;
-  final Widget? badge;
-  final String? sub;
-  final Color? valueColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.cardBorder),
-        boxShadow: AppShadows.card,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          FitWords.text(
-            label,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 4),
-          Wrap(
-            spacing: 8,
-            runSpacing: 4,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              FitWords.text(
-                value,
-                style: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  height: 1.1,
-                  fontFeatures: tabular,
-                  color: valueColor ?? AppColors.text,
-                ),
-              ),
-              ?badge,
-            ],
-          ),
-          if (sub != null) ...[
-            const SizedBox(height: 4),
-            FitWords.text(sub!, style: TextStyle(fontSize: 14, color: AppColors.textMuted, height: 1.3)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-/// Cartonașe câte două pe rând; fiecare rând e cât cel mai înalt cartonaș, deci textul mărit nu e tăiat.
+/// Cifre câte două pe rând (patru pe tabletă); fiecare rând e cât cea mai înaltă, deci textul mărit nu e tăiat.
 class MetricGrid extends StatelessWidget {
   const MetricGrid({super.key, required this.children, this.spacing = 10});
 
@@ -124,18 +75,20 @@ class MetricGrid extends StatelessWidget {
             ],
           );
         }
+        final columns = c.maxWidth / scale >= 700 && children.length >= 4 ? 4 : 2;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            for (var i = 0; i < children.length; i += 2) ...[
+            for (var i = 0; i < children.length; i += columns) ...[
               if (i > 0) SizedBox(height: spacing),
               IntrinsicHeight(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Expanded(child: children[i]),
-                    SizedBox(width: spacing),
-                    Expanded(child: i + 1 < children.length ? children[i + 1] : const SizedBox.shrink()),
+                    for (var j = i; j < i + columns; j++) ...[
+                      if (j > i) SizedBox(width: spacing),
+                      Expanded(child: j < children.length ? children[j] : const SizedBox.shrink()),
+                    ],
                   ],
                 ),
               ),

@@ -29,6 +29,17 @@ enum AssistantExample {
   String get title => tr(_title);
   final String _phrase;
   String get phrase => tr(_phrase);
+
+  Color get color => switch (this) {
+    dose => AppColors.ok,
+    medicine => AppColors.accent,
+    state => AppColors.mod,
+    test => AppColors.healthRed,
+    today => AppColors.healthTeal,
+    report => AppColors.healthIndigo,
+    question => AppColors.healthPurple,
+    help => AppColors.danger,
+  };
 }
 
 enum AssistantTone { plain, done, warning, danger }
@@ -105,7 +116,7 @@ class AssistantReply extends StatelessWidget {
                   value: left / total,
                   minHeight: 8,
                   backgroundColor: AppColors.track,
-                  color: AppColors.accent,
+                  color: AppColors.healthIndigo,
                 ),
               ),
               const SizedBox(height: 6),
@@ -136,12 +147,12 @@ class AssistantHearing extends StatelessWidget {
       style: TextStyle(fontSize: answering ? 20 : 26, fontWeight: FontWeight.w800, height: 1.25, color: AppColors.text),
     );
     return AppCard(
-      color: AppColors.accentSoft,
+      color: AppColors.healthIndigoSoft,
       padding: answering ? const EdgeInsets.symmetric(horizontal: 16, vertical: 12) : const EdgeInsets.all(16),
       child: answering
           ? Row(
               children: [
-                Icon(Symbols.mic_rounded, size: 26, fill: 1, color: AppColors.accentDark),
+                Icon(Symbols.mic_rounded, size: 26, fill: 1, color: AppColors.healthIndigoFg),
                 const SizedBox(width: 10),
                 Expanded(child: words),
               ],
@@ -181,10 +192,12 @@ class AssistantExamples extends StatelessWidget {
         Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: SectionLabel(tr('Poți spune sau apăsa'))),
         const SizedBox(height: 8),
         SettingsGroup(
+          icons: true,
           children: [
             for (final e in AssistantExample.values)
               NavRow(
                 icon: e.icon,
+                iconColor: e.color,
                 title: e.title,
                 subtitle: tr('„{0}”', [e.phrase]),
                 danger: e == AssistantExample.help,
@@ -224,8 +237,8 @@ class AssistantControls extends StatelessWidget {
     final tr = translationsOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppColors.surface,
-        border: Border(top: BorderSide(color: AppColors.divider)),
+        color: AppColors.tabBar,
+        border: Border(top: hairline(AppColors.borderStrong)),
       ),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
@@ -250,8 +263,8 @@ class AssistantControls extends StatelessWidget {
                     tooltip: tr('Trimite'),
                     style: IconButton.styleFrom(
                       minimumSize: const Size(AppSizes.touchTarget, AppSizes.touchTarget),
-                      backgroundColor: AppColors.accent,
-                      foregroundColor: AppColors.onAccent,
+                      backgroundColor: AppColors.accentFill,
+                      foregroundColor: Colors.white,
                     ),
                     onPressed: onSend,
                     icon: const Icon(Symbols.send_rounded),
@@ -393,14 +406,14 @@ class _MicButtonState extends State<_MicButton> with SingleTickerProviderStateMi
                         return Container(
                           width: size + (room - size) * grow,
                           height: size + (room - size) * grow,
-                          decoration: BoxDecoration(color: AppColors.accent.withValues(alpha: 0.25), shape: BoxShape.circle),
+                          decoration: BoxDecoration(color: AppColors.healthIndigo.withValues(alpha: 0.25), shape: BoxShape.circle),
                         );
                       },
                     ),
                   Container(
                     width: size,
                     height: size,
-                    decoration: BoxDecoration(gradient: AppColors.gradient, shape: BoxShape.circle),
+                    decoration: BoxDecoration(gradient: AppColors.voiceGradient, shape: BoxShape.circle),
                     child: Icon(widget.listening ? Symbols.stop_rounded : Symbols.mic_rounded, size: 42, fill: 1, color: Colors.white),
                   ),
                 ],
@@ -456,65 +469,97 @@ Future<bool?> askDictationConsent(BuildContext context) => showModalBottomSheet<
   ),
 );
 
-/// Butonul mare de deasupra filelor, pe toate ecranele pacientului: o apăsare și asistentul ascultă.
-class AssistantBar extends StatelessWidget {
-  const AssistantBar({super.key, required this.onTap});
+/// Cum arată butonul asistentului: rotund lângă file, lung deasupra lor, scurt în meniul lateral lat, îngust în cel îngust.
+enum AssistantButtonShape { round, long, short, narrow }
+
+/// Butonul asistentului, pe toate ecranele pacientului: o apăsare și asistentul ascultă.
+class AssistantButton extends StatelessWidget {
+  const AssistantButton({super.key, required this.onTap, this.shape = AssistantButtonShape.long});
 
   final VoidCallback onTap;
+  final AssistantButtonShape shape;
+
+  static const _maxTextScale = 1.6;
 
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    return ColoredBox(
-      color: AppColors.surface,
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: AppColors.divider)),
+    const mic = Icon(Symbols.mic_rounded, size: 30, fill: 1, color: Colors.white);
+    TextStyle style(double size, Color color) => TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: color);
+    Widget label(String text, double size, Color color) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: shape == AssistantButtonShape.narrow ? 1.3 : _maxTextScale,
+      child: FitWords.text(text, textAlign: TextAlign.center, style: style(size, color)),
+    );
+    void open() {
+      Haptics.light();
+      onTap();
+    }
+
+    if (shape == AssistantButtonShape.narrow) {
+      return Semantics(
+        button: true,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppSizes.tileRadius),
+          onTap: open,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 6),
+            child: Column(
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(gradient: AppColors.voiceGradient, shape: BoxShape.circle),
+                  child: const SizedBox.square(dimension: 52, child: mic),
+                ),
+                const SizedBox(height: 4),
+                label(tr('Asistent'), 13, AppColors.healthIndigoFg),
+              ],
             ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 8, AppSizes.pagePadding, 0),
-              child: Material(
-                color: AppColors.accentSoft,
-                borderRadius: BorderRadius.circular(18),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () {
-                    Haptics.light();
-                    onTap();
-                  },
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),
+          ),
+        ),
+      );
+    }
+    final round = shape == AssistantButtonShape.round;
+    final border = round ? const CircleBorder() : const StadiumBorder();
+    return Semantics(
+      button: true,
+      label: round ? tr('Spune ce ai nevoie') : null,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: border,
+          gradient: AppColors.voiceGradient,
+          shadows: [...AppShadows.floating, ...AppShadows.glow(AppColors.healthIndigo)],
+        ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            customBorder: border,
+            onTap: open,
+            child: round
+                ? const Center(child: mic)
+                : ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 60),
                     child: Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 14, 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
                       child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(gradient: AppColors.gradient, shape: BoxShape.circle),
-                            child: const Icon(Symbols.mic_rounded, size: 25, fill: 1, color: Colors.white),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: MediaQuery.withClampedTextScaling(
-                              maxScaleFactor: 1.3,
-                              child: FitWords.text(
-                                tr('Spune ce ai nevoie'),
-                                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.accentDark),
-                              ),
+                          mic,
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: LayoutBuilder(
+                              builder: (context, c) {
+                                // Textul lung doar pe un rând întreg: pe două, butonul ar acoperi prea mult din pagină.
+                                final long = tr('Spune ce ai nevoie');
+                                final fits =
+                                    shape == AssistantButtonShape.long &&
+                                    widestOf(context, [long], style(18, Colors.white), maxScale: _maxTextScale).line <= c.maxWidth;
+                                return label(fits ? long : tr('Asistent'), 18, Colors.white);
+                              },
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                ),
-              ),
-            ),
           ),
         ),
       ),

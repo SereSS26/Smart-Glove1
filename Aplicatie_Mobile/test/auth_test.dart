@@ -7,6 +7,7 @@ import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/services/biometric_auth.dart';
 import 'package:manusa_app/state/clinic_providers.dart';
 import 'package:manusa_app/state/providers.dart';
+import 'package:manusa_app/ui/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'helpers.dart';
@@ -260,7 +261,7 @@ void main() {
       }
       await tapText(tester, 'Trimite cererea');
       expect(verification.sent?.licenseRef, 'A12345');
-      await tester.drag(find.byType(ListView), const Offset(0, 2000));
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, 2000));
       await settle(tester);
       expect(find.text('Cererea ta e în verificare'), findsOneWidget);
       expect(find.text('Pacienți'), findsNothing);
@@ -330,7 +331,7 @@ void main() {
       );
       expect(find.text('Pacienți'), findsWidgets);
       expect(phone.asked, 0);
-      ProviderScope.containerOf(tester.element(find.byType(NavigationBar))).read(sessionTimedOutProvider.notifier).expire();
+      ProviderScope.containerOf(tester.element(find.byType(AppTabBar))).read(sessionTimedOutProvider.notifier).expire();
       await settle(tester);
       expect(phone.asked, 1);
       expect(find.text('Deblochează'), findsWidgets);
@@ -338,7 +339,7 @@ void main() {
 
     testWidgets('medicul vede aplicația lui, cu 3 file, și pe tema întunecată', (tester) async {
       await pumpApp(tester, prefs: {'authUserId': 'd-pavel', 'theme': 'dark'});
-      expect(Theme.of(tester.element(find.byType(NavigationBar))).brightness, Brightness.dark);
+      expect(Theme.of(tester.element(find.byType(AppTabBar))).brightness, Brightness.dark);
       for (final tab in ['Rapoarte', 'Setări', 'Pacienți']) {
         await tapText(tester, tab);
         expect(tester.takeException(), isNull, reason: tab);

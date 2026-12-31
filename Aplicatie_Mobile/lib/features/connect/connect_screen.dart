@@ -277,58 +277,49 @@ class _ConnectScreenState extends ConsumerState<ConnectScreen> {
     final canSearch = ble && _phoneIssue(link) == null && !(status.action?.onPressed == _search);
 
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
-              children: [
-                BackHeader(title: tr(S.connectTitle)),
-                const SizedBox(height: 16),
-                _StatusCard(
-                  status: status,
-                  footer: [
-                    if (connected && !glove.isSimulated) _Calibration(done: calibrated, inOnboarding: widget.onContinue != null),
-                    if (connected && ble)
-                      TextButton(
-                        onPressed: glove.disconnect,
-                        style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
-                        child: Text(tr('Deconectează mănușa')),
-                      ),
-                  ],
+      body: AppPage(
+        title: tr(S.connectTitle),
+        children: [
+          _StatusCard(
+            status: status,
+            footer: [
+              if (connected && !glove.isSimulated) _Calibration(done: calibrated, inOnboarding: widget.onContinue != null),
+              if (connected && ble)
+                TextButton(
+                  onPressed: glove.disconnect,
+                  style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
+                  child: Text(tr('Deconectează mănușa')),
                 ),
-                if (widget.onContinue != null) ...[
-                  const SizedBox(height: 16),
-                  GradientButton(
-                    label: tr(S.continueLabel),
-                    icon: Symbols.arrow_forward_rounded,
-                    onPressed: connected ? widget.onContinue : null,
-                  ),
-                ],
-                if (ble) ...[
-                  if (_found.isNotEmpty || (_searched && !_scanning)) ...[
-                    const SizedBox(height: 22),
-                    _Results(gloves: _found.values.toList(), scanning: _scanning, onConnect: _connect),
-                  ],
-                  if (canSearch && !_scanning) ...[
-                    const SizedBox(height: 14),
-                    OutlineBigButton(
-                      icon: Symbols.bluetooth_searching_rounded,
-                      title: _searched ? tr(S.searchAgain) : tr('Caută altă mănușă'),
-                      centered: true,
-                      onPressed: _search,
-                    ),
-                  ],
-                  if (!connected) ...[const SizedBox(height: 22), const _PairingGuide()],
-                ],
-                if (settings.source == DataSource.usb && !connected) ...[const SizedBox(height: 16), const _UsbHelp()],
-                const SizedBox(height: 22),
-                AppCard(child: SourcePicker(onChanged: _onSourceChanged)),
-              ],
-            ),
+            ],
           ),
-        ),
+          if (widget.onContinue != null) ...[
+            const SizedBox(height: 16),
+            GradientButton(
+              label: tr(S.continueLabel),
+              icon: Symbols.arrow_forward_rounded,
+              onPressed: connected ? widget.onContinue : null,
+            ),
+          ],
+          if (ble) ...[
+            if (_found.isNotEmpty || (_searched && !_scanning)) ...[
+              const SizedBox(height: 22),
+              _Results(gloves: _found.values.toList(), scanning: _scanning, onConnect: _connect),
+            ],
+            if (canSearch && !_scanning) ...[
+              const SizedBox(height: 14),
+              OutlineBigButton(
+                icon: Symbols.bluetooth_searching_rounded,
+                title: _searched ? tr(S.searchAgain) : tr('Caută altă mănușă'),
+                centered: true,
+                onPressed: _search,
+              ),
+            ],
+            if (!connected) ...[const SizedBox(height: 22), const _PairingGuide()],
+          ],
+          if (settings.source == DataSource.usb && !connected) ...[const SizedBox(height: 16), const _UsbHelp()],
+          const SizedBox(height: 22),
+          AppCard(child: SourcePicker(onChanged: _onSourceChanged)),
+        ],
       ),
     );
   }
@@ -411,7 +402,7 @@ class _StatusCard extends StatelessWidget {
                     Container(
                       width: 56,
                       height: 56,
-                      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(18)),
+                      decoration: ShapeDecoration(color: bg, shape: smooth(18)),
                       child: status.busy
                           ? Padding(
                               padding: const EdgeInsets.all(15),
@@ -475,7 +466,7 @@ class _Signal extends StatelessWidget {
                   width: 8,
                   height: 8.0 + i * 6,
                   margin: const EdgeInsetsDirectional.only(end: 4),
-                  decoration: BoxDecoration(color: i <= bars ? AppColors.accent : AppColors.track, borderRadius: BorderRadius.circular(2)),
+                  decoration: ShapeDecoration(color: i <= bars ? AppColors.accent : AppColors.track, shape: smooth(2)),
                 ),
             ],
           ),
@@ -606,7 +597,7 @@ class _PairingGuide extends StatelessWidget {
                       Container(
                         width: 48,
                         height: 48,
-                        decoration: BoxDecoration(color: AppColors.accentSoft, borderRadius: BorderRadius.circular(15)),
+                        decoration: ShapeDecoration(color: AppColors.accentSoft, shape: smooth(15)),
                         child: Icon(icon, color: AppColors.accentDark, size: 27),
                       ),
                       const SizedBox(width: 14),
@@ -651,10 +642,9 @@ class _UsbHelp extends StatelessWidget {
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
+            decoration: ShapeDecoration(
               color: AppColors.surfaceRaised,
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppColors.border),
+              shape: smooth(12, side: BorderSide(color: AppColors.border)),
             ),
             child: SelectableText(S.usbCommand, style: const TextStyle(fontFamily: 'monospace', fontSize: 14)),
           ),

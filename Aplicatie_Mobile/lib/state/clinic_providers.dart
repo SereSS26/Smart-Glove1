@@ -9,6 +9,7 @@ import '../data/demo_clinic.dart';
 import '../data/medications.dart';
 import '../data/supabase_clinic.dart';
 import '../services/history_stats.dart';
+import '../services/insight.dart';
 import 'providers.dart';
 import 'reminder_providers.dart';
 
@@ -57,7 +58,7 @@ class PatientDetail {
   final PatientRecord record;
   final PeriodStats stats;
   final int? adherence;
-  final List<String> insights;
+  final List<Insight> insights;
   final int days;
 }
 

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/app.dart';
@@ -161,6 +162,21 @@ void main() {
       await UiMessages.load(entry.key);
       expect(Fmt.decimal(1.9), entry.value);
     }
+  });
+
+  testWidgets('în arabă, datele au aceleași cifre ca restul ecranului, iar „/s” rămâne după număr', (tester) async {
+    await tester.runAsync(() => UiMessages.load('ar'));
+    addTearDown(() => UiMessages.load('ro'));
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: UiMessages.localeFor('ar'),
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        supportedLocales: const [Locale('ar')],
+        home: const SizedBox(),
+      ),
+    );
+    expect(Fmt.dayMonth(DateTime(2026, 12, 28)), startsWith('28 '));
+    expect(ltr('3.2/s'), '\u20663.2/s\u2069');
   });
 
   test('the saved language can be restored before the widget tree is created', () async {

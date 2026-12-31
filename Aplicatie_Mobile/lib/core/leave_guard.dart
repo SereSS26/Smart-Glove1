@@ -30,7 +30,7 @@ Future<bool> confirmDialog(
         FilledButton(
           style: FilledButton.styleFrom(
             minimumSize: const Size(110, AppSizes.touchTarget),
-            backgroundColor: danger ? AppColors.recording : null,
+            backgroundColor: danger ? AppColors.danger : null,
             foregroundColor: danger ? AppColors.onDanger : null,
           ),
           onPressed: () => Navigator.pop(c, true),

@@ -64,17 +64,13 @@ class _GradientButtonState extends State<GradientButton> {
       child: Text(widget.label, textAlign: TextAlign.center, textWidthBasis: TextWidthBasis.longestLine),
     );
     final button = widget.icon != null
-        ? FilledButton.icon(onPressed: enabled ? _activate : null, style: style, icon: Icon(widget.icon, size: 26), label: label)
+        ? FilledButton.icon(onPressed: enabled ? _activate : null, style: style, icon: Icon(widget.icon, size: 26, fill: 1), label: label)
         : FilledButton(onPressed: enabled ? _activate : null, style: style, child: label);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(AppSizes.buttonRadius),
+      decoration: ShapeDecoration(
+        shape: smooth(AppSizes.buttonRadius),
         gradient: enabled ? (widget.danger ? AppColors.dangerGradient : AppColors.gradient) : null,
-        boxShadow: enabled
-            ? (widget.danger && !AppColors.isDark
-                  ? const [BoxShadow(color: Color(0x2EA81B26), blurRadius: 14, offset: Offset(0, 5))]
-                  : AppShadows.button)
-            : const [],
+        shadows: enabled ? (widget.danger ? AppShadows.glow(AppColors.danger) : AppShadows.button) : const [],
       ),
       child: button,
     );

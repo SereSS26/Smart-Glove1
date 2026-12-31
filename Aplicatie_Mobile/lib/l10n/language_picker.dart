@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
+import '../core/fit_words.dart';
+import '../core/theme.dart';
 import '../state/providers.dart';
 import 'messages.dart';
 
@@ -25,9 +28,13 @@ class LanguagePicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(languageProvider);
     return OutlinedButton.icon(
-      icon: const Icon(Icons.language),
-      label: Text('${tr('Limbă')} · ${UiMessages.names[current]}', textAlign: TextAlign.center),
-      style: OutlinedButton.styleFrom(minimumSize: const Size(56, 56)),
+      icon: const Icon(Symbols.language_rounded),
+      label: Text(UiMessages.names[current]!, semanticsLabel: '${tr('Limbă')} · ${UiMessages.names[current]}', textAlign: TextAlign.center),
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(56, 56),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 20, 8),
+        side: hairline(),
+      ),
       onPressed: () async {
         final chosen = await showModalBottomSheet<String>(
           context: context,
@@ -41,7 +48,7 @@ class LanguagePicker extends ConsumerWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 8),
-                    child: Text(tr('Alege limba'), style: Theme.of(context).textTheme.titleLarge),
+                    child: FitWords.text(tr('Alege limba'), style: Theme.of(context).textTheme.titleLarge),
                   ),
                   for (final entry in UiMessages.names.entries)
                     ListTile(
@@ -52,7 +59,7 @@ class LanguagePicker extends ConsumerWidget {
                         locale: UiMessages.localeFor(entry.key),
                         style: TextStyle(fontFamily: UiMessages.scriptFonts[entry.key]),
                       ),
-                      trailing: current == entry.key ? const Icon(Icons.check) : null,
+                      trailing: current == entry.key ? Icon(Symbols.check_rounded, color: AppColors.accentDark) : null,
                       onTap: () => Navigator.pop(context, entry.key),
                     ),
                 ],

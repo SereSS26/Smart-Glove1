@@ -4,6 +4,7 @@ import 'dart:ui' show Color;
 import '../l10n/messages.dart';
 import '../core/format.dart';
 import 'db/models.dart';
+import '../services/insight.dart';
 
 /// Forma medicamentului: cum se numește întreg, pe scurt și la plural.
 enum MedForm {
@@ -398,7 +399,7 @@ int? adherence({
 }
 
 /// Observație din date: tremorul în cele 2 ore după o doză față de restul timpului.
-String? afterDoseInsight(List<SampleRecord> samples, List<Intake> intakes) {
+Insight? afterDoseInsight(List<SampleRecord> samples, List<Intake> intakes) {
   final times = [
     for (final i in intakes)
       if (i.status == IntakeStatus.taken && i.at != null) i.at!.millisecondsSinceEpoch,
@@ -428,11 +429,17 @@ String? afterDoseInsight(List<SampleRecord> samples, List<Intake> intakes) {
     }
   }
   if (na < 60 || no < 60 || so == 0) return null;
-  final d = ((sa / na - so / no) / (so / no) * 100).round();
-  if (d.abs() < 5) return tr('În cele 2 ore după o doză, tremorul e cam la fel ca în rest.');
-  return d < 0
-      ? tr('În cele 2 ore după o doză, indicele e în medie cu {0} % mai mic.', [-d])
-      : tr('În cele 2 ore după o doză, indicele e în medie cu {0} % mai mare.', [d]);
+  final after = sa / na, rest = so / no;
+  final d = ((after - rest) / rest * 100).round();
+  return Insight(
+    d.abs() < 5
+        ? tr('În cele 2 ore după o doză, tremorul e cam la fel ca în rest.')
+        : d < 0
+        ? tr('În cele 2 ore după o doză, indicele e în medie cu {0} % mai mic.', [-d])
+        : tr('În cele 2 ore după o doză, indicele e în medie cu {0} % mai mare.', [d]),
+    reference: (tr('În restul timpului'), rest),
+    value: (tr('După doză'), after),
+  );
 }
 
 /// Ce notificare programată trebuie să existe. [weekday] = null înseamnă zilnic; [once] = o singură dată.

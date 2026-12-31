@@ -8,6 +8,7 @@ import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/clinic_repository.dart';
+import '../../services/feedback.dart';
 import '../../state/clinic_providers.dart';
 import '../../ui/ui.dart';
 import '../settings/account_widgets.dart';
@@ -68,15 +69,12 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
     final validIds = patients.map((p) => p.id).toSet();
     final validCount = _chosen.intersection(validIds).length;
     final allChosen = patients.isNotEmpty && validCount == patients.length;
-    Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: SectionLabel(t));
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 14, AppSizes.pagePadding, 24),
+    Widget label(String t) => Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: SectionLabel(t));
+    return AppPage(
+      title: tr(S.tabReports),
+      subtitle: tr('Un fișier pentru fiecare pacient, trimis din telefon (e-mail, WhatsApp, Drive).'),
+      showBack: false,
       children: [
-        PageTitle(tr(S.tabReports)),
-        Text(
-          tr('Un fișier pentru fiecare pacient, trimis din telefon (e-mail, WhatsApp, Drive).'),
-          style: TextStyle(fontSize: 15, color: AppColors.textMuted),
-        ),
         label(tr('Pacienții')),
         if (asyncPatients.isLoading && patients.isEmpty)
           const SkeletonCard(lines: 4)
@@ -166,13 +164,20 @@ class _CheckRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MergeSemantics(
+    void toggle() {
+      Haptics.selection();
+      onChanged(!value);
+    }
+
+    return Semantics(
+      container: true,
+      checked: value,
       child: InkWell(
-        onTap: () => onChanged(!value),
+        onTap: toggle,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 60),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(14, 6, 8, 6),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 6, 14, 6),
             child: Row(
               children: [
                 if (leading != null) ...[leading!, const SizedBox(width: 12)],
@@ -181,12 +186,18 @@ class _CheckRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                      if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                      Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                      if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                     ],
                   ),
                 ),
-                Checkbox(value: value, onChanged: (v) => onChanged(v ?? false)),
+                const SizedBox(width: 8),
+                Icon(
+                  value ? Symbols.check_circle_rounded : Symbols.radio_button_unchecked_rounded,
+                  size: 28,
+                  fill: 1,
+                  color: value ? AppColors.accent : AppColors.mutedDot,
+                ),
               ],
             ),
           ),

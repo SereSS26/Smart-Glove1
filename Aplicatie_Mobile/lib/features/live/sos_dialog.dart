@@ -109,7 +109,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
       backgroundColor: AppColors.surface,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+      shape: smooth(24),
       title: Row(
         children: [
           Container(
@@ -156,10 +156,9 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
+              decoration: ShapeDecoration(
                 color: AppColors.surfaceRaised,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: AppColors.cardBorder),
+                shape: smooth(14, side: BorderSide(color: AppColors.cardBorder)),
               ),
               child: Row(
                 children: [
@@ -192,7 +191,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
                 foregroundColor: AppColors.okBg,
                 minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: smooth(16),
               ),
               icon: const Icon(Symbols.check_circle_rounded),
               label: _label(tr('Sunt bine')),
@@ -205,7 +204,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
                 side: BorderSide(color: AppColors.bad),
                 minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                shape: smooth(16),
               ),
               icon: const Icon(Symbols.sos_rounded),
               label: _label(tr('Trimite alertă de ajutor')),

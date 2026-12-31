@@ -20,7 +20,7 @@ class DoseCurveCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    final muted = TextStyle(fontSize: 14, height: 1.35, color: AppColors.textMuted);
+    final muted = TextStyle(fontSize: 15, height: 1.35, color: AppColors.textMuted);
     final rise = curve.rise;
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -33,8 +33,9 @@ class DoseCurveCard extends StatelessWidget {
           IndexBarChart(
             height: 148,
             bars: [
-              BarDatum('-1', curve.before?.mean),
-              for (final (h, hour) in curve.hours.indexed) BarDatum('$h', hour?.mean, highlight: rise != null && h >= rise, dose: h == 0),
+              BarDatum('-1', curve.before?.mean, detail: '-1 h'),
+              for (final (h, hour) in curve.hours.indexed)
+                BarDatum('$h', hour?.mean, highlight: rise != null && h >= rise, dose: h == 0, detail: '+$h h'),
             ],
             semanticsLabel: [
               if (curve.before case final before?) tr('Înainte de doză: {0}', [before.mean.round()]),

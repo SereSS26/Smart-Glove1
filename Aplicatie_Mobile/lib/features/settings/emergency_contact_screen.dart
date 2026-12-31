@@ -146,46 +146,34 @@ class _EmergencyContactScreenState extends ConsumerState<EmergencyContactScreen>
     return UnsavedGuard(
       changed: _changed,
       child: Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 680),
-              child: ListView(
-                keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-                children: [
-                  BackHeader(title: tr('Contact de urgență')),
-                  const SizedBox(height: 12),
-                  const EmergencyContactHint(),
-                  EmergencyContactForm(
-                    initial: _saved,
-                    saveLabel: tr('Salvează contactul'),
-                    onChanged: (contact) => setState(() => _draft = contact),
-                    onSave: (contact) => _close(contact, tr('Contactul de urgență a fost salvat.')),
-                  ),
-                  const SizedBox(height: 10),
-                  OutlineBigButton(
-                    icon: Symbols.sos_rounded,
-                    title: tr('Vezi cum arată alerta'),
-                    centered: true,
-                    onPressed: () => showSosCheckDialog(context, contact: _draft, patientName: ref.read(authProvider)?.name),
-                  ),
-                  if (_saved != null) ...[
-                    const SizedBox(height: 20),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size.fromHeight(AppSizes.touchTarget),
-                        foregroundColor: AppColors.badFg,
-                      ),
-                      onPressed: _delete,
-                      icon: const Icon(Symbols.delete_rounded),
-                      label: Text(tr('Șterge contactul')),
-                    ),
-                  ],
-                ],
-              ),
+        body: AppPage(
+          title: tr('Contact de urgență'),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [
+            const EmergencyContactHint(),
+            EmergencyContactForm(
+              initial: _saved,
+              saveLabel: tr('Salvează contactul'),
+              onChanged: (contact) => setState(() => _draft = contact),
+              onSave: (contact) => _close(contact, tr('Contactul de urgență a fost salvat.')),
             ),
-          ),
+            const SizedBox(height: 10),
+            OutlineBigButton(
+              icon: Symbols.sos_rounded,
+              title: tr('Vezi cum arată alerta'),
+              centered: true,
+              onPressed: () => showSosCheckDialog(context, contact: _draft, patientName: ref.read(authProvider)?.name),
+            ),
+            if (_saved != null) ...[
+              const SizedBox(height: 20),
+              TextButton.icon(
+                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget), foregroundColor: AppColors.badFg),
+                onPressed: _delete,
+                icon: const Icon(Symbols.delete_rounded),
+                label: Text(tr('Șterge contactul')),
+              ),
+            ],
+          ],
         ),
       ),
     );

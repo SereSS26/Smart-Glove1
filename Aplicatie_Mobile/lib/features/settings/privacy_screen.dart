@@ -66,62 +66,53 @@ class PrivacyScreen extends ConsumerWidget {
       ),
     ];
     return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 680),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
+      body: AppPage(
+        title: tr('Datele mele'),
+        children: [
+          if (ref.watch(authProvider)?.isPatient ?? false) ...[
+            SettingsGroup(
               children: [
-                BackHeader(title: tr('Datele mele')),
-                const SizedBox(height: 16),
-                if (ref.watch(authProvider)?.isPatient ?? false) ...[
-                  SettingsGroup(
-                    children: [
-                      if (ref.watch(voiceApiProvider) != null)
-                        SwitchRow(
-                          title: tr('Analiza vocii pe server'),
-                          subtitle: tr('Oprită: telefonul analizează singur vocea.'),
-                          value: ref.watch(voiceUploadConsentProvider) ?? false,
-                          onChanged: (v) => ref.read(voiceUploadConsentProvider.notifier).set(v),
-                        ),
-                      SwitchRow(
-                        title: tr('Dictarea pentru asistent'),
-                        subtitle: tr('Vocea devine text prin serviciul telefonului. Oprită: scrii sau apeși.'),
-                        value: ref.watch(dictationConsentProvider) ?? false,
-                        onChanged: (v) => ref.read(dictationConsentProvider.notifier).set(v),
-                      ),
-                    ],
+                if (ref.watch(voiceApiProvider) != null)
+                  SwitchRow(
+                    title: tr('Analiza vocii pe server'),
+                    subtitle: tr('Oprită: telefonul analizează singur vocea.'),
+                    value: ref.watch(voiceUploadConsentProvider) ?? false,
+                    onChanged: (v) => ref.read(voiceUploadConsentProvider.notifier).set(v),
                   ),
-                  const SizedBox(height: 14),
-                ],
-                for (final (icon, title, body) in sections) ...[
-                  AppCard(
-                    padding: const EdgeInsets.all(18),
-                    child: Row(
+                SwitchRow(
+                  title: tr('Dictarea pentru asistent'),
+                  subtitle: tr('Vocea devine text prin serviciul telefonului. Oprită: scrii sau apeși.'),
+                  value: ref.watch(dictationConsentProvider) ?? false,
+                  onChanged: (v) => ref.read(dictationConsentProvider.notifier).set(v),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+          ],
+          for (final (icon, title, body) in sections) ...[
+            AppCard(
+              padding: const EdgeInsets.all(18),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(icon, size: 28, color: AppColors.accentDark),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Icon(icon, size: 28, color: AppColors.accentDark),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              FitWords.text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.25)),
-                              const SizedBox(height: 6),
-                              FitWords.text(body, style: const TextStyle(fontSize: 17, height: 1.4)),
-                            ],
-                          ),
-                        ),
+                        FitWords.text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.25)),
+                        const SizedBox(height: 6),
+                        FitWords.text(body, style: const TextStyle(fontSize: 17, height: 1.4)),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 12),
                 ],
-              ],
+              ),
             ),
-          ),
-        ),
+            const SizedBox(height: 12),
+          ],
+        ],
       ),
     );
   }

@@ -209,8 +209,16 @@ abstract final class PdfInk {
   static final modBg = _of(_paper.modBg);
   static final badBg = _of(_paper.badBg);
   static final mod = _of(_paper.mod);
-  static const blue = PdfColor.fromInt(0xFF2F6DB5);
-  static const adherence = PdfColor.fromInt(0xFFD9C4CF);
+
+  // Aceleași culori ca pe ecran: tremorul roșu, degetele turcoaz și albastru, vocea indigo, spirala violet.
+  static final tremor = _of(_paper.healthRed);
+  static final thumb = _of(_paper.healthTeal);
+  static final indexFinger = accent;
+  static final voice = _of(_paper.healthIndigo);
+  static final spiral = _of(_paper.healthPurple);
+
+  /// Barele de sub linia tremorului: palide, ca linia să se vadă.
+  static const adherence = PdfColor.fromInt(0xFFBFD9F5);
 }
 
 class _PdfReport {
@@ -365,34 +373,34 @@ class _PdfReport {
           days: days,
           bands: true,
           threshold: r.record.patient.threshold,
-          lines: [(tr('Tremor'), PdfInk.accent, (d) => d.tremor)],
+          lines: [(tr('Tremor'), PdfInk.tremor, (d) => d.tremor)],
         ),
       if (has((d) => d.adherence) && has((d) => d.tremor))
         PdfSeriesChart(
           title: tr('Medicamente și tremor'),
           days: days,
           bars: (tr('Doze luate, %'), PdfInk.adherence, (d) => d.adherence),
-          lines: [(tr('Tremor'), PdfInk.accent, (d) => d.tremor)],
+          lines: [(tr('Tremor'), PdfInk.tremor, (d) => d.tremor)],
         ),
       if (r.curve.hasChart) PdfDoseCurve(r.curve),
       if (has((d) => d.thumb) || has((d) => d.indexFinger))
         PdfSeriesChart(
           title: tr('Cât au stat îndoite degetele, în medie, %'),
           days: days,
-          lines: [(tr('Deget mare'), PdfInk.accent, (d) => d.thumb), (tr('Arătător'), PdfInk.blue, (d) => d.indexFinger)],
+          lines: [(tr('Deget mare'), PdfInk.thumb, (d) => d.thumb), (tr('Arătător'), PdfInk.indexFinger, (d) => d.indexFinger)],
         ),
       if (has((d) => d.spiral) || has((d) => d.voice))
         PdfSeriesChart(
           title: tr('Spirala și vocea (0–100, mai puțin e mai bine)'),
           days: days,
-          lines: [(tr('Spirală'), PdfInk.accent, (d) => d.spiral), (tr('Voce'), PdfInk.blue, (d) => d.voice)],
+          lines: [(tr('Spirală'), PdfInk.spiral, (d) => d.spiral), (tr('Voce'), PdfInk.voice, (d) => d.voice)],
         ),
       if (has((d) => d.tapping))
         PdfSeriesChart(
           title: tr('Viteza la tapping, atingeri pe secundă (mai mult e mai bine)'),
           days: days,
           max: 6,
-          lines: [(tr('Tapping'), PdfInk.accent, (d) => d.tapping)],
+          lines: [(tr('Tapping'), PdfInk.thumb, (d) => d.tapping)],
         ),
     ];
     return [
@@ -422,8 +430,8 @@ class _PdfReport {
     final m = r.motor;
     final parts = [
       (tr('Bine (ON)'), m.onCount, PdfInk.ok),
-      (tr('Rigid / Tremor (OFF)'), m.offCount, PdfInk.alert),
-      (tr('Mișcări involuntare'), m.dyskinesiaCount, PdfInk.mod),
+      (tr('Rigid / Tremor (OFF)'), m.offCount, PdfInk.mod),
+      (tr('Mișcări involuntare'), m.dyskinesiaCount, PdfInk.spiral),
     ];
     return pw.Column(
       crossAxisAlignment: pw.CrossAxisAlignment.start,

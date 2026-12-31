@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../l10n/messages.dart';
 import '../../core/fit_words.dart';
 import '../../core/strings.dart';
-import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../ui/ui.dart';
 
 /// Pagină simplă de text: antet + secțiuni cu titlu și paragrafe.
 class _TextPage extends StatelessWidget {
@@ -16,27 +16,23 @@ class _TextPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
-          children: [
-            BackHeader(title: title),
-            const SizedBox(height: 16),
-            for (final (heading, body) in sections) ...[
-              AppCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FitWords.text(heading, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    FitWords.text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
-                  ],
-                ),
+      body: AppPage(
+        title: title,
+        children: [
+          for (final (heading, body) in sections) ...[
+            AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FitWords.text(heading, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 6),
+                  FitWords.text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
+                ],
               ),
-              const SizedBox(height: 12),
-            ],
+            ),
+            const SizedBox(height: 12),
           ],
-        ),
+        ],
       ),
     );
   }

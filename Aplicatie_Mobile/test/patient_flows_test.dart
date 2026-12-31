@@ -75,7 +75,7 @@ void main() {
     expect(find.text(FakeAuth.patient.code!), findsOneWidget);
     await tester.tap(find.byType(GradientButton).last);
     await settle(tester);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(AppTabBar), findsOneWidget);
     expect(container(tester).read(settingsProvider).onboardingDone, isTrue);
   });
 

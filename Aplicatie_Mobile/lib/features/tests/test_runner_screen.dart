@@ -317,7 +317,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                     liveRegion: true,
                     child: Container(
                       padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(color: AppColors.warningBg, borderRadius: BorderRadius.circular(16)),
+                      decoration: ShapeDecoration(color: AppColors.warningBg, shape: smooth(16)),
                       child: Text(
                         problem,
                         style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.warningFg),
@@ -347,10 +347,10 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 124,
-                height: 124,
-                decoration: BoxDecoration(color: AppColors.accentSoft, shape: BoxShape.circle),
-                child: Icon(testIcon(_kind), size: 64, color: AppColors.accentDark),
+                width: 156,
+                height: 156,
+                decoration: BoxDecoration(color: testTint(_kind).soft, shape: BoxShape.circle),
+                child: Icon(testIcon(_kind), size: 80, fill: 1, color: testTint(_kind).fg),
               ),
               const SizedBox(height: 12),
               Wrap(
@@ -373,7 +373,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
             excludeSemantics: true,
             child: Text(
               '$_count',
-              style: TextStyle(fontSize: 120, fontWeight: FontWeight.w800, color: AppColors.accent),
+              style: TextStyle(fontSize: 140, height: 1, fontWeight: FontWeight.w800, letterSpacing: -4, color: testTint(_kind).fg),
             ),
           ),
         );
@@ -406,7 +406,12 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                 style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
               ),
             ] else ...[
-              CountdownRing(fraction: 1 - _elapsed / _kind.seconds, label: '$left', caption: tr('secunde rămase')),
+              CountdownRing(
+                fraction: 1 - _elapsed / _kind.seconds,
+                label: '$left',
+                caption: secondsLeftCaption(left),
+                color: testTint(_kind).color,
+              ),
               const SizedBox(height: 14),
               if (_kind.isTremor && p != null)
                 SeverityChip(Severity.fromIndex(p.tremorIndex), prefix: tr('acum: indice {0}', [p.tremorIndex]))
@@ -440,8 +445,8 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         return [
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.recording,
-              side: BorderSide(color: AppColors.recordingBorder, width: 2),
+              foregroundColor: AppColors.badFg,
+              side: BorderSide(color: AppColors.recordingBorder, width: 1.5),
               minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
             ),
             onPressed: _stopEarly,
@@ -465,10 +470,9 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
 
   Widget _chip(IconData icon, String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-    decoration: BoxDecoration(
+    decoration: ShapeDecoration(
       color: AppColors.surface,
-      borderRadius: BorderRadius.circular(999),
-      border: Border.all(color: AppColors.border),
+      shape: StadiumBorder(side: BorderSide(color: AppColors.border)),
     ),
     child: Row(
       mainAxisSize: MainAxisSize.min,
@@ -502,8 +506,8 @@ class _StepResult extends StatelessWidget {
       return Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TremorRing(index: v, threshold: threshold, size: 150),
-          const SizedBox(height: 12),
+          HeroHand(index: v, threshold: threshold, fingers: const [null, null], height: 200),
+          const SizedBox(height: 16),
           SeverityChip(Severity.fromIndex(v)),
           const SizedBox(height: 8),
           Text(
@@ -517,11 +521,14 @@ class _StepResult extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          Fmt.decimal(t.rate),
-          style: const TextStyle(fontSize: 72, fontWeight: FontWeight.w800, height: 1, fontFeatures: tabular),
+        HeroRing(
+          // Vârful obișnuit, pentru scară: 6 atingeri pe secundă.
+          fraction: t.rate / 6,
+          value: Fmt.decimal(t.rate),
+          caption: tr('atingeri pe secundă'),
+          icon: testIcon(k),
+          color: AppColors.healthTeal,
         ),
-        Text(tr('atingeri pe secundă'), style: TextStyle(fontSize: 18, color: AppColors.textMuted)),
         const SizedBox(height: 12),
         Text(
           tr('{0} atingeri · {1}', [t.taps, t.rhythmLabel]),

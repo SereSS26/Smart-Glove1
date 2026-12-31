@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/fit_words.dart';
 
@@ -33,6 +34,15 @@ void main() {
     final box = await pumpText(tester, 'Înregistrarea e bună', 400);
     expect(box.scale, 1);
     expect(box.size.height, tester.getSize(find.byType(Text)).height);
+  });
+
+  testWidgets('numărul nu se desparte de „%”', (tester) async {
+    final box = await pumpText(tester, 'Cu 33 % mai mare', 130);
+    final paragraph = box.child! as RenderParagraph;
+    final sign = paragraph.text.toPlainText().indexOf('%');
+    double lineOf(int at) => paragraph.getBoxesForSelection(TextSelection(baseOffset: at, extentOffset: at + 1)).single.top;
+    expect(box.size.height, greaterThan(80), reason: 'textul trece pe mai multe rânduri');
+    expect(lineOf(sign), lineOf(sign - 2));
   });
 
   testWidgets('chineza, fără spații, trece pe rândul următor în loc să se micșoreze', (tester) async {

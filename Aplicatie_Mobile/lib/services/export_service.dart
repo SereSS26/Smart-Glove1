@@ -109,13 +109,13 @@ abstract final class ExportService {
           if (aiReport != null) ...[pw.SizedBox(height: 12), aiReportBox(aiReport)],
           if (samples.length >= 2) ...[
             title('${tr(S.indexOverTime)} (0–100)'),
-            _chart(samples, s.duration, [(tr('Tremor'), PdfInk.accent, (x) => x.index.toDouble())]),
+            _chart(samples, s.duration, [(tr('Tremor'), PdfInk.tremor, (x) => x.index.toDouble())]),
           ],
           if (samples.where((x) => x.fingers.any((f) => f != null)).length >= 2) ...[
             title(tr('Îndoirea degetelor, %')),
             _chart(samples, s.duration, [
-              (tr('Deget mare'), PdfInk.accent, (x) => x.fingers.elementAtOrNull(0)?.toDouble()),
-              (tr('Arătător'), PdfInk.blue, (x) => x.fingers.elementAtOrNull(1)?.toDouble()),
+              (tr('Deget mare'), PdfInk.thumb, (x) => x.fingers.elementAtOrNull(0)?.toDouble()),
+              (tr('Arătător'), PdfInk.indexFinger, (x) => x.fingers.elementAtOrNull(1)?.toDouble()),
             ]),
           ],
           if (s.note.isNotEmpty) ...[title(tr(S.note)), pw.Text(s.note, style: const pw.TextStyle(fontSize: 12))],

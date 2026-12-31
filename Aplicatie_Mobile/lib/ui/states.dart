@@ -48,7 +48,7 @@ class _SkeletonCardState extends State<SkeletonCard> with SingleTickerProviderSt
                   widthFactor: i == 0 ? 0.5 : (i.isOdd ? 0.95 : 0.75),
                   child: Container(
                     height: i == 0 ? 20 : 14,
-                    decoration: BoxDecoration(color: AppColors.track, borderRadius: BorderRadius.circular(7)),
+                    decoration: ShapeDecoration(color: AppColors.track, shape: smooth(7)),
                   ),
                 ),
               ],

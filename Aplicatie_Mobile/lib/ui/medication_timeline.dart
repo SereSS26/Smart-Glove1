@@ -9,6 +9,8 @@ import '../data/db/models.dart';
 import '../data/medications.dart';
 import '../data/motor_state.dart';
 import '../l10n/messages.dart';
+import 'chart_touch.dart';
+import 'motor_states_card.dart';
 
 /// Punct de stare motorie proiectat pe axa orelor zilei (06:00–22:00).
 class TimelineStateMarker {
@@ -128,31 +130,39 @@ class MedicationTimelineCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final painter = _TimelinePainter(data: data);
     final content = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FitWords.text(tr('Corelație zilnică (06:00–22:00)'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        FitWords.text(tr('Corelație zilnică (06:00–22:00)'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
         const SizedBox(height: 10),
-        SizedBox(
+        ChartTouch(
+          semanticsLabel: tr('Grafic zilnic corelație medicație, tremor și stare ON/OFF'),
           height: 168,
-          child: Semantics(
-            label: tr('Grafic zilnic corelație medicație, tremor și stare ON/OFF'),
-            child: CustomPaint(
-              painter: _TimelinePainter(data: data),
-              size: Size.infinite,
-            ),
-          ),
+          color: AppColors.healthRed,
+          painter: painter,
+          points: (size) => [
+            for (final h in data.hourlyTremor.keys.toList()..sort())
+              ChartPoint(
+                Offset(painter.x(h.toDouble(), size), painter.y(data.hourlyTremor[h]!, size)),
+                '${data.hourlyTremor[h]!.round()}',
+                ['${h.toString().padLeft(2, '0')}:00', if (data.doseHours.any((dose) => dose.floor() == h)) tr('Doză luată')].join(' · '),
+              ),
+          ],
         ),
         const SizedBox(height: 10),
         Wrap(
           spacing: 14,
           runSpacing: 6,
           children: [
-            _LegendDot(color: AppColors.accent, label: tr('Tremor')),
+            _LegendDot(color: AppColors.healthRed, label: tr('Tremor')),
             _LegendLine(color: AppColors.accentDark, label: tr('Doză luată')),
-            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.on)) _LegendDot(color: AppColors.ok, label: tr('ON')),
-            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.off)) _LegendDot(color: AppColors.bad, label: tr('OFF')),
-            if (data.stateMarkers.any((m) => m.kind == MotorStateKind.dyskinesia)) _LegendDot(color: AppColors.mod, label: tr('Mișcări')),
+            for (final (kind, label) in [
+              (MotorStateKind.on, tr('ON')),
+              (MotorStateKind.off, tr('OFF')),
+              (MotorStateKind.dyskinesia, tr('Mișcări')),
+            ])
+              if (data.stateMarkers.any((m) => m.kind == kind)) _LegendDot(color: motorStateColor(kind), label: label),
           ],
         ),
         if (data.insight != null) ...[
@@ -207,7 +217,7 @@ class _LegendLine extends StatelessWidget {
       Container(
         width: 3,
         height: 11,
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(2)),
+        decoration: ShapeDecoration(color: color, shape: smooth(2)),
       ),
       const SizedBox(width: 5),
       Flexible(
@@ -225,32 +235,26 @@ class _TimelinePainter extends CustomPainter {
 
   final DailyCorrelationData data;
 
+  static const leftPad = 28.0, rightPad = 10.0, topPad = 12.0, bottomPad = 32.0;
+
+  double x(double hour, Size size) {
+    const start = DailyCorrelationData.startHour, end = DailyCorrelationData.endHour;
+    return leftPad + ((hour - start) / (end - start)).clamp(0.0, 1.0) * (size.width - leftPad - rightPad);
+  }
+
+  double y(double v, Size size) => topPad + (size.height - topPad - bottomPad) * (1 - v.clamp(0.0, 100.0) / 100);
+
   @override
   void paint(Canvas canvas, Size size) {
-    const leftPad = 28.0;
-    const rightPad = 10.0;
-    const topPad = 12.0;
-    const bottomPad = 32.0;
-
-    final chartW = math.max(10.0, size.width - leftPad - rightPad);
-    final chartH = math.max(10.0, size.height - topPad - bottomPad);
-    final chartRight = leftPad + chartW;
-    final chartBottom = topPad + chartH;
-
-    double xForHour(double hour) {
-      final frac = ((hour - DailyCorrelationData.startHour) / (DailyCorrelationData.endHour - DailyCorrelationData.startHour)).clamp(
-        0.0,
-        1.0,
-      );
-      return leftPad + frac * chartW;
-    }
-
-    double yForVal(double v) => topPad + chartH * (1 - (v.clamp(0.0, 100.0) / 100.0));
+    final chartRight = size.width - rightPad;
+    final chartBottom = size.height - bottomPad;
+    double xForHour(double hour) => x(hour, size);
+    double yForVal(double v) => y(v, size);
 
     // Linii de ghidaj orizontale (0, 50, 100)
     final gridPaint = Paint()
       ..color = AppColors.divider
-      ..strokeWidth = 1;
+      ..strokeWidth = 0.7;
     for (final v in [0.0, 50.0, 100.0]) {
       final y = yForVal(v);
       canvas.drawLine(Offset(leftPad, y), Offset(chartRight, y), gridPaint);
@@ -308,22 +312,22 @@ class _TimelinePainter extends CustomPainter {
             ..shader = LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [AppColors.accent.withValues(alpha: 0.26), AppColors.accent.withValues(alpha: 0.02)],
+              colors: [AppColors.healthRed.withValues(alpha: 0.22), AppColors.healthRed.withValues(alpha: 0.02)],
             ).createShader(Rect.fromLTRB(leftPad, topPad, chartRight, chartBottom)),
         );
         canvas.drawPath(
           linePath,
           Paint()
-            ..color = AppColors.accent
+            ..color = AppColors.healthRed
             ..style = PaintingStyle.stroke
             ..strokeWidth = 2.6
             ..strokeCap = StrokeCap.round
             ..strokeJoin = StrokeJoin.round,
         );
       }
-      final dotFill = Paint()..color = AppColors.accent;
+      final dotFill = Paint()..color = AppColors.healthRed;
       final dotStroke = Paint()
-        ..color = Colors.white
+        ..color = AppColors.surface
         ..style = PaintingStyle.stroke
         ..strokeWidth = 1.6;
       for (final p in pts) {
@@ -336,12 +340,7 @@ class _TimelinePainter extends CustomPainter {
     final markerY = chartBottom + 8;
     for (final m in data.stateMarkers) {
       final x = xForHour(m.hour);
-      final color = switch (m.kind) {
-        MotorStateKind.on => AppColors.ok,
-        MotorStateKind.off => AppColors.bad,
-        MotorStateKind.dyskinesia => AppColors.mod,
-      };
-      canvas.drawCircle(Offset(x, markerY), 4.2, Paint()..color = color);
+      canvas.drawCircle(Offset(x, markerY), 4.2, Paint()..color = motorStateColor(m.kind));
     }
 
     // Etichete orare (06, 10, 14, 18, 22)

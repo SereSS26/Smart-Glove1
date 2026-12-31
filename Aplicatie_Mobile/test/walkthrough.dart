@@ -7,6 +7,7 @@ import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:manusa_app/auth/auth.dart';
 import 'package:manusa_app/auth/doctor_verification.dart';
 import 'package:manusa_app/auth/password_recovery.dart';
@@ -31,6 +32,7 @@ import 'package:manusa_app/features/connect/connect_screen.dart';
 import 'package:manusa_app/features/consultation/consultation_screen.dart';
 import 'package:manusa_app/features/doctor/add_patient_screen.dart';
 import 'package:manusa_app/features/doctor/patient_detail_screen.dart';
+import 'package:manusa_app/features/history/charts.dart';
 import 'package:manusa_app/features/history/history_screen.dart';
 import 'package:manusa_app/features/history/session_detail_screen.dart';
 import 'package:manusa_app/features/live/sos_dialog.dart';
@@ -117,7 +119,7 @@ class Walkthrough {
   ProviderContainer get _container => ProviderScope.containerOf(_context);
 
   Future<void> _tab(int index, String name) async {
-    await tester.tap(find.byType(NavigationDestination).at(index));
+    await tester.tap(find.byKey(ValueKey('fila $index')));
     await settle(tester);
     await visit(name);
   }
@@ -162,15 +164,17 @@ class Walkthrough {
     await settle(tester, times: 5);
   }
 
-  /// Apasă, după ce derulează până la buton: listele construiesc doar ce e aproape de ecran.
-  Future<void> _tap(Finder finder) async {
-    for (var i = 0; i < 40 && finder.evaluate().isEmpty; i++) {
+  /// Apasă pe primul element găsit, după ce derulează până la el: listele construiesc doar ce e aproape de ecran.
+  Future<void> _tap(Finder matches) async {
+    for (var i = 0; i < 40 && matches.evaluate().isEmpty; i++) {
       for (final position in scrollPositions()) {
         position.jumpTo(min(position.pixels + 200, position.maxScrollExtent));
       }
       await tester.pump(const Duration(milliseconds: 50));
     }
-    await tester.ensureVisible(finder);
+    final finder = matches.first;
+    // Ca un om: derulează doar dacă nu se vede deja.
+    if (finder.hitTestable().evaluate().isEmpty) await tester.ensureVisible(finder);
     await tester.pump(const Duration(milliseconds: 400));
     await tester.tap(finder);
     await settle(tester);
@@ -256,6 +260,18 @@ class Walkthrough {
     await _app(prefs: _patient, database: db);
     await visit('pacient_01_live');
     await _tab(1, 'pacient_02_istoric');
+    // Un grafic atins arată valoarea zilei; eticheta dispare singură.
+    final chart = find.byType(IndexBarChart);
+    await tester.ensureVisible(chart);
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.tapAt(tester.getRect(chart).centerLeft + const Offset(60, 0));
+    await settle(tester, times: 3);
+    await visit('pacient_02_istoric_atins');
+    await tester.pump(const Duration(seconds: 5));
+    await _tap(find.byIcon(Symbols.lightbulb_rounded));
+    await visit('pacient_02_observatii');
+    _navigator.popUntil((route) => route.isFirst);
+    await settle(tester, times: 5);
     await _tab(2, 'pacient_03_notificari');
     await _tab(3, 'pacient_04_setari');
 
@@ -555,9 +571,9 @@ class Walkthrough {
       'medic_05_pacient',
       PatientDetailScreen(patient: maria),
       then: () async {
-        await _tap(find.text(tr('Sesiuni')).first);
+        await _tap(find.text(tr('Sesiuni')));
         await visit('medic_06_pacient_sesiuni');
-        await _tap(find.text(tr('Medicație')).first);
+        await _tap(find.text(tr('Medicație')));
         await visit('medic_07_pacient_medicatie');
       },
     );
@@ -571,8 +587,8 @@ class Walkthrough {
       'medic_08_pacient_fara_manusa',
       const PatientDetailScreen(patient: FakePhoneOnlyClinic.patient),
       then: () async {
-        await _tap(find.text(tr('Sesiuni')).first);
-        await _tap(find.text(TestKind.voice.title).first);
+        await _tap(find.text(tr('Sesiuni')));
+        await _tap(find.text(TestKind.voice.title));
         await visit('medic_09_rezultatul_unui_test');
         _navigator.pop();
         await settle(tester);

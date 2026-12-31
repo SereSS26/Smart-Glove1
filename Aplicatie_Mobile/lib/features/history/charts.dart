@@ -1,20 +1,27 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/messages.dart';
 import '../../core/theme.dart';
+import '../../ui/chart_touch.dart';
 
 /// O bară din graficul Istoric; [value] null = nicio sesiune în acea zi/oră.
 class BarDatum {
-  const BarDatum(this.label, this.value, {this.highlight = false, this.dose = false});
+  const BarDatum(this.label, this.value, {this.highlight = false, this.dose = false, this.detail});
   final String label;
   final double? value;
   final bool highlight;
 
   /// O doză luată în acel interval: o mică pastilă sub bară.
   final bool dose;
+
+  /// Ziua sau ora întreagă, pentru eticheta care apare la atingere; implicit [label].
+  final String? detail;
 }
 
-/// Grafic cu bare (0–100) și, unde are rost, linia punctată a pragului de alertă.
+/// Grafic cu bare (0–100), în culoarea treptei de tremor, și linia punctată a pragului de alertă.
+/// Atins, arată valoarea exactă a unei zile sau a unei ore.
 class IndexBarChart extends StatelessWidget {
   const IndexBarChart({super.key, required this.bars, this.threshold, required this.semanticsLabel, this.height = 184});
 
@@ -25,14 +32,16 @@ class IndexBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Semantics(
-      label: semanticsLabel,
-      excludeSemantics: true,
-      child: SizedBox(
-        height: height,
-        width: double.infinity,
-        child: CustomPaint(painter: _BarPainter(bars, threshold)),
-      ),
+    final painter = _BarPainter(bars, threshold);
+    return ChartTouch(
+      semanticsLabel: semanticsLabel,
+      height: height,
+      color: AppColors.text,
+      painter: painter,
+      points: (size) => [
+        for (final (i, b) in bars.indexed)
+          ChartPoint(painter.top(i, size), b.value == null ? null : '${b.value!.round()}', b.detail ?? b.label),
+      ],
     );
   }
 }
@@ -43,9 +52,17 @@ class _BarPainter extends CustomPainter {
   final List<BarDatum> bars;
   final int? threshold;
 
-  static const _left = 34.0;
+  static const _left = 30.0;
   static const _top = 20.0;
   static const _bottomPad = 34.0;
+
+  double _y(double v, Size size) => size.height - _bottomPad - (v.clamp(0, 100) / 100) * (size.height - _bottomPad - _top);
+
+  /// Vârful barei [i].
+  Offset top(int i, Size size) {
+    final slot = (size.width - _left) / bars.length;
+    return Offset(_left + slot * i + slot / 2, _y(bars[i].value ?? 0, size));
+  }
 
   /// Scrie [s] și întoarce cât loc ocupă.
   double _text(Canvas c, String s, Offset at, {double size = 14, Color? color, bool bold = false, TextAlign align = TextAlign.center}) {
@@ -74,12 +91,11 @@ class _BarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final bottom = size.height - _bottomPad;
-    final plotW = size.width - _left;
-    double y(double v) => bottom - (v.clamp(0, 100) / 100) * (bottom - _top);
+    double y(double v) => _y(v, size);
 
     final grid = Paint()
-      ..color = AppColors.track
-      ..strokeWidth = 1;
+      ..color = AppColors.border
+      ..strokeWidth = 0.7;
     // Pe un grafic scund, liniile 20 și 40 s-ar înghesui; rămân 40 și 80.
     for (final v in [if (bottom - _top >= 100) 20, 40, 80]) {
       canvas.drawLine(Offset(_left, y(v.toDouble())), Offset(size.width, y(v.toDouble())), grid);
@@ -91,10 +107,11 @@ class _BarPainter extends CustomPainter {
     if (threshold case final threshold?) {
       final dash = Paint()
         ..color = AppColors.recording
-        ..strokeWidth = 1.5;
+        ..strokeWidth = 1.4
+        ..strokeCap = StrokeCap.round;
       void dashes(double from, double to, double y) {
-        for (var x = from; x < to; x += 10) {
-          canvas.drawLine(Offset(x, y), Offset((x + 5).clamp(0, to), y), dash);
+        for (var x = from; x < to; x += 8) {
+          canvas.drawLine(Offset(x, y), Offset((x + 3).clamp(0, to), y), dash);
         }
       }
 
@@ -105,7 +122,7 @@ class _BarPainter extends CustomPainter {
         tr('prag {0}', [threshold]),
         Offset(size.width, top),
         size: 13,
-        color: AppColors.recording,
+        color: AppColors.badFg,
         bold: true,
         align: TextAlign.right,
       );
@@ -113,12 +130,10 @@ class _BarPainter extends CustomPainter {
     }
 
     if (bars.isEmpty) return;
-    final slot = plotW / bars.length;
-    final barW = (slot * 0.6).clamp(6.0, 28.0);
-    const labelEvery = 1; // etichetele vin deja rărite (ore din 3 în 3, zile din 5 în 5)
+    final barW = ((size.width - _left) / bars.length * 0.5).clamp(6.0, 22.0);
     for (var i = 0; i < bars.length; i++) {
       final b = bars[i];
-      final cx = _left + slot * i + slot / 2;
+      final cx = top(i, size).dx;
       if (b.value == null) {
         canvas.drawLine(
           Offset(cx - barW / 3, bottom - 4),
@@ -129,18 +144,25 @@ class _BarPainter extends CustomPainter {
             ..strokeCap = StrokeCap.round,
         );
       } else {
-        final rect = RRect.fromRectAndRadius(Rect.fromLTRB(cx - barW / 2, y(b.value!), cx + barW / 2, bottom), const Radius.circular(6));
+        // Capete rotunjite; o valoare foarte mică rămâne totuși un punct, nu dispare.
+        final rect = RRect.fromRectAndRadius(
+          Rect.fromLTRB(cx - barW / 2, math.min(y(b.value!), bottom - barW), cx + barW / 2, bottom),
+          Radius.circular(barW / 2),
+        );
         final over = threshold != null && b.value! > threshold!;
-        final color = over ? AppColors.bad : AppColors.accent;
-        canvas.drawRRect(rect, Paint()..color = b.highlight ? color : color.withValues(alpha: 0.75));
+        final color = Severity.fromIndex(b.value!.round()).dot;
+        canvas.drawRRect(rect, Paint()..color = b.highlight ? color : color.withValues(alpha: 0.55));
         if (bars.length <= 12) {
           final at = Offset(cx, y(b.value!) - 11);
-          // Fără fond, linia punctată a pragului ar trece prin cifre.
-          canvas.drawRRect(
-            RRect.fromRectAndRadius(Rect.fromCenter(center: at, width: 24, height: 16), const Radius.circular(4)),
-            Paint()..color = AppColors.surface,
-          );
-          _text(canvas, b.value!.round().toString(), at, size: 14, color: over ? AppColors.recording : AppColors.text, bold: true);
+          // Fără fond, linia punctată a pragului ar trece prin cifre. Dacă abia o atinge, fondul o acoperă toată,
+          // altfel ar rămâne pe jumătate tăiată.
+          var back = Rect.fromCenter(center: at, width: 24, height: 16);
+          if (threshold case final threshold?) {
+            final line = y(threshold.toDouble());
+            if ((line - back.top).abs() < 4) back = Rect.fromLTRB(back.left, line - 2, back.right, back.bottom);
+          }
+          canvas.drawRRect(RRect.fromRectAndRadius(back, const Radius.circular(4)), Paint()..color = AppColors.surface);
+          _text(canvas, b.value!.round().toString(), at, size: 14, color: over ? AppColors.badFg : AppColors.text, bold: true);
         }
       }
       if (b.dose) {
@@ -150,16 +172,14 @@ class _BarPainter extends CustomPainter {
         );
         canvas.drawRRect(pill, Paint()..color = AppColors.accentDark);
       }
-      if (i % labelEvery == 0) {
-        _text(
-          canvas,
-          b.label,
-          Offset(cx, bottom + 18),
-          size: 15,
-          color: b.highlight ? AppColors.text : AppColors.textMuted,
-          bold: b.highlight,
-        );
-      }
+      _text(
+        canvas,
+        b.label,
+        Offset(cx, bottom + 18),
+        size: 15,
+        color: b.highlight ? AppColors.text : AppColors.textMuted,
+        bold: b.highlight,
+      );
     }
   }
 
@@ -181,14 +201,18 @@ class SessionChart extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    return Semantics(
-      label: tr('Indicele de tremor pe durata sesiunii, cu {0} alerte', [alertPositions.length]),
-      excludeSemantics: true,
-      child: SizedBox(
-        height: 130,
-        width: double.infinity,
-        child: CustomPaint(painter: _SessionPainter(values, alertPositions, threshold)),
-      ),
+    final painter = _SessionPainter(values, alertPositions, threshold);
+    // Cel mult câte o valoare la doi pixeli are rost să fie aleasă cu degetul.
+    final step = (values.length / 150).ceil().clamp(1, 1 << 30);
+    return ChartTouch(
+      semanticsLabel: tr('Indicele de tremor pe durata sesiunii, cu {0} alerte', [alertPositions.length]),
+      height: 130,
+      color: AppColors.healthRed,
+      painter: painter,
+      points: (size) => [
+        for (var i = 0; i < values.length; i += step)
+          ChartPoint(painter.point(i, size), '${values[i].round()}', '${i ~/ 60}:${'${i % 60}'.padLeft(2, '0')}'),
+      ],
     );
   }
 }
@@ -200,22 +224,26 @@ class _SessionPainter extends CustomPainter {
   final List<double> alerts;
   final int threshold;
 
+  static const _top = 8.0;
+
+  double _y(double v, Size size) => size.height - 8 - (v.clamp(0, 100) / 100) * (size.height - 8 - _top);
+
+  Offset point(int i, Size size) => Offset(values.length < 2 ? 0 : size.width * i / (values.length - 1), _y(values[i], size));
+
   @override
   void paint(Canvas canvas, Size size) {
-    const top = 8.0;
     final bottom = size.height - 8;
-    double y(double v) => bottom - (v.clamp(0, 100) / 100) * (bottom - top);
     canvas.drawLine(
       Offset(0, bottom),
       Offset(size.width, bottom),
       Paint()
         ..color = AppColors.borderStrong
-        ..strokeWidth = 1.5,
+        ..strokeWidth = 0.8,
     );
     if (values.length >= 2) {
       // Cel mult ~200 de puncte, ca graficul să rămână lizibil și pentru sesiuni lungi.
       final step = (values.length / 200).ceil();
-      final pts = <Offset>[for (var i = 0; i < values.length; i += step) Offset(size.width * i / (values.length - 1), y(values[i]))];
+      final pts = <Offset>[for (var i = 0; i < values.length; i += step) point(i, size)];
       final line = Path()..addPolygon(pts, false);
       final area = Path.from(line)
         ..lineTo(pts.last.dx, bottom)
@@ -227,29 +255,31 @@ class _SessionPainter extends CustomPainter {
           ..shader = LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [AppColors.accent.withValues(alpha: 0.22), AppColors.accent.withValues(alpha: 0.02)],
-          ).createShader(Rect.fromLTRB(0, top, size.width, bottom)),
+            colors: [AppColors.healthRed.withValues(alpha: 0.22), AppColors.healthRed.withValues(alpha: 0.02)],
+          ).createShader(Rect.fromLTRB(0, _top, size.width, bottom)),
       );
       canvas.drawPath(
         line,
         Paint()
-          ..color = AppColors.accent
+          ..color = AppColors.healthRed
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.6
+          ..strokeCap = StrokeCap.round
           ..strokeJoin = StrokeJoin.round,
       );
     }
-    final ty = y(threshold.toDouble());
+    final ty = _y(threshold.toDouble(), size);
     final dash = Paint()
       ..color = AppColors.recording
-      ..strokeWidth = 1.5;
-    for (var x = 0.0; x < size.width; x += 10) {
-      canvas.drawLine(Offset(x, ty), Offset((x + 5).clamp(0, size.width), ty), dash);
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    for (var x = 1.0; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, ty), Offset((x + 3).clamp(0, size.width), ty), dash);
     }
     for (final a in alerts) {
       final x = a.clamp(0.0, 1.0) * size.width;
       final i = (a.clamp(0.0, 1.0) * (values.length - 1)).round().clamp(0, values.isEmpty ? 0 : values.length - 1);
-      final cy = values.isEmpty ? ty : y(values[i]);
+      final cy = values.isEmpty ? ty : _y(values[i], size);
       canvas.drawCircle(Offset(x, cy), 7, Paint()..color = AppColors.surface);
       canvas.drawCircle(Offset(x, cy), 5.5, Paint()..color = AppColors.recording);
     }
