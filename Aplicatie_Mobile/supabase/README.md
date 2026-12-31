@@ -9,7 +9,7 @@ Migrarea aduce conturile de medic verificate, limitele la coduri greșite, jurna
 Pe planul gratuit, Supabase oprește proiectul după o săptămână aproape fără activitate. Cât e oprit, nimeni nu se poate autentifica. Deschide [proiectul](https://supabase.com/dashboard/project/lalswqwzhxarjlcxkgpo) și fă pașii în ordine:
 
 1. **Copia de siguranță.** Dacă pagina spune că proiectul este oprit: **Download backups → Database backup**, apoi **Resume project** și așteaptă câteva minute. Dacă proiectul merge deja, rulează copia de mai jos.
-2. **Verificarea.** În **SQL Editor**, rulează interogarea. Înainte de migrare trebuie să apară `true` și `false`; după migrare, `true` și `true`.
+2. **Verificarea.** În **SQL Editor**, rulează interogarea. Înainte de migrare trebuie să apară `true` și `false`; după migrare, `true` și `true`. Dacă apare `false` și `false`, lipsesc migrările din 12 decembrie: rulează întâi [`20261212000003`](migrations/20261212000003_security_hardening.sql), apoi [`20261212000004`](migrations/20261212000004_motor_states.sql).
 
    ```sql
    select to_regclass('public.motor_states') is not null as gata_de_actualizare,
