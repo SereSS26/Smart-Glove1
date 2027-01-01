@@ -6,13 +6,13 @@ O mănușă cu senzori și o aplicație pentru persoanele cu Parkinson și medic
 
 [![Vezi filmul Smart Glove: mănușa simte cât se îndoaie degetul mare și arătătorul, telefonul arată mâna în timp real, iar medicul urmărește pacientul pe tabletă](docs/media/smart-glove-preview.webp)](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4)
 
-Filmul arată aplicația adevărată, în engleză, cu date simulate. Mănușa din film este o ilustrație 3D.
+Filmul arată aplicația adevărată, în engleză, cu date simulate. Mănușa și telefonul din film sunt desene 3D; telefonul are mărimea unui iPhone 18 Pro Max.
 
 ## Cum arată
 
-![Opt ecrane de telefon. Live: o mână verde, mare, cu indicele de tremor 16 din 100 în palmă, iar degetul mare și arătătorul se umplu cât sunt îndoite. Istoricul: media săptămânii, comparația cu săptămâna trecută și câte o bară pentru fiecare zi. Notificările: un inel cu 3 din 5 făcute și programul de azi. Setările. Rezultatul testului vocal: 24 din 100, obișnuit. Asistentul: ce poți spune sau apăsa. Apoi Live și Istoricul, pe tema întunecată.](docs/media/ecrane-telefon.jpg)
+![Opt ecrane de telefon. Rezumatul: o propoziție despre acum, apoi câte un card pentru tremor, dozele de azi și voce. Tremorul: o mână verde, mare, cu indicele 14 din 100 în palmă, iar degetul mare și arătătorul se umplu cât sunt îndoite. Dozele de azi: un inel cu 1 din 4 luate și programul zilei. Istoricul: media săptămânii, comparația cu săptămâna trecută și câte o bară pentru fiecare zi. Explorează: căutarea, notarea rapidă și paginile fixate. Asistentul: ce poți spune sau apăsa. Apoi Rezumatul și Istoricul, pe tema întunecată.](docs/media/ecrane-telefon.jpg)
 
-![Partea medicului și tableta. Lista pacienților, cu motivul pentru care merită văzut fiecare; lista alături de pagina pacientului ales; Live pe tabletă, cu meniu lateral; rezumatul unui pacient pe 30 de zile, cu episoadele de urmărit.](docs/media/ecrane-medic-tableta.jpg)
+![Partea medicului și tableta. Lista pacienților, cu motivul pentru care merită văzut fiecare; lista alături de pagina pacientului ales; pagina tremorului, în timp real, pe tabletă, cu meniu lateral; rezumatul unui pacient pe 30 de zile, cu episoadele de urmărit.](docs/media/ecrane-medic-tableta.jpg)
 
 Ecranul spune un lucru pe rând: desenul, concluzia în cuvinte, apoi cifrele. Graficele răspund la deget și la cititorul de ecran. Pe tabletă și pe telefonul ținut culcat, filele trec într-un meniu lateral.
 

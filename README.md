@@ -6,13 +6,13 @@ A sensor glove and an app for people living with Parkinson's and for their docto
 
 [![Watch the Smart Glove film: the glove reads how the thumb and the index finger bend, the phone shows the hand live, and the doctor follows the patient on a tablet](docs/media/smart-glove-preview.webp)](https://seress26.github.io/Smart-Glove1/media/manusa-demo.mp4)
 
-The film shows the real app with simulated data. The glove in it is a 3D illustration.
+The film shows the real app with simulated data. The glove and the phone in it are 3D drawings; the phone has the size of an iPhone 18 Pro Max.
 
 ## What it looks like
 
-![Eight phone screens. Live: a large green hand with the tremor index 16 out of 100 in the palm, where the thumb and the index finger fill up as they bend. History: the weekly average, the change since last week and a bar for each day. Notifications: a ring with 4 of 5 done and today's schedule. Settings. The voice test result: 24 out of 100, usual. The assistant: what you can say or press. Live and History again, in the dark theme.](docs/media/screens-phone.jpg)
+![Eight phone screens. Summary: one sentence about now, then a card for the tremor, one for today's doses and one for the voice. Tremor: a large green hand with the index 14 out of 100 in the palm, where the thumb and the index finger fill up as they bend. Doses today: a ring with 1 of 4 taken and the day's schedule. History: the weekly average, the change since last week and a bar for each day. Browse: search, quick log and the pinned pages. The assistant: what you can say or press. Summary and History again, in the dark theme.](docs/media/screens-phone.jpg)
 
-![The doctor's side and the tablet. The patient list, with the reason each one needs attention; the list next to the page of the chosen patient; Live on a tablet, with a side menu; a patient's 30-day summary, with the episodes to watch.](docs/media/screens-doctor-tablet.jpg)
+![The doctor's side and the tablet. The patient list, with the reason each one needs attention; the list next to the page of the chosen patient; the live tremor page on a tablet, with a side menu; a patient's 30-day summary, with the episodes to watch.](docs/media/screens-doctor-tablet.jpg)
 
 The screen says one thing at a time: a drawing, the conclusion in words, then the numbers. You can touch any chart to read its values, or go through it with a screen reader. The app uses the Inter typeface and large touch targets, text can grow to 200 %, and there is a light and a dark theme.
 
