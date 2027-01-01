@@ -20,7 +20,7 @@ class ChartPoint {
 }
 
 /// Face un grafic citibil cu degetul: o linie urmează degetul, iar deasupra apare valoarea exactă, cu ora sau ziua.
-/// Rămâne câteva secunde după ce degetul se ridică, ca să fie timp de citit.
+/// Rămâne câteva secunde după ce degetul se ridică, ca să fie timp de citit, sau până se derulează pagina.
 /// Cu cititorul de ecran, valorile se parcurg una câte una, glisând în sus și în jos.
 class ChartTouch extends StatefulWidget {
   const ChartTouch({
@@ -58,9 +58,20 @@ class _ChartTouchState extends State<ChartTouch> {
   final _callout = OverlayPortalController();
   Timer? _hide;
   int? _selected;
+  ScrollPosition? _page;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final page = Scrollable.maybeOf(context)?.position;
+    if (page == _page) return;
+    _page?.isScrollingNotifier.removeListener(_clear);
+    _page = page?..isScrollingNotifier.addListener(_clear);
+  }
 
   @override
   void dispose() {
+    _page?.isScrollingNotifier.removeListener(_clear);
     _hide?.cancel();
     super.dispose();
   }

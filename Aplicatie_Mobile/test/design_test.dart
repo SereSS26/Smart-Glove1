@@ -142,6 +142,17 @@ void main() {
       expect(tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels, greaterThan(100));
       await tester.pump(const Duration(seconds: 5));
     });
+
+    testWidgets('derularea paginii închide eticheta', (tester) async {
+      await show(tester, ListView(children: [chart(), const SizedBox(height: 1500)]));
+      await tester.tapAt(tester.getCenter(find.byType(IndexBarChart)));
+      await tester.pump();
+      expect(find.text('marți, 29 decembrie'), findsOneWidget);
+      await tester.dragFrom(const Offset(200, 700), const Offset(0, -180));
+      await tester.pump();
+      expect(find.text('marți, 29 decembrie'), findsNothing);
+      await tester.pump(const Duration(seconds: 5));
+    });
   });
 
   group('pagina cu titlu mare', () {
