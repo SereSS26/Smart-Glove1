@@ -49,7 +49,6 @@ void main() {
             AppSegmented<int>(
               options: const [Choice(0, 'Prezentare'), Choice(1, 'Sesiuni'), Choice(2, 'Medicație')],
               selected: 0,
-              height: 46,
               onChanged: (_) {},
             ),
           ],
@@ -170,7 +169,8 @@ void main() {
       final surfaces = [p.background, p.surface, p.surfaceRaised];
       for (final (name, text, grounds) in [
         ('text', p.text, [...surfaces, p.accentSoft, p.track]),
-        ('text secundar', p.textMuted, [...surfaces, p.accentSoft, p.track]),
+        // Pe griul mai închis al selectoarelor, textul e negru.
+        ('text secundar', p.textMuted, [...surfaces, p.accentSoft]),
         ('accent închis', p.accentDark, [...surfaces, p.accentSoft]),
         ('buton', Colors.white, [AppColors.accentFill, ...AppColors.voiceGradient.colors]),
         ('buton cu degrade', Colors.white, [...AppColors.gradient.colors, ...AppColors.dangerGradient.colors]),
@@ -179,6 +179,7 @@ void main() {
         ('tremor', p.healthRedFg, [...surfaces, p.healthRedSoft]),
         ('degete', p.healthTealFg, [...surfaces, p.healthTealSoft]),
         ('voce', p.healthIndigoFg, [...surfaces, p.healthIndigoSoft]),
+        ('medicamente', p.healthCyanFg, [...surfaces, p.healthCyanSoft]),
         ('spirală', p.healthPurpleFg, [...surfaces, p.healthPurpleSoft]),
         // Cifra din palmă, pe culoarea fiecărei trepte.
         ('cifra din palmă', const Color(0xFF111113), [p.ok, p.mod, p.bad]),
@@ -194,13 +195,13 @@ void main() {
           expect(contrast(text, ground), greaterThanOrEqualTo(4.5), reason: '$name pe $ground, ${brightness.name}');
         }
       }
-      // Semnele grafice fără text (linii, puncte, contururi de stare).
+      // Semnele grafice care nu au mereu cifra scrisă alături (linii, puncte, contururi de stare). Turcoazul degetelor și
+      // cyanul medicamentelor o au: bara, inelul și iconița lor repetă ce scrie lângă ele.
       for (final (name, mark) in [
         ('accent', p.accent),
         ('alertă', p.recording),
         ('puternic', p.bad),
         ('tremor', p.healthRed),
-        ('degete', p.healthTeal),
         ('voce', p.healthIndigo),
         ('spirală', p.healthPurple),
       ]) {

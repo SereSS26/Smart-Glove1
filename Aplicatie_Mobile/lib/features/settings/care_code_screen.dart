@@ -38,7 +38,7 @@ class CareCodeCard extends StatelessWidget {
               child: Text(
                 code,
                 textDirection: TextDirection.ltr,
-                style: TextStyle(fontSize: 44, fontWeight: FontWeight.w800, letterSpacing: 4, color: AppColors.accentDark),
+                style: TextStyle(fontSize: 44, fontWeight: FontWeight.w600, letterSpacing: 4, color: AppColors.accentDark),
               ),
             ),
           ),
@@ -187,7 +187,7 @@ class _DoctorRow extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(doctor.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    Text(doctor.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
                     if (doctor.details.isNotEmpty) Text(doctor.details, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
                   ],
                 ),
@@ -196,11 +196,7 @@ class _DoctorRow extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.badFg,
-              side: BorderSide(color: AppColors.recordingBorder, width: 1.5),
-              minimumSize: const Size.fromHeight(AppSizes.touchTarget),
-            ),
+            style: OutlinedButton.styleFrom(foregroundColor: AppColors.badFg, minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
             onPressed: onRevoke,
             icon: const Icon(Symbols.person_remove_rounded),
             label: Text(tr('Oprește accesul')),

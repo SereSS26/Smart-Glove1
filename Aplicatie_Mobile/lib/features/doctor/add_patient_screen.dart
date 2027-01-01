@@ -112,7 +112,7 @@ class _AddPatientScreenState extends ConsumerState<AddPatientScreen> {
               autocorrect: false,
               enableSuggestions: false,
               inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[A-Za-z0-9 -]')), LengthLimitingTextInputFormatter(8)],
-              style: const TextStyle(fontSize: 24, letterSpacing: 3, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 24, letterSpacing: 3, fontWeight: FontWeight.w600),
               decoration: const InputDecoration(hintText: 'K7P-3QX'),
               onSubmitted: (_) => _link(),
             ),

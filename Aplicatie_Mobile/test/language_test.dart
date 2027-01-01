@@ -87,7 +87,7 @@ void main() {
 
   test('fontul arab are singur și literele latine: în PDF, un al doilea font ar dezlega literele', () {
     final needed = {
-      ..._characters('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf'),
+      ..._characters('assets/fonts/Inter-Regular.ttf'),
       ...(jsonDecode(File('assets/l10n/ar.json').readAsStringSync()) as Map).values.join().runes.where((c) => c > 0x20),
       for (var linked = 0xFE80; linked <= 0xFEFC; linked++) linked,
     };
@@ -98,7 +98,7 @@ void main() {
   });
 
   test('fonturile aplicației conțin fiecare caracter din traduceri', () {
-    final latin = _characters('assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf');
+    final latin = _characters('assets/fonts/Inter-Regular.ttf');
     for (final code in UiMessages.names.keys.where((v) => v != 'ro')) {
       final script = UiMessages.scriptFonts[code];
       final known = {...latin, if (script != null) ..._characters('assets/fonts/scripts/$script.ttf')};

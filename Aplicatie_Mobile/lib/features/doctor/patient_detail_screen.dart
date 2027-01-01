@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/adaptive_row.dart';
 import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/responsive.dart';
@@ -70,17 +71,11 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
       showBack: !widget.embedded,
       maxWidth: 1040,
       onRefresh: () => ref.refresh(patientDetailProvider((p.id, _days)).future),
-      trailing: IconButton.filled(
-        tooltip: tr('Raport PDF sau CSV'),
+      trailing: RoundIconButton(
+        icon: Symbols.ios_share_rounded,
+        label: tr('Raport PDF sau CSV'),
+        busy: _exporting,
         onPressed: _exporting ? null : _export,
-        style: IconButton.styleFrom(
-          minimumSize: const Size.square(AppSizes.touchTarget),
-          backgroundColor: AppColors.accentFill,
-          foregroundColor: Colors.white,
-        ),
-        icon: _exporting
-            ? const SizedBox.square(dimension: 22, child: CircularProgressIndicator(strokeWidth: 2.6))
-            : const Icon(Symbols.description_rounded, fill: 1),
       ),
       children: [
         AppSegmented<_Tab>(
@@ -92,7 +87,6 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         AppSegmented<int>(
           options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
           selected: _days,
-          height: 46,
           onChanged: (d) => setState(() => _days = d),
         ),
         const SizedBox(height: 14),
@@ -284,7 +278,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FitWords.text(tr('Profil motor multimodal'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                FitWords.text(tr('Profil motor multimodal'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
                 MultimodalRadarChart(
                   profile: MultimodalProfile.clinic(
@@ -311,7 +305,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FitWords.text(tr('Perspective'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  FitWords.text(tr('Perspective'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   for (final i in d.insights) Padding(padding: const EdgeInsets.only(bottom: 16), child: InsightRow(i)),
                   Text(tr('Observații din date, nu diagnostic.'), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
@@ -323,8 +317,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     ];
   }
 
-  Future<void> _openRemoteSession(SessionRecord s) =>
-      showModalBottomSheet<void>(context: context, showDragHandle: true, isScrollControlled: true, builder: (_) => _RemoteSessionSheet(s));
+  Future<void> _openRemoteSession(SessionRecord s) => showAppSheet<void>(context, (_) => _RemoteSessionSheet(s));
 
   List<Widget> _sessions(PatientDetail d) {
     final list = d.record.sessions.where((s) => d.stats.range.contains(s.startedAt)).toList();
@@ -385,11 +378,12 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
-              children: [
-                Expanded(child: SectionLabel(tr('Aderența, ultimele 14 zile'))),
-                if (adh14 != null) Text('$adh14 %', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-              ],
+            AdaptiveRow(
+              minChildWidth: 150,
+              side: adh14 == null
+                  ? const SizedBox.shrink()
+                  : Text('$adh14\u00A0%', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
+              child: SectionLabel(tr('Aderența, ultimele 14 zile')),
             ),
             const SizedBox(height: 10),
             // O căsuță pe zi: verde = toate dozele, chihlimbar = o parte, roșu = niciuna.
@@ -454,7 +448,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FitWords.text(m.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        FitWords.text(m.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                         FitWords.text('${m.doseShort} · ${m.times.join(', ')}', style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                       ],
                     ),
@@ -473,7 +467,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                             : (m.daysLeft!.floor() == 1 ? tr(' · ajunge o zi') : tr(' · ajunge {0} zile', [m.daysLeft!.floor()])),
                       ])
                     : tr('Stoc necompletat'),
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: m.lowStock ? AppColors.badFg : AppColors.textMuted),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: m.lowStock ? AppColors.badFg : AppColors.textMuted),
               ),
             ],
           ),
@@ -507,7 +501,7 @@ class _EpisodesCard extends StatelessWidget {
         children: [
           Text(
             tr('Episoade de urmărit'),
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: fg),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: fg),
           ),
           for (final (icon, text) in rows)
             Padding(
@@ -548,55 +542,42 @@ class _RemoteSessionSheet extends ConsumerWidget {
     final glove = s.usesGlove;
     final remoteId = s.kind == SessionKind.free ? null : s.remoteId;
     final results = remoteId == null ? null : ref.watch(sessionResultsProvider(remoteId));
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 0, AppSizes.pagePadding, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FitWords.text(s.title, style: Theme.of(context).textTheme.titleLarge),
-            const SizedBox(height: 2),
-            FitWords.text(
-              [Fmt.longDate(s.startedAt), if (glove) s.activity.label].join(' · '),
-              style: TextStyle(fontSize: 15, color: AppColors.textMuted),
+    return AppSheet(
+      title: s.title,
+      subtitle: [Fmt.longDate(s.startedAt), if (glove) s.activity.label].join(' · '),
+      children: [
+        if (glove) ...[AppCard(child: SessionNumbers(session: s)), const SizedBox(height: 10)],
+        if (s.alertCount > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+            child: Text(
+              s.alertCount == 1 ? tr('1 alertă peste prag') : tr('{0} alerte peste prag', [s.alertCount]),
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.recordingText),
             ),
-            const SizedBox(height: 14),
-            if (glove) SessionNumbers(session: s),
-            if (s.alertCount > 0) ...[
-              const SizedBox(height: 10),
-              Text(
-                s.alertCount == 1 ? tr('1 alertă peste prag') : tr('{0} alerte peste prag', [s.alertCount]),
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.recordingText),
-              ),
-            ],
-            if (results != null) ...[
-              if (glove) const SizedBox(height: 12),
-              results.when(
-                data: (r) => r.isEmpty ? const SizedBox.shrink() : TestResultsCard(results: r),
-                loading: () => const SkeletonCard(lines: 2),
-                error: (_, _) => ErrorCard(
-                  message: tr('Rezultatele testelor nu s-au putut încărca.'),
-                  onRetry: () => ref.invalidate(sessionResultsProvider(remoteId!)),
-                ),
-              ),
-            ],
-            if (s.note.trim().isNotEmpty) ...[
-              const SizedBox(height: 12),
-              AppCard(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(tr(S.note), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
-                    const SizedBox(height: 2),
-                    FitWords.text(s.note, style: const TextStyle(fontSize: 16)),
-                  ],
-                ),
-              ),
-            ],
-          ],
+          ),
+        ?results?.when(
+          data: (r) => r.isEmpty ? const SizedBox.shrink() : TestResultsCard(results: r),
+          loading: () => const SkeletonCard(lines: 2),
+          error: (_, _) => ErrorCard(
+            message: tr('Rezultatele testelor nu s-au putut încărca.'),
+            onRetry: () => ref.invalidate(sessionResultsProvider(remoteId!)),
+          ),
         ),
-      ),
+        if (s.note.trim().isNotEmpty) ...[
+          const SizedBox(height: 12),
+          AppCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(tr(S.note), style: TextStyle(fontSize: 14, color: AppColors.textMuted)),
+                const SizedBox(height: 2),
+                FitWords.text(s.note, style: const TextStyle(fontSize: 16)),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

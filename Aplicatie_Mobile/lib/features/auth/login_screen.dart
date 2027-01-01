@@ -110,12 +110,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final tr = translationsOf(context);
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
             child: SingleChildScrollView(
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(20, 22, 20, 24),
+              padding: EdgeInsets.fromLTRB(AppSizes.pagePadding, 22, AppSizes.pagePadding, 24 + MediaQuery.paddingOf(context).bottom),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -158,7 +159,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FitWords.text(tr('Cum folosești aplicația?'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.2)),
+            FitWords.text(tr('Cum folosești aplicația?'), style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2)),
             const SizedBox(height: 12),
             ChoiceTiles<UserRole>(
               height: 72,
@@ -252,7 +253,7 @@ class _Brand extends StatelessWidget {
       children: [
         const ExcludeSemantics(child: AppMark(size: 84)),
         const SizedBox(height: 14),
-        Text(S.appTitle, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.4)),
+        Text(S.appTitle, style: const TextStyle(fontSize: 32, fontWeight: FontWeight.w600, height: 1.15, letterSpacing: -0.4)),
         const SizedBox(height: 4),
         Text(
           tr('Monitorizarea mâinii, pas cu pas'),

@@ -1,7 +1,7 @@
 name: manusa_app
 description: "Aplicația mănușii pentru monitorizarea tremorului."
 publish_to: 'none'
-version: 0.7.1+9
+version: 0.8.0+10
 
 environment:
   sdk: ^3.13.4
@@ -65,17 +65,25 @@ flutter:
     - assets/fonts/scripts/
 
   fonts:
-    # Atkinson Hyperlegible Next: făcut pentru citire ușoară, cu diacritice românești.
-    - family: Atkinson
+    # Inter: desenat pentru ecrane, foarte apropiat de fontul iPhone-ului, cu diacritice românești (tool/subset_fonts.py).
+    - family: Inter
       fonts:
-        - asset: assets/fonts/AtkinsonHyperlegibleNext-Regular.ttf
+        - asset: assets/fonts/Inter-Regular.ttf
           weight: 400
-        - asset: assets/fonts/AtkinsonHyperlegibleNext-Medium.ttf
+        - asset: assets/fonts/Inter-Medium.ttf
           weight: 500
-        - asset: assets/fonts/AtkinsonHyperlegibleNext-Bold.ttf
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
           weight: 700
-        - asset: assets/fonts/AtkinsonHyperlegibleNext-ExtraBold.ttf
-          weight: 800
+
+    # Același font, pentru titluri și cifre mari.
+    - family: InterDisplay
+      fonts:
+        - asset: assets/fonts/InterDisplay-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/InterDisplay-Bold.ttf
+          weight: 700
 
     - family: NotoSansSC
       fonts:
@@ -90,4 +98,4 @@ flutter:
         - asset: assets/fonts/scripts/NotoSansArabic.ttf
           weight: 500
         - asset: assets/fonts/scripts/NotoSansArabic-Bold.ttf
-          weight: 800
+          weight: 700

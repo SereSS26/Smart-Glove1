@@ -15,6 +15,8 @@ import '../test/walkthrough.dart';
 ///   flutter test tool/screenshots_test.dart --dart-define=LANG=ar --dart-define=THEME=dark \
 ///     --dart-define=SIZE=320x740 --dart-define=TEXT=2 --dart-define=PART=doctor
 ///
+/// Cu bara de sus și linia de jos ale unui iPhone 18 Pro: `--dart-define=SIZE=402x874 --dart-define=INSETS=62x34`.
+///
 /// Erorile de așezare opresc testul la final, după ce s-au făcut toate capturile.
 void main() {
   const language = String.fromEnvironment('LANG', defaultValue: 'ro');
@@ -22,11 +24,14 @@ void main() {
   const size = String.fromEnvironment('SIZE', defaultValue: '411x914');
   const text = String.fromEnvironment('TEXT', defaultValue: '1');
   const part = String.fromEnvironment('PART');
+  const insets = String.fromEnvironment('INSETS', defaultValue: '0x0');
   final [width, height] = size.split('x').map(double.parse).toList();
+  final [top, bottom] = insets.split('x').map(double.parse).toList();
 
   setUpAll(() async {
     await loadFonts();
     await loadIcons();
+    phoneInsets = FakeViewPadding(top: top, bottom: bottom);
   });
 
   for (final brightness in [

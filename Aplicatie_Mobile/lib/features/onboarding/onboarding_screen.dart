@@ -62,6 +62,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       },
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
@@ -70,7 +71,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 child: ListView(
                   key: ValueKey(_step),
                   keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24),
+                  padding: EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 24 + MediaQuery.paddingOf(context).bottom),
                   children: [
                     if (title != null) ...[
                       BackHeader(title: title, subtitle: tr('Pasul {0} din {1}', [_step + 1, _steps]), onBack: _back),
@@ -106,10 +107,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     const SizedBox(height: 20),
     Container(
       padding: const EdgeInsets.all(20),
-      decoration: ShapeDecoration(
-        color: AppColors.warningBg,
-        shape: smooth(AppSizes.radius, side: BorderSide(color: AppColors.warningBorder)),
-      ),
+      decoration: ShapeDecoration(color: AppColors.warningBg, shape: smooth(AppSizes.radius)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -120,7 +118,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
               Expanded(
                 child: Text(
                   tr(S.disclaimerTitle),
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.warningFg),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, color: AppColors.warningFg),
                 ),
               ),
             ],
@@ -295,7 +293,7 @@ class _Done extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.okFg),
+            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.okFg),
           ),
         ),
       ],

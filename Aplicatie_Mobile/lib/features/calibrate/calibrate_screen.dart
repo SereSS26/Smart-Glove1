@@ -128,7 +128,7 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
                 FitWords.text(
                   done ? tr(S.calibrationDone) : tr(S.calibrationInstructions[_step]),
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.2),
+                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.2),
                 ),
                 if (done) ...[
                   const SizedBox(height: 8),
@@ -162,7 +162,7 @@ class _CalibrateScreenState extends ConsumerState<CalibrateScreen> {
               child: Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.badFg),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.badFg),
               ),
             ),
             const SizedBox(height: 8),
@@ -229,14 +229,14 @@ class _StepRow extends StatelessWidget {
                     : Text(
                         '$number',
                         textScaler: TextScaler.noScaling,
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: active ? Colors.white : AppColors.textMuted),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: active ? Colors.white : AppColors.textMuted),
                       ),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: FitWords.text(
                   label,
-                  style: TextStyle(fontSize: 18, fontWeight: state == _Step.current ? FontWeight.w700 : FontWeight.w400),
+                  style: TextStyle(fontSize: 18, fontWeight: state == _Step.current ? FontWeight.w600 : FontWeight.w400),
                 ),
               ),
             ],
@@ -251,7 +251,7 @@ class _StepRow extends StatelessWidget {
           spacing: 8,
           side: Text(
             tr('acum'),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.accentDark),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.accentDark),
           ),
           child: row,
         )

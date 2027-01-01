@@ -34,7 +34,7 @@ La trecerea de la versiunea veche, calibrarea salvată se păstrează, iar rețe
 | Live | `4d414e55-0002-…`, notificare, 10 pachete pe secundă |
 | Control | `4d414e55-0003-…`, scriere cu răspuns: `[cod, valoare]` |
 
-**Prima legare.** Pornește mănușa și ține-o lângă telefon. În aplicație: **Setări → Mănușa → Caută mănușa**. Telefonul întreabă o singură dată dacă accepți asocierea. De atunci, aplicația se leagă singură.
+**Prima legare.** Pornește mănușa și ține-o lângă telefon. În aplicație: **Explorează → Mănușa → Caută mănușa**. Telefonul întreabă o singură dată dacă accepți asocierea. De atunci, aplicația se leagă singură.
 
 **Cine se poate lega.** Datele și comenzile merg numai pe o legătură criptată, cu un telefon asociat. Mănușa reține cel mult trei telefoane; al patrulea îl înlocuiește pe cel mai vechi. Un telefon nou se poate asocia doar în primele 3 minute după pornirea mănușii sau dacă nu există niciun telefon asociat.
 

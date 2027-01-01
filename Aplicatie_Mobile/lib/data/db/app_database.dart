@@ -348,16 +348,6 @@ class AppDatabase {
     return rows.map(SampleRecord.fromRow).toList();
   }
 
-  /// Media indicelui de tremor într-o perioadă, fără să aducă toate eșantioanele; null = nicio măsurătoare.
-  Future<double?> averageIndex(DateTime from, DateTime to, {required bool simulated}) async {
-    final rows = await _db.rawQuery(
-      '''SELECT AVG(x.idx) AS mean FROM samples x JOIN sessions s ON s.id = x.session_id
-         WHERE s.simulated = ? AND s.user_id = ? AND s.ended_at IS NOT NULL AND x.t >= ? AND x.t < ?''',
-      [simulated ? 1 : 0, userId, from.millisecondsSinceEpoch, to.millisecondsSinceEpoch],
-    );
-    return (rows.first['mean'] as num?)?.toDouble();
-  }
-
   Future<void> addSamples(int sessionId, List<SampleRecord> samples) async {
     final batch = _db.batch();
     for (final s in samples) {

@@ -40,7 +40,7 @@ flutter analyze
 flutter test                                   # logica, ecranele, așezarea pe mai multe mărimi și limbi
 flutter test tool/screenshots_test.dart        # capturi ale tuturor ecranelor, în build/screenshots/
 flutter test tool/accessibility_preview_test.dart   # contrast, ținte de atingere, etichete pentru cititorul de ecran
-flutter test tool/performance_profile_test.dart     # CPU pe 90 de zile și redesenările de pe Live
+flutter test tool/performance_profile_test.dart     # CPU pe 90 de zile și redesenările din pagina Tremor
 ```
 
 Cum s-a ales recunoașterea vocii pentru asistent și cum se reface proba: [ASISTENT.md](../docs/ASISTENT.md).
@@ -74,7 +74,7 @@ APK-ul release ajunge în `build/app/outputs/flutter-apk/app-release.apk` și se
 
 ## Mănușa reală
 
-Firmware-ul se află în `../src/glove.cpp`, mediul PlatformIO `glove`. Aplicația instalată pe telefon caută mănușa prin Bluetooth: **Setări → Mănușa → Caută mănușa**, apoi calibrarea. Măsurătorile sosesc de 10 ori pe secundă. În browser merg doar senzorii simulați. [Montaj, legare și protocol](../docs/HARDWARE.md)
+Firmware-ul se află în `../src/glove.cpp`, mediul PlatformIO `glove`. Aplicația instalată pe telefon caută mănușa prin Bluetooth: **Explorează → Mănușa → Caută mănușa**, apoi calibrarea. Măsurătorile sosesc de 10 ori pe secundă. În browser merg doar senzorii simulați. [Montaj, legare și protocol](../docs/HARDWARE.md)
 
 ## De știut
 

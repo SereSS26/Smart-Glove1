@@ -165,7 +165,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FitWords.text(tr('Ai luat medicamentul azi?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  FitWords.text(tr('Ai luat medicamentul azi?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 10),
                   ChoiceTiles<bool?>(
                     options: [Choice(true, tr('Da')), Choice(false, tr('Nu'))],
@@ -173,7 +173,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
                     onChanged: (v) => setState(() => _tookMeds = v),
                   ),
                   const SizedBox(height: 16),
-                  Text(tr('Cum te simți?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  Text(tr('Cum te simți?'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 10),
                   ChoiceTiles<String?>(
                     height: 76,
@@ -212,7 +212,7 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
     final name = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        FitWords.text(k.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+        FitWords.text(k.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
         FitWords.text(detail, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
       ],
     );

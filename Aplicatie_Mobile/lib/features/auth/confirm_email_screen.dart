@@ -85,7 +85,7 @@ class _ConfirmEmailScreenState extends ConsumerState<ConfirmEmailScreen> {
             ),
             const SizedBox(width: 14),
             Expanded(
-              child: FitWords.text(widget.email, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              child: FitWords.text(widget.email, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             ),
           ],
         ),

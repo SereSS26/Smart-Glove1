@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
@@ -12,6 +11,8 @@ import 'package:manusa_app/services/history_stats.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers.dart' show loadFonts;
 
 SampleRecord _s(DateTime at, int index) => SampleRecord(
   at: at,
@@ -93,11 +94,7 @@ void main() {
   });
 
   testWidgets('Istoricul se desenează pe zi, săptămână și lună, cu 3 luni de date demo', (tester) async {
-    final loader = FontLoader('Atkinson');
-    for (final w in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-      loader.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$w.ttf'));
-    }
-    await loader.load();
+    await loadFonts();
     SharedPreferences.setMockInitialValues({'dataSource': 0});
     final prefs = await SharedPreferences.getInstance();
     final db = await tester.runAsync(() async {

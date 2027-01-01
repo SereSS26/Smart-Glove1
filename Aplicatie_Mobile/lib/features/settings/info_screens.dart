@@ -24,7 +24,7 @@ class _TextPage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FitWords.text(heading, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                  FitWords.text(heading, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   FitWords.text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
                 ],
@@ -75,18 +75,21 @@ class InstructionsScreen extends StatelessWidget {
         (
           tr('2. Conectează'),
           tr(
-            'Pornește Bluetooth-ul telefonului, apoi deschide Setări › Mănușă și apasă „Caută mănușa”. De data viitoare se leagă singură. În browser poți încerca aplicația cu date simulate.',
+            'Pornește Bluetooth-ul telefonului, apoi deschide Explorează › Mănușa și apasă „Caută mănușa”. De data viitoare se leagă singură. În browser poți încerca aplicația cu date simulate.',
           ),
         ),
         (tr('3. Calibrează'), tr('O dată pe zi sau când pui mănușa: mână deschisă, pumn strâns, apoi mâna nemișcată 2 secunde.')),
         (
           tr('4. Înregistrează'),
           tr(
-            'În Live apasă Pornește o sesiune. Alege ce faci (repaus, postură, acțiune), adaugă o notă dacă vrei și oprește sesiunea la final.',
+            'În Rezumat alege Tremor și apasă Pornește o sesiune. Alege ce faci (repaus, postură, acțiune), adaugă o notă dacă vrei și oprește sesiunea la final.',
           ),
         ),
         (tr('5. Arată medicului'), tr('În Istoric deschide o sesiune și apasă Trimite raport PDF. Alegi tu cui îl trimiți.')),
-        (tr('Alerte'), tr('Când tremorul stă peste prag 5 secunde, telefonul îți arată o notificare. Pragul îl schimbi din Setări.')),
+        (
+          tr('Alerte'),
+          tr('Când tremorul stă peste prag 5 secunde, telefonul îți arată o notificare. Pragul îl schimbi din Explorează › Setări.'),
+        ),
       ],
     );
   }

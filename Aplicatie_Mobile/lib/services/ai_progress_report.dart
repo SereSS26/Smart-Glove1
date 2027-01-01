@@ -359,6 +359,6 @@ abstract final class AiProgressReportGenerator {
     if (trend == ProgressTrend.improved) {
       return tr('Continuă să măsori regulat la aceleași ore; constanța ajută medicul să vadă clar progresul.');
     }
-    return tr('Evoluția ta este constantă. Păstrează ritmul obișnuit al evaluărilor și notează dozele în Notificări.');
+    return tr('Evoluția ta este constantă. Păstrează ritmul obișnuit al evaluărilor și notează dozele în Rezumat.');
   }
 }

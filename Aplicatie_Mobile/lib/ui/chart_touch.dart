@@ -30,6 +30,8 @@ class ChartTouch extends StatefulWidget {
     required this.color,
     required this.painter,
     required this.height,
+    this.bars = false,
+    this.onRead,
   });
 
   final String semanticsLabel;
@@ -39,6 +41,12 @@ class ChartTouch extends StatefulWidget {
   final Color color;
   final CustomPainter painter;
   final double height;
+
+  /// Grafic cu bare: linia coboară până la vârful barei, pe sub cifra ei.
+  final bool bars;
+
+  /// Apare sau dispare eticheta cu valoarea.
+  final ValueChanged<bool>? onRead;
 
   @override
   State<ChartTouch> createState() => _ChartTouchState();
@@ -60,6 +68,7 @@ class _ChartTouchState extends State<ChartTouch> {
   void _show(int i) {
     if (i != _selected) {
       Haptics.selection();
+      if (_selected == null) widget.onRead?.call(true);
       setState(() => _selected = i);
     }
     _callout.show();
@@ -71,6 +80,7 @@ class _ChartTouchState extends State<ChartTouch> {
     _hide?.cancel();
     if (!mounted || _selected == null) return;
     _callout.hide();
+    widget.onRead?.call(false);
     setState(() => _selected = null);
   }
 
@@ -92,6 +102,7 @@ class _ChartTouchState extends State<ChartTouch> {
         final points = widget.points(size);
         final i = _selected == null || points.isEmpty ? null : math.min(_selected!, points.length - 1);
         String read(int i) => '${points[i].detail}: ${points[i].value ?? '—'}';
+        final guide = i == null ? null : _GuidePainter(points[i], widget.color, widget.bars);
         final last = points.length - 1, now = i ?? last;
         return Semantics(
           label: widget.semanticsLabel,
@@ -112,8 +123,8 @@ class _ChartTouchState extends State<ChartTouch> {
                 onHorizontalDragUpdate: points.isEmpty ? null : (d) => _at(d.localPosition.dx, points),
                 child: CustomPaint(
                   size: size,
-                  painter: widget.painter,
-                  foregroundPainter: i == null ? null : _GuidePainter(points[i], widget.color),
+                  painter: widget.bars ? guide : widget.painter,
+                  foregroundPainter: widget.bars ? widget.painter : guide,
                 ),
               ),
             ),
@@ -124,24 +135,54 @@ class _ChartTouchState extends State<ChartTouch> {
   );
 }
 
+/// Un grafic cu cifrele lui deasupra. Cât timp se citește o valoare, cifrele dispar: eticheta ei le ia locul.
+class ChartWithHeader extends StatefulWidget {
+  const ChartWithHeader({super.key, required this.header, required this.chart});
+
+  final Widget header;
+  final Widget Function(ValueChanged<bool> onRead) chart;
+
+  @override
+  State<ChartWithHeader> createState() => _ChartWithHeaderState();
+}
+
+class _ChartWithHeaderState extends State<ChartWithHeader> {
+  bool _reading = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      AnimatedOpacity(
+        opacity: _reading ? 0 : 1,
+        alwaysIncludeSemantics: true,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 160),
+        child: IgnorePointer(ignoring: _reading, child: widget.header),
+      ),
+      widget.chart((reading) => setState(() => _reading = reading)),
+    ],
+  );
+}
+
 /// Linia care urmează degetul și cercul de pe valoarea aleasă.
 class _GuidePainter extends CustomPainter {
-  _GuidePainter(this.point, this.color);
+  _GuidePainter(this.point, this.color, this.bars);
 
   final ChartPoint point;
   final Color color;
+  final bool bars;
 
   @override
   void paint(Canvas canvas, Size size) {
     final x = point.at.dx;
     canvas.drawLine(
       Offset(x, 0),
-      Offset(x, size.height),
+      Offset(x, bars ? point.at.dy : size.height),
       Paint()
         ..color = AppColors.mutedDot
         ..strokeWidth = 1.2,
     );
-    if (point.value == null) return;
+    if (bars || point.value == null) return;
     canvas.drawCircle(point.at, 8, Paint()..color = AppColors.surface);
     canvas.drawCircle(point.at, 5.5, Paint()..color = color);
   }
@@ -168,30 +209,15 @@ class _Callout extends StatelessWidget {
           child: MediaQuery.withClampedTextScaling(
             maxScaleFactor: 1.6,
             child: DecoratedBox(
-              decoration: ShapeDecoration(
-                color: AppColors.isDark ? AppColors.surfaceRaised : AppColors.surface,
-                shape: smooth(14, side: hairline(AppColors.borderStrong)),
-                shadows: AppShadows.floating,
-              ),
+              decoration: ShapeDecoration(color: AppColors.track, shape: smooth(14)),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 7, 14, 8),
+                padding: const EdgeInsets.fromLTRB(14, 7, 14, 9),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      point.value ?? '—',
-                      style: TextStyle(
-                        fontSize: 20,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: tabular,
-                        color: AppColors.text,
-                      ),
-                    ),
-                    Text(
-                      point.detail,
-                      style: TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w600, color: AppColors.textMuted),
-                    ),
+                    Text(point.value ?? '—', style: AppText.display(26, height: 1.15).copyWith(fontFeatures: tabular)),
+                    Text(point.detail, style: TextStyle(fontSize: 14.5, height: 1.25, color: AppColors.text)),
                   ],
                 ),
               ),

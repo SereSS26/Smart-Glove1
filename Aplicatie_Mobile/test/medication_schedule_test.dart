@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/theme.dart';
@@ -12,6 +11,8 @@ import 'package:manusa_app/state/providers.dart';
 import 'package:manusa_app/state/reminder_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers.dart' show loadFonts;
 
 class RecordingNotifications extends NotificationService {
   bool fail = false;
@@ -115,11 +116,7 @@ void main() {
     await db.close();
   });
   testWidgets('frecvența creează ore goale și nota este editabilă chiar în review compact', (tester) async {
-    final font = FontLoader('Atkinson');
-    for (final w in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-      font.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$w.ttf'));
-    }
-    await font.load();
+    await loadFonts();
     tester.view.physicalSize = const Size(320, 800);
     tester.view.devicePixelRatio = 1;
     tester.platformDispatcher.textScaleFactorTestValue = 2;

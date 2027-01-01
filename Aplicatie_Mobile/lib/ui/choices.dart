@@ -1,4 +1,3 @@
-import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:flutter/material.dart';
 
 import '../core/fit_words.dart';
@@ -51,17 +50,16 @@ class ChoiceTiles<T> extends StatelessWidget {
 
   Widget _tile(Choice<T> o) {
     final on = o.value == selected;
-    final fg = on ? AppColors.accentDark : AppColors.textMuted;
+    // Pe gri, textul e negru: griul pe gri s-ar citi greu.
+    final fg = on ? AppColors.accentDark : AppColors.text;
+    final tall = height > 72;
     return Semantics(
       selected: on,
       button: true,
       inMutuallyExclusiveGroup: true,
       child: Material(
-        color: on ? AppColors.accentSoft : AppColors.surfaceRaised,
-        shape: smooth(
-          AppSizes.tileRadius,
-          side: BorderSide(color: on ? AppColors.accent : AppColors.borderStrong, width: on ? 2 : 1),
-        ),
+        color: on ? AppColors.accentSoft : AppColors.fill,
+        shape: smooth(AppSizes.tileRadius, side: on ? BorderSide(color: AppColors.accentIcon, width: 2) : BorderSide.none),
         child: InkWell(
           customBorder: smooth(AppSizes.tileRadius),
           onTap: () {
@@ -73,10 +71,14 @@ class ChoiceTiles<T> extends StatelessWidget {
             constraints: BoxConstraints(minHeight: height),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-              child: Row(
+              // Pe plăcile înalte, iconița stă deasupra: cuvântul are toată lățimea.
+              child: Flex(
+                direction: tall ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: tall ? MainAxisSize.min : MainAxisSize.max,
                 mainAxisAlignment: MainAxisAlignment.center,
+                spacing: tall ? 4 : 8,
                 children: [
-                  if (o.icon != null) ...[Icon(o.icon, size: 22, color: fg), const SizedBox(width: 8)],
+                  if (o.icon != null) Icon(o.icon, size: tall ? 26 : 22, color: fg),
                   Flexible(
                     child: FitWords(
                       child: Text(
@@ -84,7 +86,7 @@ class ChoiceTiles<T> extends StatelessWidget {
                         textAlign: TextAlign.center,
                         // Pe două rânduri, iconița rămâne lângă cuvinte.
                         textWidthBasis: TextWidthBasis.longestLine,
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: fg),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: fg),
                       ),
                     ),
                   ),
@@ -105,14 +107,12 @@ class AppSegmented<T> extends StatelessWidget {
     required this.options,
     required this.selected,
     required this.onChanged,
-    this.height = 64,
     this.minSegmentHeight = AppSizes.touchTarget,
   });
 
   final List<Choice<T>> options;
   final T selected;
   final ValueChanged<T> onChanged;
-  final double height;
 
   /// Cel mai mic segment (implicit ținta de atingere a aplicației, 56).
   final double minSegmentHeight;
@@ -124,37 +124,50 @@ class AppSegmented<T> extends StatelessWidget {
         // Etichetele rămân cam la mărimea aleasă de utilizator: dacă un cuvânt ar trebui micșorat mai mult, trec pe rânduri.
         final room = (c.maxWidth - 6) / options.length - 16;
         final stacked = widestOf(context, options.map((o) => o.label), _style(true)).word * 0.86 > room;
-        return DecoratedBox(
-          decoration: ShapeDecoration(color: AppColors.track, shape: stacked ? smooth(24) : const StadiumBorder()),
-          child: Padding(
-            padding: const EdgeInsets.all(3),
-            child: stacked
-                ? Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (final (i, option) in options.indexed) ...[
-                        if (i > 0) const SizedBox(height: 4),
-                        DecoratedBox(
-                          decoration: option.value == selected ? _thumb(smooth(21)) : const BoxDecoration(),
-                          child: _segment(option, smooth(21)),
-                        ),
-                      ],
-                    ],
-                  )
-                : Stack(
-                    children: [
-                      Positioned.fill(child: _slidingThumb(context)),
-                      Row(children: [for (final option in options) Expanded(child: _segment(option, const StadiumBorder()))]),
-                    ],
-                  ),
-          ),
+        if (stacked) {
+          return DecoratedBox(
+            decoration: ShapeDecoration(color: AppColors.fill, shape: smooth(24)),
+            child: Padding(
+              padding: const EdgeInsets.all(3),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (final (i, option) in options.indexed) ...[
+                    if (i > 0) const SizedBox(height: 4),
+                    DecoratedBox(
+                      decoration: option.value == selected ? _thumb(smooth(21)) : const BoxDecoration(),
+                      child: _segment(option, smooth(21)),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }
+        // Se vede subțire, ca pe iPhone, dar se poate apăsa pe toată înălțimea.
+        return Stack(
+          children: [
+            Positioned.fill(
+              top: _inset,
+              bottom: _inset,
+              child: DecoratedBox(
+                decoration: ShapeDecoration(color: AppColors.fill, shape: const StadiumBorder()),
+                child: Padding(padding: const EdgeInsets.all(3), child: _slidingThumb(context)),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: Row(children: [for (final option in options) Expanded(child: _segment(option, const StadiumBorder()))]),
+            ),
+          ],
         );
       },
     );
   }
 
-  static TextStyle _style(bool on) =>
-      TextStyle(fontSize: 17, fontWeight: on ? FontWeight.w800 : FontWeight.w700, color: on ? AppColors.text : AppColors.textMuted);
+  static const _inset = 5.0;
+
+  static TextStyle _style(bool on) => TextStyle(fontSize: 16, fontWeight: on ? FontWeight.w600 : FontWeight.w500, color: AppColors.text);
 
   static ShapeDecoration _thumb(ShapeBorder shape) => ShapeDecoration(color: AppColors.segment, shape: shape, shadows: AppShadows.segment);
 
@@ -189,7 +202,7 @@ class AppSegmented<T> extends StatelessWidget {
             onChanged(o.value);
           },
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: (height - 6).clamp(minSegmentHeight, double.infinity)),
+            constraints: BoxConstraints(minHeight: minSegmentHeight),
             child: Center(
               heightFactor: 1,
               child: Padding(
@@ -218,11 +231,27 @@ class AppSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final drawing = ExcludeSemantics(
       child: IgnorePointer(
-        child: CupertinoSwitch(
-          value: value,
-          onChanged: (_) {},
-          activeTrackColor: AppColors.connected,
-          inactiveTrackColor: AppColors.switchOff,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: value ? 1 : 0),
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+          curve: Curves.easeOutCubic,
+          builder: (context, at, _) => DecoratedBox(
+            decoration: ShapeDecoration(color: Color.lerp(AppColors.switchOff, AppColors.connected, at), shape: const StadiumBorder()),
+            child: SizedBox(
+              width: 64,
+              height: 30,
+              child: Align(
+                alignment: AlignmentDirectional(-1 + 2 * at, 0),
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: DecoratedBox(
+                    decoration: ShapeDecoration(color: Colors.white, shape: const StadiumBorder(), shadows: AppShadows.segment),
+                    child: const SizedBox(width: 39, height: 26),
+                  ),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -281,10 +310,7 @@ class StepperField extends StatelessWidget {
           width: valueWidth,
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              value,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, fontFeatures: tabular),
-            ),
+            child: Text(value, style: AppText.display(26, height: 1.2).copyWith(fontFeatures: tabular)),
           ),
         ),
         _StepButton(icon: Icons.add_rounded, label: plusLabel, onPressed: onPlus),
@@ -314,7 +340,6 @@ class _StepButton extends StatelessWidget {
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.square(AppSizes.touchTarget),
           padding: EdgeInsets.zero,
-          backgroundColor: AppColors.surfaceRaised,
           shape: const CircleBorder(),
           foregroundColor: AppColors.accentDark,
         ),

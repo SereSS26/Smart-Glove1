@@ -18,6 +18,7 @@ import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
+import 'package:manusa_app/features/settings/account_widgets.dart';
 import 'package:manusa_app/l10n/messages.dart';
 import 'package:manusa_app/services/assistant/speech_input.dart';
 import 'package:manusa_app/services/phone_settings.dart';
@@ -31,11 +32,13 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Fonturile aplicației, ca textul să aibă lățimea reală și depășirile să se vadă în teste.
 Future<void> loadFonts() async {
-  final loader = FontLoader('Atkinson');
-  for (final weight in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-    loader.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$weight.ttf'));
+  for (final (family, weights) in [('Inter', ['Regular', 'Medium', 'SemiBold', 'Bold']), ('InterDisplay', ['SemiBold', 'Bold'])]) {
+    final loader = FontLoader(family);
+    for (final weight in weights) {
+      loader.addFont(rootBundle.load('assets/fonts/$family-$weight.ttf'));
+    }
+    await loader.load();
   }
-  await loader.load();
   for (final font in UiMessages.scriptFonts.values) {
     final script = FontLoader(font)..addFont(rootBundle.load('assets/fonts/scripts/$font.ttf'));
     if (font == UiMessages.scriptFonts['ar']) script.addFont(rootBundle.load('assets/fonts/scripts/$font-Bold.ttf'));
@@ -71,14 +74,26 @@ Future<void> tapText(WidgetTester tester, String text, {bool first = false}) asy
   await settle(tester);
 }
 
+/// Locul luat de bara telefonului, sus, și de linia de jos; implicit, un telefon fără ele.
+FakeViewPadding phoneInsets = FakeViewPadding.zero;
+
 void setPhone(WidgetTester tester, {Size size = const Size(411, 914), double textScale = 1}) {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = size;
+  tester.view.padding = tester.view.viewPadding = phoneInsets;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(() {
     tester.view.reset();
     tester.platformDispatcher.clearAllTestValues();
   });
+}
+
+/// Setările pacientului, deschise ca un om: din fila Explorează, din cercul cu inițiale.
+Future<void> openSettings(WidgetTester tester) async {
+  await tester.tap(find.byKey(const ValueKey('fila ${Tabs.browse}')));
+  await settle(tester);
+  await tester.tap(find.byType(Avatar).first);
+  await settle(tester);
 }
 
 /// Aplicația întreagă, cu date simulate. La final se închide singură, ca mănușa simulată să-și oprească ceasurile.

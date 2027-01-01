@@ -164,7 +164,7 @@ class _ReminderEditScreenState extends ConsumerState<ReminderEditScreen> {
                 icon: Icon(Symbols.delete_rounded, color: AppColors.badFg),
                 label: Text(
                   tr('Șterge reminderul'),
-                  style: TextStyle(color: AppColors.badFg, fontSize: 17, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: AppColors.badFg, fontSize: 17, fontWeight: FontWeight.w600),
                 ),
               ),
             ],

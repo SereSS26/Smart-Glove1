@@ -95,7 +95,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
       text,
       textAlign: TextAlign.center,
       textWidthBasis: TextWidthBasis.longestLine,
-      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+      style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
     ),
   );
 
@@ -108,8 +108,6 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
       insetPadding: const EdgeInsets.all(20),
       titlePadding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
       contentPadding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
-      backgroundColor: AppColors.surface,
-      shape: smooth(24),
       title: Row(
         children: [
           Container(
@@ -122,7 +120,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
           Expanded(
             child: FitWords.text(
               tr('Ești bine?'),
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.badFg),
+              style: TextStyle(fontSize: 22, fontWeight: FontWeight.w600, color: AppColors.badFg),
             ),
           ),
         ],
@@ -150,16 +148,13 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
             _expired
                 ? tr('Timpul de confirmare a expirat. Apasă mai jos pentru a trimite mesajul de ajutor.')
                 : tr('Confirmă în {0} s dacă totul este în regulă.', [_left]),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: _expired ? AppColors.badFg : AppColors.textMuted),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: _expired ? AppColors.badFg : AppColors.textMuted),
           ),
           if (c != null && c.isValid) ...[
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: ShapeDecoration(
-                color: AppColors.surfaceRaised,
-                shape: smooth(14, side: BorderSide(color: AppColors.cardBorder)),
-              ),
+              decoration: ShapeDecoration(color: AppColors.surfaceRaised, shape: smooth(AppSizes.tileRadius)),
               child: Row(
                 children: [
                   Icon(Symbols.contact_phone_rounded, size: 20, color: AppColors.accentDark),
@@ -168,7 +163,7 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (c.name.isNotEmpty) Text(c.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        if (c.name.isNotEmpty) Text(c.name, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                         if (c.phone.isNotEmpty) Text(c.phone, style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
                       ],
                     ),
@@ -191,7 +186,6 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
                 foregroundColor: AppColors.okBg,
                 minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                shape: smooth(16),
               ),
               icon: const Icon(Symbols.check_circle_rounded),
               label: _label(tr('Sunt bine')),
@@ -200,11 +194,10 @@ class _SosCheckDialogState extends State<_SosCheckDialog> {
             OutlinedButton.icon(
               onPressed: _sending ? null : _sendAlert,
               style: OutlinedButton.styleFrom(
+                backgroundColor: AppColors.badBg,
                 foregroundColor: AppColors.badFg,
-                side: BorderSide(color: AppColors.bad),
                 minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                shape: smooth(16),
               ),
               icon: const Icon(Symbols.sos_rounded),
               label: _label(tr('Trimite alertă de ajutor')),

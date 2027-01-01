@@ -140,16 +140,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
       subtitle: user == null ? null : '${Fmt.greeting(DateTime.now())} ${user.name}',
       showBack: false,
       trailing: canLink && all.isNotEmpty
-          ? IconButton.filled(
-              tooltip: tr('Adaugă pacient cu codul lui'),
-              style: IconButton.styleFrom(
-                minimumSize: const Size.square(AppSizes.touchTarget),
-                backgroundColor: AppColors.accentFill,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: _addPatient,
-              icon: const Icon(Symbols.person_add_rounded, fill: 1),
-            )
+          ? RoundIconButton(icon: Symbols.person_add_rounded, label: tr('Adaugă pacient cu codul lui'), onPressed: _addPatient)
           : null,
       onRefresh: () async {
         ref.invalidate(clinicPatientsProvider);
@@ -184,21 +175,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           Row(
             children: [
               Expanded(
-                child: Semantics(
-                  container: true,
-                  label: tr('Caută pacient…'),
-                  child: TextField(
-                    onChanged: (v) => setState(() => _query = v),
-                    style: const TextStyle(fontSize: 17),
-                    decoration: InputDecoration(
-                      fillColor: AppColors.track,
-                      hint: ExcludeSemantics(
-                        child: FitWords.text(tr('Caută pacient…'), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
-                      ),
-                      prefixIcon: const Icon(Symbols.search_rounded),
-                    ),
-                  ),
-                ),
+                child: SearchField(hint: tr('Caută pacient…'), onChanged: (v) => setState(() => _query = v)),
               ),
               const SizedBox(width: 8),
               PopupMenuButton<_Order>(
@@ -209,10 +186,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
                     CheckedPopupMenuItem(value: order, checked: order == _order, height: 56, child: Text(_orderName(order))),
                 ],
                 child: DecoratedBox(
-                  decoration: ShapeDecoration(
-                    color: AppColors.surface,
-                    shape: CircleBorder(side: hairline()),
-                  ),
+                  decoration: BoxDecoration(color: AppColors.floating, shape: BoxShape.circle, boxShadow: AppShadows.card),
                   child: const SizedBox.square(dimension: AppSizes.touchTarget, child: Icon(Symbols.swap_vert_rounded)),
                 ),
               ),
@@ -317,7 +291,7 @@ class PatientCard extends StatelessWidget {
                       children: [
                         FitWords.text(
                           p.nameAndAge.replaceFirst('${p.age} ', '${p.age}\u00A0'),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                         ),
                         FitWords.text(tr(p.diagnosis), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                       ],
@@ -347,14 +321,14 @@ class PatientCard extends StatelessWidget {
                               children: [
                                 TextSpan(
                                   text: '\u00A0${tr('din 100')}',
-                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0, color: AppColors.textMuted),
+                                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: AppColors.textMuted),
                                 ),
                               ],
                             ),
                             style: const TextStyle(
                               fontSize: 32,
                               height: 1.1,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w600,
                               letterSpacing: -0.8,
                               fontFeatures: tabular,
                             ),
@@ -402,7 +376,7 @@ class PatientCard extends StatelessWidget {
                             reason,
                             style: TextStyle(
                               fontSize: 15,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w600,
                               color: flag == RiskFlag.impact ? AppColors.badFg : AppColors.warningFg,
                             ),
                           ),

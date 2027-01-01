@@ -70,7 +70,7 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
                   Text(
                     S.appTitle,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w600, letterSpacing: -0.3),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -89,7 +89,7 @@ class _BiometricLockScreenState extends ConsumerState<BiometricLockScreen> {
                     FitWords.text(
                       tr('Nu s-a confirmat identitatea. Încearcă din nou sau intră cu parola.'),
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.recordingText),
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.recordingText),
                     ),
                   ],
                   const SizedBox(height: 12),

@@ -51,26 +51,25 @@ class _GradientButtonState extends State<GradientButton> {
     final enabled = widget.onPressed != null;
     final style = FilledButton.styleFrom(
       minimumSize: Size.fromHeight(widget.height),
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
       backgroundColor: enabled ? Colors.transparent : AppColors.track,
       disabledBackgroundColor: AppColors.track,
       shadowColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       foregroundColor: Colors.white,
-      textStyle: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 20, fontWeight: FontWeight.w800),
+      textStyle: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 18, height: 1.25, fontWeight: FontWeight.w600),
     );
     // Pe două rânduri, textul e cât rândul cel mai lung: iconița rămâne lângă el.
     final label = FitWords(
       child: Text(widget.label, textAlign: TextAlign.center, textWidthBasis: TextWidthBasis.longestLine),
     );
     final button = widget.icon != null
-        ? FilledButton.icon(onPressed: enabled ? _activate : null, style: style, icon: Icon(widget.icon, size: 26, fill: 1), label: label)
+        ? FilledButton.icon(onPressed: enabled ? _activate : null, style: style, icon: Icon(widget.icon, size: 23, fill: 1), label: label)
         : FilledButton(onPressed: enabled ? _activate : null, style: style, child: label);
     return DecoratedBox(
       decoration: ShapeDecoration(
         shape: smooth(AppSizes.buttonRadius),
         gradient: enabled ? (widget.danger ? AppColors.dangerGradient : AppColors.gradient) : null,
-        shadows: enabled ? (widget.danger ? AppShadows.glow(AppColors.danger) : AppShadows.button) : const [],
       ),
       child: button,
     );

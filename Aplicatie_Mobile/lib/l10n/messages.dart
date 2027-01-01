@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' show BuildContext, Locale, Localizations;
 import 'package:intl/intl.dart';
@@ -25,7 +26,14 @@ abstract final class UiMessages {
   static Locale localeFor(String code) => code == 'zh' ? const Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans') : Locale(code);
 
   static String language = 'ro';
-  static String get fontFamily => scriptFonts[language] ?? 'Atkinson';
+
+  /// Fontul textului. În aplicația de iPhone, cel al telefonului; în rest Inter, care îi seamănă cel mai mult.
+  static String get fontFamily => scriptFonts[language] ?? (_phoneFont ? 'CupertinoSystemText' : 'Inter');
+
+  /// Fontul titlurilor și al cifrelor mari: aceleași litere, desenate mai strâns.
+  static String get displayFont => scriptFonts[language] ?? (_phoneFont ? 'CupertinoSystemDisplay' : 'InterDisplay');
+
+  static bool get _phoneFont => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
   static Map<String, String> _catalog = const {};
   static int _request = 0;
 
@@ -45,6 +53,9 @@ abstract final class UiMessages {
     return true;
   }
 }
+
+/// Pune punctul la capătul unei propoziții; în chineză și japoneză, pe al lor.
+String sentence(String text) => '$text${const {'zh', 'ja'}.contains(UiMessages.language) ? '。' : '.'}';
 
 final _argument = RegExp(r'\{(\d+)\}');
 

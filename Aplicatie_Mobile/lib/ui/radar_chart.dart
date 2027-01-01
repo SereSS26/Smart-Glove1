@@ -156,7 +156,7 @@ class MultimodalRadarChart extends StatelessWidget {
                     Flexible(
                       child: FitWords.text(
                         tr('Scor global: {0} / 100', [score]),
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.accentDark, fontFeatures: tabular),
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.accentDark, fontFeatures: tabular),
                       ),
                     ),
                   ],
@@ -170,7 +170,7 @@ class MultimodalRadarChart extends StatelessWidget {
                     delta > 0 ? '+$delta' : '$delta',
                     style: TextStyle(
                       fontSize: 13,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: delta > 0 ? AppColors.okFg : AppColors.badFg,
                       fontFeatures: tabular,
                     ),
@@ -241,7 +241,7 @@ class _LegendDot extends StatelessWidget {
         Flexible(
           child: FitWords.text(
             label,
-            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textMuted),
           ),
         ),
       ],
@@ -303,7 +303,7 @@ class _RadarPainter extends CustomPainter {
               style: TextStyle(
                 fontFamily: UiMessages.fontFamily,
                 fontSize: 13,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w600,
                 color: AppColors.text,
                 height: 1.2,
               ),
@@ -313,7 +313,7 @@ class _RadarPainter extends CustomPainter {
               style: TextStyle(
                 fontFamily: UiMessages.fontFamily,
                 fontSize: 13,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: val == null ? AppColors.textMuted : AppColors.accentDark,
                 height: 1.2,
               ),

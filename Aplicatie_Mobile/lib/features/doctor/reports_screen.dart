@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
 import '../../app.dart';
+import '../../core/fit_words.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -186,8 +187,8 @@ class _CheckRow extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                      if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                      FitWords.text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+                      if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                     ],
                   ),
                 ),

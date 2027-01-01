@@ -75,7 +75,7 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 Expanded(
                   child: Text(
                     tr('Link trimis. Verifică e-mailul și dosarul Spam.'),
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.okFg),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.okFg),
                   ),
                 ),
               ],

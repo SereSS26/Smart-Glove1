@@ -23,7 +23,35 @@ extension VoiceBandLook on VoiceBand {
   };
 }
 
-/// Măsurile din spatele indicelui, pentru medic. [metrics] vine din rezultatul salvat.
+/// Măsurile din spatele indicelui, cele mai importante întâi. [metrics] vine din rezultatul salvat.
+List<Widget> voiceMeasures(Map<String, num> metrics, MessageLookup tr) {
+  String? value(String key, int decimals, String unit) => switch (metrics[key]) {
+    null => null,
+    final v => '${Fmt.fixed(v, decimals)}${unit.isEmpty ? '' : ' $unit'}',
+  };
+  String rate(String key) => switch (metrics[key]) {
+    null || 0 => tr('oscilație 3–8 Hz'),
+    final hz => tr('la {0} Hz', [Fmt.hz(hz.toDouble())]),
+  };
+  final tiles = [
+    (tr('Tremorul tonului'), value('f0_tremor_pct', 1, '%'), rate('f0_tremor_hz')),
+    (tr('Tremorul intensității'), value('amp_tremor_pct', 1, '%'), rate('amp_tremor_hz')),
+    (tr('Instabilitate (PPE)'), value('ppe', 2, ''), tr('0 = perfect regulat')),
+    (tr('Tonul vocii (F0)'), value('f0_hz', 0, 'Hz'), tr('mediana')),
+    (tr('Jitter'), value('jitter_pct', 2, '%'), tr('variația perioadei')),
+    (tr('Shimmer'), value('shimmer_pct', 2, '%'), tr('variația amplitudinii')),
+    (tr('HNR'), value('hnr_db', 1, 'dB'), tr('voce față de zgomot')),
+    (tr('CPPS'), value('cpps_db', 1, 'dB'), tr('claritatea vocii')),
+    (tr('Semnal / zgomot'), value('snr_db', 0, 'dB'), tr('camera')),
+    (tr('Voce analizată'), value('core_seconds', 1, 's'), tr('partea stabilă')),
+  ];
+  return [
+    for (final (label, text, sub) in tiles)
+      if (text != null) Metric(title: label, color: AppColors.healthIndigoFg, value: text, detail: sub),
+  ];
+}
+
+/// Toate măsurile, pentru medic, cu nota despre cele care nu intră în indice.
 class VoiceMeasuresGrid extends StatelessWidget {
   const VoiceMeasuresGrid({super.key, required this.metrics});
 
@@ -32,36 +60,10 @@ class VoiceMeasuresGrid extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    String? value(String key, int decimals, String unit) => switch (metrics[key]) {
-      null => null,
-      final v => '${Fmt.fixed(v, decimals)}${unit.isEmpty ? '' : ' $unit'}',
-    };
-    String rate(String key) => switch (metrics[key]) {
-      null || 0 => tr('oscilație 3–8 Hz'),
-      final hz => tr('la {0} Hz', [Fmt.hz(hz.toDouble())]),
-    };
-    final tiles = [
-      (tr('Tremorul tonului'), value('f0_tremor_pct', 1, '%'), rate('f0_tremor_hz')),
-      (tr('Tremorul intensității'), value('amp_tremor_pct', 1, '%'), rate('amp_tremor_hz')),
-      (tr('Instabilitate (PPE)'), value('ppe', 2, ''), tr('0 = perfect regulat')),
-      (tr('Tonul vocii (F0)'), value('f0_hz', 0, 'Hz'), tr('mediana')),
-      (tr('Jitter'), value('jitter_pct', 2, '%'), tr('variația perioadei')),
-      (tr('Shimmer'), value('shimmer_pct', 2, '%'), tr('variația amplitudinii')),
-      (tr('HNR'), value('hnr_db', 1, 'dB'), tr('voce față de zgomot')),
-      (tr('CPPS'), value('cpps_db', 1, 'dB'), tr('claritatea vocii')),
-      (tr('Semnal / zgomot'), value('snr_db', 0, 'dB'), tr('camera')),
-      (tr('Voce analizată'), value('core_seconds', 1, 's'), tr('partea stabilă')),
-    ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        MetricGrid(
-          spacing: 16,
-          children: [
-            for (final (label, text, sub) in tiles)
-              if (text != null) Metric(title: label, color: AppColors.healthIndigoFg, value: text, detail: sub),
-          ],
-        ),
+        MetricGrid(spacing: 16, children: voiceMeasures(metrics, tr)),
         const SizedBox(height: 10),
         Text(
           metrics['on_phone'] == 1

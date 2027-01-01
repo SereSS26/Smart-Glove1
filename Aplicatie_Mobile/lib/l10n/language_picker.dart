@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
-import '../core/fit_words.dart';
 import '../core/theme.dart';
+import '../core/widgets.dart';
 import '../state/providers.dart';
+import '../ui/app_sheet.dart';
+import '../ui/settings_rows.dart';
 import 'messages.dart';
 
 class LanguageController extends Notifier<String> {
@@ -27,29 +29,18 @@ class LanguagePicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final current = ref.watch(languageProvider);
-    return OutlinedButton.icon(
-      icon: const Icon(Symbols.language_rounded),
-      label: Text(UiMessages.names[current]!, semanticsLabel: '${tr('Limbă')} · ${UiMessages.names[current]}', textAlign: TextAlign.center),
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(56, 56),
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 20, 8),
-        side: hairline(),
-      ),
+    return GlassCapsuleButton(
+      icon: Symbols.language_rounded,
+      label: UiMessages.names[current]!,
+      semanticsLabel: '${tr('Limbă')} · ${UiMessages.names[current]}',
       onPressed: () async {
-        final chosen = await showModalBottomSheet<String>(
-          context: context,
-          showDragHandle: true,
-          isScrollControlled: true,
-          builder: (context) => SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * .78),
-              child: ListView(
-                shrinkWrap: true,
+        final chosen = await showAppSheet<String>(
+          context,
+          (context) => AppSheet(
+            title: tr('Alege limba'),
+            children: [
+              SettingsGroup(
                 children: [
-                  Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 8),
-                    child: FitWords.text(tr('Alege limba'), style: Theme.of(context).textTheme.titleLarge),
-                  ),
                   for (final entry in UiMessages.names.entries)
                     ListTile(
                       minTileHeight: 58,
@@ -64,7 +55,7 @@ class LanguagePicker extends ConsumerWidget {
                     ),
                 ],
               ),
-            ),
+            ],
           ),
         );
         if (chosen != null && chosen != current && context.mounted) {

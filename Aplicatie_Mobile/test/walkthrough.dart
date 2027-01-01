@@ -35,7 +35,6 @@ import 'package:manusa_app/features/doctor/patient_detail_screen.dart';
 import 'package:manusa_app/features/history/charts.dart';
 import 'package:manusa_app/features/history/history_screen.dart';
 import 'package:manusa_app/features/history/session_detail_screen.dart';
-import 'package:manusa_app/features/live/sos_dialog.dart';
 import 'package:manusa_app/features/medications/import_text_screen.dart';
 import 'package:manusa_app/features/medications/review_medications_screen.dart';
 import 'package:manusa_app/features/medications/scan_screen.dart';
@@ -48,6 +47,10 @@ import 'package:manusa_app/features/settings/delete_account_screen.dart';
 import 'package:manusa_app/features/settings/emergency_contact_screen.dart';
 import 'package:manusa_app/features/settings/info_screens.dart';
 import 'package:manusa_app/features/settings/privacy_screen.dart';
+import 'package:manusa_app/features/settings/settings_screen.dart';
+import 'package:manusa_app/features/settings/sos_dialog.dart';
+import 'package:manusa_app/features/summary/summary_data.dart';
+import 'package:manusa_app/features/summary/summary_screen.dart';
 import 'package:manusa_app/features/tests/spiral_test_screen.dart';
 import 'package:manusa_app/features/tests/test_picker_screen.dart';
 import 'package:manusa_app/features/tests/test_result_screen.dart';
@@ -98,7 +101,7 @@ class Walkthrough {
     List<Override> overrides = const [],
   }) => pumpApp(
     tester,
-    prefs: {'theme': brightness.name, 'rem.exactAsked': true, ...prefs},
+    prefs: {'appearance': brightness.name, 'rem.exactAsked': true, ...prefs},
     auth: auth,
     database: database,
     size: size,
@@ -121,6 +124,27 @@ class Walkthrough {
   Future<void> _tab(int index, String name) async {
     await tester.tap(find.byKey(ValueKey('fila $index')));
     await settle(tester);
+    await visit(name);
+  }
+
+  /// Coboară cu un ecran, arată ce urmează, apoi se întoarce sus.
+  Future<void> _further(String name) async {
+    for (final position in scrollPositions()) {
+      position.jumpTo(min(size.height * 0.72, position.maxScrollExtent));
+    }
+    await tester.pump(const Duration(milliseconds: 1500));
+    await visit(name);
+    for (final position in scrollPositions()) {
+      position.jumpTo(0);
+    }
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  /// Deschide o pagină din fila Rezumat, ca din cartonașul ei de sus.
+  Future<void> _topic(SummaryTopic topic, String name) async {
+    _container.read(summaryTopicProvider.notifier).open(topic);
+    // Destul cât să dispară și linia derulării.
+    await settle(tester, times: 16);
     await visit(name);
   }
 
@@ -176,6 +200,10 @@ class Walkthrough {
     // Ca un om: derulează doar dacă nu se vede deja.
     if (finder.hitTestable().evaluate().isEmpty) await tester.ensureVisible(finder);
     await tester.pump(const Duration(milliseconds: 400));
+    // O alertă de jos poate acoperi butonul câteva secunde.
+    for (var i = 0; i < 40 && finder.hitTestable().evaluate().isEmpty; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
     await tester.tap(finder);
     await settle(tester);
   }
@@ -258,12 +286,18 @@ class Walkthrough {
   Future<void> patient() async {
     final db = await _history();
     await _app(prefs: _patient, database: db);
-    await visit('pacient_01_live');
+    await visit('pacient_01_rezumat');
+    await _further('pacient_01_rezumat_jos');
+    await _topic(SummaryTopic.tremor, 'pacient_01a_tremor');
+    await _further('pacient_01a_tremor_jos');
+    await _topic(SummaryTopic.doses, 'pacient_01b_doze');
+    await _topic(SummaryTopic.voice, 'pacient_01c_voce');
+    await _topic(SummaryTopic.tapping, 'pacient_01d_tapping');
     await _tab(1, 'pacient_02_istoric');
     // Un grafic atins arată valoarea zilei; eticheta dispare singură.
     final chart = find.byType(IndexBarChart);
-    await tester.ensureVisible(chart);
-    await tester.pump(const Duration(milliseconds: 300));
+    await Scrollable.ensureVisible(tester.element(chart), alignment: 0.5);
+    await settle(tester, times: 12);
     await tester.tapAt(tester.getRect(chart).centerLeft + const Offset(60, 0));
     await settle(tester, times: 3);
     await visit('pacient_02_istoric_atins');
@@ -272,8 +306,15 @@ class Walkthrough {
     await visit('pacient_02_observatii');
     _navigator.popUntil((route) => route.isFirst);
     await settle(tester, times: 5);
-    await _tab(2, 'pacient_03_notificari');
-    await _tab(3, 'pacient_04_setari');
+    await _tab(2, 'pacient_03_exploreaza');
+    await _further('pacient_03_exploreaza_jos');
+    await tester.enterText(find.byType(TextField), tr('Voce'));
+    await settle(tester, times: 3);
+    await visit('pacient_03_cautare');
+    await tester.enterText(find.byType(TextField), '');
+    await settle(tester, times: 3);
+    await _page('pacient_04_medicamente', const RemindersScreen(), then: () => _further('pacient_04_medicamente_jos'));
+    await _page('pacient_04_setari', const SettingsScreen());
 
     await _page('pacient_05_sesiuni', const SessionsScreen(period: Period.month, offset: 0));
     final sessions = (await tester.runAsync(() => db.sessions(simulated: true)))!;
@@ -326,10 +367,15 @@ class Walkthrough {
         careTeamProvider.overrideWithValue(_CareTeam()),
       ],
     );
-    await visit('pacient_30_live_fara_manusa');
+    await visit('pacient_30_rezumat_gol');
+    await _topic(SummaryTopic.tremor, 'pacient_30a_fara_manusa');
+    await _topic(SummaryTopic.doses, 'pacient_30b_fara_doze');
+    await _topic(SummaryTopic.voice, 'pacient_30c_fara_voce');
+    await _topic(SummaryTopic.tapping, 'pacient_30d_fara_tapping');
     await _tab(1, 'pacient_31_istoric_gol');
-    await _tab(2, 'pacient_32_notificari_gol');
-    await _tab(3, 'pacient_33_setari_cont');
+    await _tab(2, 'pacient_32_exploreaza_gol');
+    await _page('pacient_32_medicamente_gol', const RemindersScreen());
+    await _page('pacient_33_setari_cont', const SettingsScreen());
     await _page('pacient_34_cod_cu_medici', const CareCodeScreen());
     await _page('pacient_35_sterge_contul', const DeleteAccountScreen());
   }
@@ -617,7 +663,7 @@ class Walkthrough {
     await doctor();
   }
 
-  WidgetRef get _ref => tester.element(find.byType(RemindersScreen, skipOffstage: false)) as WidgetRef;
+  WidgetRef get _ref => tester.element(find.byType(SummaryScreen, skipOffstage: false)) as WidgetRef;
 
   Future<void> _drawSpiral() async {
     final canvas = tester.getRect(find.byWidgetPredicate((w) => w is GestureDetector && w.onPanUpdate != null).first);

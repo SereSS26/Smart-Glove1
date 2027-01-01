@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -8,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import 'l10n/messages.dart';
+import 'core/fit_words.dart';
 import 'core/responsive.dart';
 import 'core/strings.dart';
 import 'l10n/language_picker.dart';
@@ -27,14 +29,14 @@ import 'features/doctor/doctor_settings_screen.dart';
 import 'features/doctor/patients_screen.dart';
 import 'features/doctor/reports_screen.dart';
 import 'features/doctor/weekly_summary.dart';
+import 'features/browse/browse_screen.dart';
 import 'features/history/history_screen.dart';
-import 'features/live/live_screen.dart';
-import 'features/live/sos_dialog.dart';
 import 'features/medications/import_text_screen.dart';
 import 'features/medications/scan_screen.dart';
 import 'features/onboarding/onboarding_screen.dart';
-import 'features/reminders/reminders_screen.dart';
-import 'features/settings/settings_screen.dart';
+import 'features/settings/sos_dialog.dart';
+import 'features/summary/summary_data.dart';
+import 'features/summary/summary_screen.dart';
 import 'features/tests/test_runner_screen.dart';
 import 'services/biometric_auth.dart';
 import 'services/feedback.dart';
@@ -151,6 +153,7 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
       darkTheme: buildTheme(Brightness.dark),
       themeMode: mode,
       themeAnimationDuration: Duration.zero,
+      scrollBehavior: const _PhoneScroll(),
       scaffoldMessengerKey: _messengerKey,
       builder: (context, child) {
         _applyTheme(context);
@@ -170,6 +173,37 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
       home: const AuthGate(),
     );
   }
+}
+
+/// Derularea de pe iPhone, peste tot: pagina sare puțin la capete, iar linia subțire din dreapta se vede doar cât se mișcă.
+class _PhoneScroll extends MaterialScrollBehavior {
+  const _PhoneScroll();
+
+  /// Și cu mouse-ul se trage de pagină, ca pe telefon.
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) => const BouncingScrollPhysics();
+
+  @override
+  Widget buildOverscrollIndicator(BuildContext context, Widget child, ScrollableDetails details) => child;
+
+  @override
+  Widget buildScrollbar(BuildContext context, Widget child, ScrollableDetails details) =>
+      axisDirectionToAxis(details.direction) == Axis.vertical
+      ? RawScrollbar(
+          controller: details.controller,
+          interactive: false,
+          thickness: 3,
+          radius: const Radius.circular(2),
+          mainAxisMargin: 4,
+          crossAxisMargin: 3,
+          thumbColor: AppColors.text.withValues(alpha: 0.35),
+          timeToFade: const Duration(milliseconds: 900),
+          child: child,
+        )
+      : child;
 }
 
 /// Acoperă datele în lista de aplicații deschise, când blocarea e pornită.
@@ -202,7 +236,7 @@ class AuthGate extends ConsumerWidget {
   }
 }
 
-/// Fila aleasă în aplicația pacientului (Live, Istoric, Remindere, Setări). Se poate schimba de oriunde.
+/// Fila aleasă în aplicația pacientului (Rezumat, Istoric, Explorează). Se poate schimba de oriunde.
 class PatientTab extends Notifier<int> {
   @override
   int build() => 0;
@@ -212,13 +246,12 @@ class PatientTab extends Notifier<int> {
 final patientTabProvider = NotifierProvider<PatientTab, int>(PatientTab.new);
 
 abstract final class Tabs {
-  static const live = 0;
+  static const summary = 0;
   static const history = 1;
-  static const reminders = 2;
-  static const settings = 3;
+  static const browse = 2;
 }
 
-/// Aplicația pacientului: cele 4 file, bara de jos și mesajul de alertă.
+/// Aplicația pacientului: cele 3 file, bara de jos și mesajul de alertă.
 class PatientShell extends ConsumerStatefulWidget {
   const PatientShell({super.key});
 
@@ -227,7 +260,7 @@ class PatientShell extends ConsumerStatefulWidget {
 }
 
 class _PatientShellState extends ConsumerState<PatientShell> {
-  final _visitedTabs = <int>{Tabs.live};
+  final _visitedTabs = <int>{Tabs.summary};
   StreamSubscription<int>? _alerts;
   StreamSubscription<NotificationResponse>? _notes;
   StreamSubscription<SharedItem>? _shared;
@@ -268,6 +301,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
 
   void _onResume() {
     ref.read(syncProvider.notifier).syncNow();
+    ref.read(remindersActionsProvider).refresh();
     // Omul s-a întors în aplicație: poate și mănușa e din nou lângă telefon.
     final glove = ref.read(gloveSourceProvider);
     if (glove.link.issue == GloveIssue.notFound) unawaited(glove.retry());
@@ -285,7 +319,6 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   Future<void> _onShared(SharedItem item) async {
     if (!mounted) return;
     final inbox = ref.read(shareInboxProvider);
-    ref.read(patientTabProvider.notifier).go(Tabs.reminders);
     final screen = item.imagePath != null ? ScanScreen(imagePath: item.imagePath) : ImportTextScreen(initial: item.text!.trim());
     try {
       await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
@@ -303,16 +336,20 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   /// O apăsare pe o notificare: butoanele de doză se execută, restul deschid locul potrivit.
   Future<void> _onNote(NotificationResponse r) async {
     final tap = NoteTap.parse(r);
-    final tabs = ref.read(patientTabProvider.notifier);
+    void summary(SummaryTopic topic) {
+      ref.read(summaryTopicProvider.notifier).open(topic);
+      ref.read(patientTabProvider.notifier).go(Tabs.summary);
+    }
+
     switch (tap) {
       case DoseTap(action: final a?) when a.isNotEmpty:
         await handleDoseAction(tap, ref.read(medicationRepositoryProvider), ref.read(notificationsProvider));
         ref.read(remindersActionsProvider).refresh();
         if (a == NoteAction.taken) showMessage(tr('Am notat doza.'));
       case DoseTap() || OpenReminders():
-        tabs.go(Tabs.reminders);
+        summary(SummaryTopic.doses);
       case TestTap():
-        tabs.go(Tabs.live);
+        summary(SummaryTopic.overview);
         if (mounted) {
           Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TestRunnerScreen(tests: TestKind.assessment)));
         }
@@ -327,6 +364,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
       ..showSnackBar(
         SnackBar(
           backgroundColor: AppColors.danger,
+          shape: smooth(26),
           width: _snackWidth(),
           duration: const Duration(seconds: 6),
           content: Row(
@@ -334,9 +372,9 @@ class _PatientShellState extends ConsumerState<PatientShell> {
               const Icon(Symbols.warning_rounded, color: AppColors.onDanger),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(
+                child: FitWords.text(
                   tr('{0}: indice {1}', [tr(S.alertTitle), index]),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.onDanger),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.onDanger),
                 ),
               ),
             ],
@@ -389,25 +427,26 @@ class _PatientShellState extends ConsumerState<PatientShell> {
     ref.watch(alertServiceProvider);
     final tab = ref.watch(patientTabProvider);
     _visitedTabs.add(tab);
-    final largeText = MediaQuery.textScalerOf(context).scale(15) > 15 * 1.3;
     return _AppShell(
       selected: tab,
-      onSelected: (i) => ref.read(patientTabProvider.notifier).go(i),
+      onSelected: (i) {
+        // Apăsată încă o dată, fila Rezumat se întoarce la pagina cu toate.
+        if (i == tab && i == Tabs.summary) ref.read(summaryTopicProvider.notifier).open(SummaryTopic.overview);
+        ref.read(patientTabProvider.notifier).go(i);
+      },
       onAssistant: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AssistantScreen(listen: true))),
       tabs: [
-        AppTab(Symbols.ecg_heart_rounded, tr(S.tabLive)),
+        AppTab(Symbols.back_hand_rounded, tr(S.tabSummary)),
         AppTab(Symbols.bar_chart_rounded, tr(S.tabHistory)),
-        AppTab(Symbols.notifications_rounded, largeText ? tr('Doze') : tr(S.tabReminders), hint: tr(S.tabReminders)),
-        AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+        AppTab(Symbols.grid_view_rounded, tr(S.tabBrowse)),
       ],
       pages: [
         TickerMode(
-          enabled: tab == Tabs.live,
-          child: LiveScreen(active: tab == Tabs.live),
+          enabled: tab == Tabs.summary,
+          child: SummaryScreen(active: tab == Tabs.summary),
         ),
         _visitedTabs.contains(Tabs.history) ? const HistoryScreen() : const SizedBox.shrink(),
-        _visitedTabs.contains(Tabs.reminders) ? const RemindersScreen() : const SizedBox.shrink(),
-        _visitedTabs.contains(Tabs.settings) ? const SettingsScreen() : const SizedBox.shrink(),
+        _visitedTabs.contains(Tabs.browse) ? const BrowseScreen() : const SizedBox.shrink(),
       ],
     );
   }
@@ -457,7 +496,7 @@ class _AppShell extends StatelessWidget {
                 removeLeft: side && ltr,
                 removeRight: side && !ltr,
                 // IndexedStack păstrează starea fiecărei file când treci de la una la alta. Fiecare filă primește tot
-                // ecranul: altfel Live ar sta la mijloc până se deschide altă filă.
+                // ecranul: altfel prima ar sta la mijloc până se deschide altă filă.
                 child: IndexedStack(sizing: StackFit.expand, index: selected, children: pages),
               ),
             ),
@@ -514,7 +553,7 @@ class _DoctorShellState extends ConsumerState<DoctorShell> {
       tabs: [
         AppTab(Symbols.group_rounded, tr(S.tabPatients)),
         AppTab(Symbols.description_rounded, tr(S.tabReports)),
-        AppTab(Symbols.tune_rounded, tr(S.tabSettings)),
+        AppTab(Symbols.settings_rounded, tr(S.tabSettings)),
       ],
       pages: [
         const PatientsScreen(),
@@ -537,7 +576,7 @@ void showMessage(String text, {String? actionLabel, VoidCallback? onAction}) {
     ?..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(
-        content: Text(text),
+        content: FitWords.text(text),
         width: _snackWidth(),
         duration: Duration(seconds: actionLabel == null ? 4 : 5),
         action: actionLabel == null ? null : SnackBarAction(label: actionLabel, onPressed: onAction ?? () {}),

@@ -415,7 +415,7 @@ class _StatusCard extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          FitWords.text(status.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.2)),
+                          FitWords.text(status.title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2)),
                           if (status.name case final name?) ...[
                             const SizedBox(height: 2),
                             FitWords.text(name, style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
@@ -476,7 +476,7 @@ class _Signal extends StatelessWidget {
               3 => tr('Semnal bun'),
               2 => tr('Semnal mediu'),
               _ => tr('Semnal slab: apropie telefonul de mănușă'),
-            }, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+            }, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500)),
           ),
         ],
       ),
@@ -502,7 +502,7 @@ class _Calibration extends StatelessWidget {
           Expanded(
             child: Text(
               tr('Calibrată: senzorii sunt pregătiți.'),
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.okFg),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.okFg),
             ),
           ),
         ],
@@ -546,7 +546,7 @@ class _Results extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FitWords.text(g.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w800)),
+                  FitWords.text(g.name, style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   _Signal(rssi: g.rssi),
                   const SizedBox(height: 14),
@@ -605,7 +605,7 @@ class _PairingGuide extends StatelessWidget {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            FitWords.text('${i + 1}. $title', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                            FitWords.text('${i + 1}. $title', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
                             const SizedBox(height: 4),
                             FitWords.text(body, style: const TextStyle(fontSize: 18, height: 1.35)),
                           ],

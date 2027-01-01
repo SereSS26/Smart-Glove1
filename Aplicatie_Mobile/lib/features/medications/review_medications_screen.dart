@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -14,6 +16,7 @@ import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import '../reminders/exact_alarm_prompt.dart';
 import '../reminders/medication_form.dart';
+import '../reminders/reminders_screen.dart';
 
 /// „Verifică medicamentele”: după scanare sau import, nimic nu se salvează fără acest ecran.
 class ReviewMedicationsScreen extends ConsumerStatefulWidget {
@@ -63,8 +66,10 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
       if (!mounted) return;
       await askExactAlarms(context, ref);
       if (!mounted) return;
-      Navigator.of(context).popUntil((r) => r.isFirst);
-      ref.read(patientTabProvider.notifier).go(Tabs.reminders);
+      // Închide scanarea și arată lista, cu medicamentele noi în ea.
+      unawaited(
+        Navigator.of(context).pushAndRemoveUntil(MaterialPageRoute<void>(builder: (_) => const RemindersScreen()), (r) => r.isFirst),
+      );
       showMessage(chosen.length == 1 ? tr('Am adăugat {0}.', [chosen.first.title]) : tr('Am adăugat {0} medicamente.', [chosen.length]));
     } catch (e) {
       if (mounted) {
@@ -98,10 +103,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
           children: [
             Container(
               padding: const EdgeInsets.all(14),
-              decoration: ShapeDecoration(
-                color: AppColors.warningBg,
-                shape: smooth(20, side: BorderSide(color: AppColors.warningBorder)),
-              ),
+              decoration: ShapeDecoration(color: AppColors.warningBg, shape: smooth(20)),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -115,7 +117,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                               'Aplicația poate citi greșit. Confirmă denumirea cu cutia și administrarea cu rețeta. Nu completăm automat orele.{0}',
                               [''],
                             ),
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: AppColors.warningFg, height: 1.35),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: AppColors.warningFg, height: 1.35),
                     ),
                   ),
                 ],
@@ -136,7 +138,7 @@ class _ReviewMedicationsScreenState extends ConsumerState<ReviewMedicationsScree
                               _keep[i] ? tr('Îl adaug') : tr('Nu îl adaug'),
                               style: TextStyle(
                                 fontSize: 17,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w600,
                                 color: _keep[i] ? AppColors.text : AppColors.textMuted,
                               ),
                             ),

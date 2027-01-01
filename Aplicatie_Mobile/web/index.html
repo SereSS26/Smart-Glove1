@@ -27,8 +27,17 @@
     #incarcare { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
       gap: 14px; color: #1C1C1E; font: 600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
     #incarcare img { width: 72px; height: 72px; border-radius: 17px; }
-    @media (prefers-color-scheme: dark) { html, body { background: #000000; } #incarcare { color: #FFFFFF; } }
+    .intunecat, .intunecat body { background: #000000; }
+    .intunecat #incarcare { color: #FFFFFF; }
   </style>
+  <script>
+    // Ecranul de încărcare are culoarea temei alese în aplicație; implicit, cea deschisă.
+    try {
+      var tema = localStorage.getItem('flutter.appearance') || (localStorage.getItem('flutter.theme') === '"dark"' ? '"dark"' : '');
+      var noapte = matchMedia('(prefers-color-scheme: dark)').matches;
+      if (tema === '"dark"' || (tema === '"system"' && noapte)) document.documentElement.classList.add('intunecat');
+    } catch (e) { /* fără acces la memoria browserului: rămâne deschis */ }
+  </script>
 </head>
 <body>
   <div id="incarcare" role="status"><img src="icons/Icon-192.png" alt=""><div>Smart Glove</div></div>

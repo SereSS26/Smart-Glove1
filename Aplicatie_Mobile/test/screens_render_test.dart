@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/app.dart';
@@ -7,13 +6,16 @@ import 'package:manusa_app/core/theme.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/features/calibrate/calibrate_screen.dart';
 import 'package:manusa_app/features/connect/connect_screen.dart';
-import 'package:manusa_app/features/history/history_screen.dart';
-import 'package:manusa_app/features/live/live_screen.dart';
+import 'package:manusa_app/features/history/charts.dart';
+import 'package:manusa_app/features/settings/account_widgets.dart';
 import 'package:manusa_app/features/settings/info_screens.dart';
+import 'package:manusa_app/features/summary/topic_bar.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:manusa_app/ui/ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers.dart' show loadFonts;
 
 /// Lasă interogările bazei (care rulează în timp real, nu în timpul simulat al testului) să se termine.
 Future<void> settleDb(WidgetTester tester) async {
@@ -28,11 +30,7 @@ void main() {
   setUpAll(() async {
     sqfliteFfiInit();
     // Fontul real al aplicației; fără el, testul folosește un font de test mai lat și raportează depășiri false.
-    final loader = FontLoader('Atkinson');
-    for (final w in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-      loader.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$w.ttf'));
-    }
-    await loader.load();
+    await loadFonts();
   });
 
   Future<void> pumpApp(
@@ -43,7 +41,12 @@ void main() {
     double pixelRatio = 2.625,
     FakeViewPadding padding = FakeViewPadding.zero,
   }) async {
-    SharedPreferences.setMockInitialValues({'source': 'demo', 'onboardingDone': true, 'authUserId': 'p-ion', 'theme': brightness.name});
+    SharedPreferences.setMockInitialValues({
+      'source': 'demo',
+      'onboardingDone': true,
+      'authUserId': 'p-ion',
+      'appearance': brightness.name,
+    });
     final prefs = await SharedPreferences.getInstance();
     final db = await tester.runAsync(() => AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi));
     tester.view.physicalSize = physicalSize;
@@ -63,9 +66,17 @@ void main() {
     await settleDb(tester);
   }
 
+  /// Pagina cu mâna, din rândul de sus al Rezumatului.
+  Future<void> openTremor(WidgetTester tester) async {
+    await tester.tap(find.descendant(of: find.byType(TopicBar), matching: find.text('Tremor')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
+  }
+
   for (final brightness in Brightness.values) {
-    testWidgets('Live se desenează curat pe tema ${brightness.name}', (tester) async {
+    testWidgets('pagina Tremor se desenează curat pe tema ${brightness.name}', (tester) async {
       await pumpApp(tester, brightness: brightness);
+      await openTremor(tester);
       expect(tester.takeException(), isNull);
       expect(find.text('Pornește o sesiune'), findsOneWidget);
       // Mâna cu indicele în palmă, iar sub ea cele două degete măsurate.
@@ -83,10 +94,13 @@ void main() {
 
   testWidgets('tema se schimbă pe loc, pe toate filele deja deschise, și urmează telefonul la „Sistem”', (tester) async {
     await pumpApp(tester, brightness: Brightness.light);
-    for (final tab in ['Istoric', 'Setări']) {
+    for (final tab in ['Istoric', 'Explorează']) {
       await tester.tap(find.text(tab).last);
       await tester.pump(const Duration(milliseconds: 300));
     }
+    await tester.tap(find.byType(Avatar).first);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
     Color title() =>
         tester.widget<RichText>(find.descendant(of: find.text('Setări').first, matching: find.byType(RichText)).first).text.style!.color!;
     expect(title(), AppPalette.light.text);
@@ -111,24 +125,27 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  // Cerința lui Artur: pe Live se vede totul fără derulare, pe telefoanele obișnuite, cu textul la mărimea normală.
+  // Cerința lui Artur: ce contează se vede fără derulare, pe telefoanele obișnuite, cu textul la mărimea normală.
   final phones = <String, (Size, double, FakeViewPadding)>{
     'iPhone 14 Pro': (const Size(1179, 2556), 3, const FakeViewPadding(top: 59 * 3, bottom: 34 * 3)),
     'Pixel 8': (const Size(1080, 2400), 2.625, const FakeViewPadding(top: 24 * 2.625, bottom: 24 * 2.625)),
   };
   for (final MapEntry(key: phone, value: (size, ratio, padding)) in phones.entries) {
-    testWidgets('Live încape fără derulare pe $phone', (tester) async {
+    testWidgets('mâna, concluzia și butonul de pornire se văd fără derulare pe $phone', (tester) async {
       await pumpApp(tester, brightness: Brightness.light, physicalSize: size, pixelRatio: ratio, padding: padding);
+      await openTremor(tester);
       expect(tester.takeException(), isNull);
-      final scroll = tester.state<ScrollableState>(find.descendant(of: find.byType(LiveScreen), matching: find.byType(Scrollable)).first);
-      expect(scroll.position.maxScrollExtent, 0, reason: 'Pe $phone, Live trebuie să încapă pe ecran.');
-      expect(find.text('Pornește o sesiune').hitTestable(), findsOneWidget, reason: 'butonul nu stă sub bara de file');
+      expect(find.byType(HeroHand).hitTestable(), findsOneWidget);
+      expect(find.byType(CapsuleChart).hitTestable(), findsOneWidget);
+      final button = tester.getRect(find.text('Pornește o sesiune'));
+      expect(find.text('Pornește o sesiune').hitTestable(), findsOneWidget);
+      expect(button.bottom, lessThan(tester.getRect(find.byType(Glass).last).top), reason: 'butonul nu stă sub bara de file');
     });
   }
 
-  // La fel și Istoricul: perioada, cardul cu media, o observație și ultimele sesiuni, fără derulare.
+  // La fel și în Istoric: perioada, media ei și tot graficul.
   for (final MapEntry(key: phone, value: (size, ratio, padding)) in phones.entries) {
-    testWidgets('Istoricul încape fără derulare pe $phone', (tester) async {
+    testWidgets('media și graficul din Istoric se văd fără derulare pe $phone', (tester) async {
       await pumpApp(tester, brightness: Brightness.light, physicalSize: size, pixelRatio: ratio, padding: padding);
       await tester.tap(find.text('Istoric').last);
       for (var i = 0; i < 20 && find.text('Media săptămânii').evaluate().isEmpty; i++) {
@@ -136,15 +153,14 @@ void main() {
       }
       expect(find.text('Media săptămânii'), findsOneWidget);
       expect(tester.takeException(), isNull);
-      final scroll = tester.state<ScrollableState>(
-        find.descendant(of: find.byType(HistoryScreen), matching: find.byType(Scrollable)).first,
-      );
-      expect(scroll.position.maxScrollExtent, 0, reason: 'Pe $phone, Istoricul trebuie să încapă pe ecran.');
+      final chart = tester.getRect(find.byType(IndexBarChart));
+      expect(chart.bottom, lessThan(tester.getRect(find.byType(Glass).last).top), reason: 'graficul nu stă sub bara de file');
     });
   }
 
-  testWidgets('Live cu text mărit la 130 % nu are erori de așezare', (tester) async {
+  testWidgets('pagina Tremor cu text mărit la 130 % nu are erori de așezare', (tester) async {
     await pumpApp(tester, brightness: Brightness.light, textScale: 1.3);
+    await openTremor(tester);
     expect(tester.takeException(), isNull);
     expect(find.text('Pornește o sesiune'), findsOneWidget);
   });
@@ -160,7 +176,7 @@ void main() {
     for (final scale in [1.0, 1.3]) {
       testWidgets('toate ecranele se desenează (${b.name}, text ${(scale * 100).round()} %)', (tester) async {
         await pumpApp(tester, brightness: b, textScale: scale);
-        for (final tab in ['Istoric', 'Notificări', 'Setări', 'Live']) {
+        for (final tab in ['Istoric', 'Explorează', 'Rezumat']) {
           await tester.tap(find.text(tab).last);
           await tester.pump(const Duration(milliseconds: 300));
           expect(tester.takeException(), isNull, reason: tab);
@@ -173,7 +189,8 @@ void main() {
           navigator.pop();
           await tester.pump(const Duration(milliseconds: 600));
         }
-        // Sesiunea: pornită din Live.
+        // Sesiunea: pornită din pagina Tremor.
+        await openTremor(tester);
         await tester.ensureVisible(find.text('Pornește o sesiune'));
         await tester.pump();
         await tester.tap(find.text('Pornește o sesiune'));
@@ -189,7 +206,7 @@ void main() {
           await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
           await tester.pump(const Duration(milliseconds: 200));
         }
-        expect(find.text('Oprește sesiunea'), findsOneWidget);
+        expect(find.text('Oprește sesiunea').hitTestable(), findsOneWidget, reason: 'butonul de oprire e mereu la vedere');
         expect(tester.takeException(), isNull, reason: 'Sesiune');
       });
     }

@@ -101,7 +101,7 @@ class PrivacyScreen extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        FitWords.text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.25)),
+                        FitWords.text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.25)),
                         const SizedBox(height: 6),
                         FitWords.text(body, style: const TextStyle(fontSize: 17, height: 1.4)),
                       ],

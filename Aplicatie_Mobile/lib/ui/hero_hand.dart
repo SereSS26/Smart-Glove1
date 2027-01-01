@@ -18,6 +18,7 @@ class HeroHand extends StatelessWidget {
     required this.fingers,
     required this.height,
     this.describeFingers = false,
+    this.number = true,
   });
 
   /// Null = nu vin date: mâna rămâne gri, cu o liniuță în palmă.
@@ -28,6 +29,9 @@ class HeroHand extends StatelessWidget {
 
   /// Cititorul de ecran spune și cât sunt îndoite degetele; altfel, cifrele lor sunt scrise în altă parte a paginii.
   final bool describeFingers;
+
+  /// Cifra din palmă; lipsește de pe desenul mic, unde e scrisă alături.
+  final bool number;
 
   static const _grid = Size(210, 208);
   static const _palmCenter = Offset(122, 148);
@@ -59,24 +63,23 @@ class HeroHand extends StatelessWidget {
           duration: duration,
           curve: Curves.easeOutCubic,
           builder: (context, shown, _) => TweenAnimationBuilder<Color?>(
-            tween: ColorTween(end: v == null ? AppColors.track : Severity.fromIndex(v).dot),
+            tween: ColorTween(end: v == null ? AppColors.borderStrong : Severity.fromIndex(v).dot),
             duration: duration,
             builder: (context, color, _) => CustomPaint(
               painter: _HeroPainter(
                 color: color!,
                 bend: [for (var i = 0; i < 2; i++) i < fingers.length ? fingers[i] : null],
-                fill: [fingerColor(0), fingerColor(1)],
-                track: Color.lerp(AppColors.track, AppColors.borderStrong, 0.5)!,
                 page: AppColors.background,
                 dark: AppColors.isDark,
                 empty: v == null,
               ),
               child: Stack(
                 children: [
-                  Positioned.fromRect(
-                    rect: Rect.fromCenter(center: _palmCenter * unit, width: 106 * unit, height: 78 * unit),
-                    child: _number(tr, v == null ? null : shown.round()),
-                  ),
+                  if (number)
+                    Positioned.fromRect(
+                      rect: Rect.fromCenter(center: _palmCenter * unit, width: 106 * unit, height: 78 * unit),
+                      child: _number(tr, v == null ? null : shown.round()),
+                    ),
                 ],
               ),
             ),
@@ -96,12 +99,12 @@ class HeroHand extends StatelessWidget {
           Text(
             shown == null ? '–' : '$shown',
             textScaler: TextScaler.noScaling,
-            style: TextStyle(fontSize: 62, height: 1, letterSpacing: -2, fontWeight: FontWeight.w800, fontFeatures: tabular, color: ink),
+            style: TextStyle(fontSize: 62, height: 1, letterSpacing: -2, fontWeight: FontWeight.w600, fontFeatures: tabular, color: ink),
           ),
           Text(
             tr('din 100'),
             textScaler: TextScaler.noScaling,
-            style: TextStyle(fontSize: 16, height: 1.1, fontWeight: FontWeight.w700, color: ink),
+            style: TextStyle(fontSize: 16, height: 1.1, fontWeight: FontWeight.w600, color: ink),
           ),
         ],
       ),
@@ -109,55 +112,70 @@ class HeroHand extends StatelessWidget {
   }
 }
 
+/// Mâna, ca un singur obiect moale: lumină în palmă, umbră spre margini. Degetul mare și arătătorul se umplu cât sunt
+/// îndoite; mijlociul, inelarul și degetul mic nu sunt măsurate, deci rămân la fel.
 class _HeroPainter extends CustomPainter {
-  _HeroPainter({
-    required this.color,
-    required this.bend,
-    required this.fill,
-    required this.track,
-    required this.page,
-    required this.dark,
-    required this.empty,
-  });
+  _HeroPainter({required this.color, required this.bend, required this.page, required this.dark, required this.empty});
 
   final Color color;
   final List<int?> bend;
-  final List<Color> fill;
-  final Color track, page;
+  final Color page;
   final bool dark, empty;
 
-  static const _palm = Rect.fromLTRB(56, 90, 188, 206);
-  static final _palmShape = RSuperellipse.fromRectAndCorners(
-    _palm,
-    topLeft: const Radius.circular(40),
-    topRight: const Radius.circular(40),
-    bottomLeft: const Radius.circular(64),
-    bottomRight: const Radius.circular(64),
-  );
-
-  /// Mijlociul, inelarul și degetul mic: nu sunt măsurate, deci au culoarea palmei, mai deschisă.
-  static const _others = [Rect.fromLTRB(91, 3, 120, 140), Rect.fromLTRB(126, 17, 155, 140), Rect.fromLTRB(161, 48, 187, 140)];
-  static const _indexFinger = Rect.fromLTRB(56, 23, 85, 140);
+  static const _index = Rect.fromLTRB(56, 23, 85.5, 120);
+  static const _others = [Rect.fromLTRB(90.5, 3, 120, 120), Rect.fromLTRB(125, 15, 154.5, 120), Rect.fromLTRB(159.5, 46, 188, 120)];
 
   // Degetul mare e desenat drept, apoi rotit în jurul bazei lui.
   static const _thumb = Rect.fromLTRB(-15.5, -94, 15.5, 12);
   static const _thumbBase = Offset(76, 170);
   static const _thumbTurn = -46 * math.pi / 180;
 
-  static RRect _capsule(Rect r) => RRect.fromRectAndRadius(r, Radius.circular(r.width / 2));
+  static Path _capsule(Rect r) => Path()..addRRect(RRect.fromRectAndRadius(r, Radius.circular(r.width / 2)));
 
-  static Paint _down(Rect r, Color top, Color bottom) =>
-      Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [top, bottom]).createShader(r);
+  static final _thumbPath = _capsule(_thumb)
+      .transform((Matrix4.translationValues(_thumbBase.dx, _thumbBase.dy, 0)..rotateZ(_thumbTurn)).storage);
 
-  /// Un deget măsurat: se umple dinspre palmă spre vârf. [hidden] = cât din el stă sub palmă.
-  void _measured(Canvas canvas, Rect r, int i, double hidden) {
-    final shape = _capsule(r);
-    canvas.drawRRect(shape, Paint()..color = track);
-    final value = bend[i];
-    if (value == null || value <= 0) return;
-    final level = r.bottom - hidden - (r.height - hidden) * value.clamp(0, 100) / 100;
-    final part = Rect.fromLTRB(r.left, level, r.right, r.bottom);
-    canvas.drawRRect(_capsule(part), _down(part, Color.lerp(fill[i], Colors.white, 0.22)!, fill[i]));
+  static final _hand = () {
+    // Palma: muchia din dreapta coboară din degetul mic, iar jos se rotunjește până la baza degetului mare.
+    var hand = Path()
+      ..moveTo(56, 88)
+      ..lineTo(188, 88)
+      ..lineTo(188, 128)
+      ..cubicTo(188, 176, 162, 206, 124, 206)
+      ..cubicTo(100, 206, 88, 203, 75, 190.5)
+      ..lineTo(50, 166.4)
+      ..lineTo(56, 130)
+      ..close();
+    Path add(Path part) => Path.combine(PathOperation.union, hand, part);
+    for (final finger in [_index, ..._others]) {
+      hand = add(_capsule(finger));
+    }
+    // Între două degete, adâncitura e rotunjită jos, ca la o mână adevărată.
+    for (final (left, right) in [(85.5, 90.5), (120.0, 125.0), (154.5, 159.5)]) {
+      hand = add(Path()..addRect(Rect.fromLTRB(left - 1, 84, right + 1, 120)));
+      hand = Path.combine(PathOperation.difference, hand, _capsule(Rect.fromLTRB(left, 40, right, 94)));
+    }
+    hand = add(_thumbPath);
+    // Pielea dintre degetul mare și arătător, în loc de un colț ascuțit.
+    return add(
+      Path()
+        ..moveTo(57, 106)
+        ..lineTo(57, 131)
+        ..lineTo(38, 113)
+        ..quadraticBezierTo(55, 129, 57, 106)
+        ..close(),
+    );
+  }();
+
+  /// Partea goală a unui deget măsurat, deschisă la culoare. [hidden] = cât din deget intră în palmă.
+  void _unfilled(Canvas canvas, Rect r, int i, double hidden) {
+    final value = (bend[i] ?? 0).clamp(0, 100) / 100;
+    final level = r.top + (r.height - hidden) * (1 - value);
+    final full = _capsule(Rect.fromLTRB(r.left - 1, level, r.right + 1, r.bottom + r.width));
+    canvas.drawPath(
+      Path.combine(PathOperation.difference, _capsule(r), full),
+      Paint()..color = Color.lerp(page, color, dark ? 0.34 : 0.3)!.withValues(alpha: 0.82),
+    );
   }
 
   @override
@@ -172,55 +190,46 @@ class _HeroPainter extends CustomPainter {
         Paint()
           ..shader = RadialGradient(
             colors: [
-              color.withValues(alpha: dark ? 0.26 : 0.22),
+              color.withValues(alpha: dark ? 0.26 : 0.2),
               color.withValues(alpha: 0),
             ],
           ).createShader(glow),
       );
     }
-    final (tip, root) = empty
-        ? (track, track)
-        : dark
-        ? (Color.lerp(color, Colors.black, 0.42)!, Color.lerp(color, Colors.black, 0.6)!)
-        : (Color.lerp(color, Colors.white, 0.68)!, Color.lerp(color, Colors.white, 0.46)!);
-    for (final r in _others) {
-      canvas.drawRRect(_capsule(r), _down(r, tip, root));
-    }
-    _measured(canvas, _indexFinger, 1, 50);
-    canvas.save();
-    canvas.translate(_thumbBase.dx, _thumbBase.dy);
-    canvas.rotate(_thumbTurn);
-    _measured(canvas, _thumb, 0, 36);
-    canvas.restore();
-    // O linie subțire desprinde palma de degete.
-    canvas.drawRSuperellipse(
-      _palmShape,
-      Paint()
-        ..color = empty ? page : Color.lerp(page, color, dark ? 0.2 : 0.16)!
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 7,
-    );
-    // Lumină sus, umbră jos: ca un obiect moale, nu ca o pată de culoare.
-    canvas.drawRSuperellipse(
-      _palmShape,
+    canvas.drawPath(
+      _hand,
       Paint()
         ..shader = RadialGradient(
-          center: const Alignment(-0.1, -0.3),
-          radius: 0.9,
-          colors: [Color.lerp(color, Colors.white, empty ? 0 : 0.3)!, color, Color.lerp(color, Colors.black, empty ? 0 : 0.08)!],
+          center: const Alignment(0.18, 0.3),
+          radius: 0.78,
+          colors: [Color.lerp(color, Colors.white, empty ? 0 : 0.26)!, color, Color.lerp(color, Colors.black, empty ? 0 : 0.05)!],
           stops: const [0, 0.62, 1],
-        ).createShader(_palm),
+        ).createShader(Offset.zero & HeroHand._grid),
     );
+    canvas.save();
+    canvas.clipPath(_hand);
+    if (!empty && bend.any((b) => b != null)) {
+      _unfilled(canvas, _index, 1, 34);
+      canvas.save();
+      canvas.translate(_thumbBase.dx, _thumbBase.dy);
+      canvas.rotate(_thumbTurn);
+      _unfilled(canvas, _thumb, 0, 40);
+      canvas.restore();
+    }
+    // Umbra de pe margine: mâna pare rotunjită, nu decupată.
+    canvas.drawPath(
+      _hand,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 11
+        ..color = Color.lerp(color, Colors.black, dark ? 0.5 : 0.3)!.withValues(alpha: empty ? 0.12 : 0.34)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
+    );
+    canvas.restore();
     canvas.restore();
   }
 
   @override
   bool shouldRepaint(_HeroPainter old) =>
-      old.color != color ||
-      old.bend[0] != bend[0] ||
-      old.bend[1] != bend[1] ||
-      old.fill[0] != fill[0] ||
-      old.track != track ||
-      old.dark != dark ||
-      old.empty != empty;
+      old.color != color || old.bend[0] != bend[0] || old.bend[1] != bend[1] || old.page != page || old.dark != dark || old.empty != empty;
 }

@@ -161,7 +161,7 @@ class _StatusCard extends StatelessWidget {
               ),
               const SizedBox(width: 14),
               Expanded(
-                child: FitWords.text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, height: 1.2)),
+                child: FitWords.text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600, height: 1.2)),
               ),
             ],
           ),
@@ -179,20 +179,22 @@ class _StatusCard extends StatelessWidget {
             ])
               Padding(
                 padding: const EdgeInsets.only(bottom: 6),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: '$label: ',
-                        style: TextStyle(color: AppColors.textMuted),
-                      ),
-                      TextSpan(
-                        text: value,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                    ],
+                child: FitWords(
+                  child: Text.rich(
+                    TextSpan(
+                      children: [
+                        TextSpan(
+                          text: '$label: ',
+                          style: TextStyle(color: AppColors.textMuted),
+                        ),
+                        TextSpan(
+                          text: value,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ),
+                    style: const TextStyle(fontSize: 16, height: 1.35),
                   ),
-                  style: const TextStyle(fontSize: 16, height: 1.35),
                 ),
               ),
             const SizedBox(height: 8),
@@ -255,7 +257,7 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FitWords.text(tr('Ai un cod de invitație?'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          FitWords.text(tr('Ai un cod de invitație?'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           FitWords.text(
             tr('Îl primești de la clinică și îți activează contul pe loc.'),
@@ -272,7 +274,7 @@ class _InviteCardState extends ConsumerState<_InviteCard> {
               textDirection: TextDirection.ltr,
               autocorrect: false,
               enableSuggestions: false,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: 1.5),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: 1.5),
               decoration: InputDecoration(
                 hint: ExcludeSemantics(
                   child: FitWords.text(tr('Codul de invitație'), style: TextStyle(fontSize: 18, color: AppColors.textMuted)),
@@ -354,7 +356,7 @@ class _RequestFormState extends ConsumerState<_RequestForm> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FitWords.text(tr('Nu ai cod? Trimite datele tale'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          FitWords.text(tr('Nu ai cod? Trimite datele tale'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
           const SizedBox(height: 4),
           FitWords.text(
             tr('Un administrator le verifică înainte să activeze contul.'),

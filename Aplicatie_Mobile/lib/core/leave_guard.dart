@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import 'package:flutter/material.dart';
 
 import '../l10n/messages.dart';
@@ -19,27 +21,72 @@ Future<bool> confirmDialog(
       scrollable: true,
       insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
       title: FitWords.text(title),
-      content: body == null ? null : FitWords.text(body, style: const TextStyle(fontSize: 18, height: 1.4)),
-      actionsOverflowButtonSpacing: 8,
+      content: body == null ? null : FitWords.text(body, style: const TextStyle(fontSize: 17.5, height: 1.4)),
+      actionsPadding: DialogButtons.padding,
       actions: [
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(96, AppSizes.touchTarget)),
-          onPressed: () => Navigator.pop(c, false),
-          child: FitWords.text(cancelLabel ?? tr('Renunță'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            minimumSize: const Size(110, AppSizes.touchTarget),
-            backgroundColor: danger ? AppColors.danger : null,
-            foregroundColor: danger ? AppColors.onDanger : null,
-          ),
-          onPressed: () => Navigator.pop(c, true),
-          child: FitWords.text(confirmLabel, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
+        DialogButtons(
+          cancelLabel: cancelLabel ?? tr('Renunță'),
+          onCancel: () => Navigator.pop(c, false),
+          confirmLabel: confirmLabel,
+          onConfirm: () => Navigator.pop(c, true),
+          danger: danger,
         ),
       ],
     ),
   );
   return confirmed ?? false;
+}
+
+/// Butoanele unei ferestre: două capsule la fel de late; dacă textele nu încap alături, una sub alta, cu cel sigur jos.
+class DialogButtons extends StatelessWidget {
+  const DialogButtons({
+    super.key,
+    required this.cancelLabel,
+    required this.onCancel,
+    required this.confirmLabel,
+    required this.onConfirm,
+    this.danger = false,
+  });
+
+  final String cancelLabel, confirmLabel;
+  final VoidCallback onCancel, onConfirm;
+  final bool danger;
+
+  static const padding = EdgeInsets.fromLTRB(20, 4, 20, 20);
+  static const _style = TextStyle(fontSize: 17.5, height: 1.25, fontWeight: FontWeight.w600);
+
+  @override
+  Widget build(BuildContext context) {
+    final cancel = OutlinedButton(
+      style: OutlinedButton.styleFrom(foregroundColor: AppColors.text, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10)),
+      onPressed: onCancel,
+      child: FitWords.text(cancelLabel, textAlign: TextAlign.center, style: _style),
+    );
+    final confirm = FilledButton(
+      style: FilledButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        backgroundColor: danger ? AppColors.danger : null,
+        foregroundColor: danger ? AppColors.onDanger : null,
+      ),
+      onPressed: onConfirm,
+      child: FitWords.text(confirmLabel, textAlign: TextAlign.center, style: _style),
+    );
+    // Lățimea ferestrei se știe abia la așezare, iar fereastra își cere lățimea de la conținut: o calculăm din ecran.
+    final width = min(MediaQuery.sizeOf(context).width - 48, 400) - padding.horizontal;
+    final beside = widestOf(context, [cancelLabel, confirmLabel], _style).line + 28 <= (width - 10) / 2;
+    return SizedBox(
+      width: width,
+      child: beside
+          ? Row(
+              spacing: 10,
+              children: [
+                Expanded(child: cancel),
+                Expanded(child: confirm),
+              ],
+            )
+          : Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 10, children: [confirm, cancel]),
+    );
+  }
 }
 
 /// Întreabă înainte de a pierde ceva nesalvat sau aflat în desfășurare. Funcționează la fel pentru

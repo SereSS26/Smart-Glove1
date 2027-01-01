@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
@@ -15,6 +14,8 @@ import 'package:manusa_app/features/reminders/reminders_screen.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers.dart' show loadFonts;
 
 Medication _med({
   int id = 1,
@@ -32,14 +33,6 @@ Medication _med({
   packSize: 100,
   createdAt: created ?? DateTime(2026, 11, 1),
 );
-
-Future<void> _loadFont() async {
-  final loader = FontLoader('Atkinson');
-  for (final w in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-    loader.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$w.ttf'));
-  }
-  await loader.load();
-}
 
 Future<void> _settle(WidgetTester tester, [int rounds = 8]) async {
   for (var i = 0; i < rounds; i++) {
@@ -201,7 +194,7 @@ void main() {
   });
 
   testWidgets('Remindere: planul de azi, „Am luat” cu anulare, stocul mic, la text 130 %', (tester) async {
-    await _loadFont();
+    await loadFonts();
     SharedPreferences.setMockInitialValues({'dataSource': 0});
     final prefs = await SharedPreferences.getInstance();
     final t = DateTime.now();
@@ -237,7 +230,7 @@ void main() {
     await tester.pumpWidget(
       ProviderScope(
         overrides: [prefsProvider.overrideWithValue(prefs), databaseProvider.overrideWithValue(db!)],
-        child: const MaterialApp(home: Scaffold(body: RemindersScreen())),
+        child: const MaterialApp(home: RemindersScreen()),
       ),
     );
     await _settle(tester);
@@ -264,7 +257,7 @@ void main() {
   });
 
   testWidgets('formularele de medicament și de reminder se desenează la text 130 %', (tester) async {
-    await _loadFont();
+    await loadFonts();
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
     tester.view.physicalSize = const Size(1080, 2400);

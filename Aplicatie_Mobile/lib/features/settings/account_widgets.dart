@@ -33,7 +33,7 @@ class Avatar extends StatelessWidget {
       child: Text(
         initials,
         textScaler: TextScaler.noScaling,
-        style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w800, color: foreground ?? AppColors.accentDark),
+        style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w600, color: foreground ?? AppColors.accentDark),
       ),
     );
   }
@@ -65,7 +65,7 @@ class ProfileCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    FitWords.text(user.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                    FitWords.text(user.name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
                     FitWords.text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
                   ],
                 ),
@@ -131,8 +131,8 @@ class LogoutButton extends ConsumerWidget {
     final tr = translationsOf(context);
     return OutlinedButton.icon(
       style: OutlinedButton.styleFrom(
+        backgroundColor: AppColors.surface,
         foregroundColor: AppColors.badFg,
-        side: hairline(AppColors.recordingBorder),
         minimumSize: const Size.fromHeight(56),
       ),
       onPressed: () => confirmLogout(context, ref),

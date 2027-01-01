@@ -60,10 +60,7 @@ class FormError extends StatelessWidget {
         liveRegion: true,
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: ShapeDecoration(
-            color: AppColors.recordingSoft,
-            shape: smooth(14, side: BorderSide(color: AppColors.recordingBorder)),
-          ),
+          decoration: ShapeDecoration(color: AppColors.recordingSoft, shape: smooth(14)),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -72,7 +69,7 @@ class FormError extends StatelessWidget {
               Expanded(
                 child: Text(
                   message!,
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, height: 1.3, color: AppColors.recordingText),
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.3, color: AppColors.recordingText),
                 ),
               ),
             ],
@@ -222,7 +219,7 @@ class PasswordStrengthMeter extends StatelessWidget {
             const SizedBox(height: 5),
             Text(
               label,
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textMuted),
             ),
             const SizedBox(height: 6),
           ],
@@ -251,7 +248,7 @@ class _RequirementRow extends StatelessWidget {
         Expanded(
           child: Text(
             text,
-            style: TextStyle(fontSize: 14, fontWeight: met ? FontWeight.w700 : FontWeight.w500, color: color),
+            style: TextStyle(fontSize: 14, fontWeight: met ? FontWeight.w600 : FontWeight.w500, color: color),
           ),
         ),
       ],

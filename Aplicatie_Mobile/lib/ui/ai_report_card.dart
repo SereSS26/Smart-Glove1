@@ -32,6 +32,7 @@ class _AiReportCardState extends State<AiReportCard> {
     };
 
     return AppCard(
+      glow: AppColors.healthIndigo,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -59,13 +60,13 @@ class _AiReportCardState extends State<AiReportCard> {
                           decoration: ShapeDecoration(color: bg, shape: const StadiumBorder()),
                           child: FitWords.text(
                             tag,
-                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
+                            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fg),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 4),
-                    FitWords.text(report.headline, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.2)),
+                    FitWords.text(report.headline, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1.2)),
                   ],
                 ),
               ),
@@ -113,7 +114,7 @@ class _AiReportCardState extends State<AiReportCard> {
                 Expanded(
                   child: Text(
                     report.guidance,
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, height: 1.35, color: AppColors.text),
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.35, color: AppColors.text),
                   ),
                 ),
               ],

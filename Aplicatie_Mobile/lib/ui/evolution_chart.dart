@@ -77,7 +77,7 @@ class _EvolutionChartState extends State<EvolutionChart> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FitWords.text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        FitWords.text(widget.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 6),
         Semantics(
           liveRegion: _selected != null,
@@ -86,7 +86,7 @@ class _EvolutionChartState extends State<EvolutionChart> {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Text(Fmt.shortDate(widget.days[shown]), style: muted.copyWith(fontWeight: FontWeight.w700)),
+              Text(Fmt.shortDate(widget.days[shown]), style: muted.copyWith(fontWeight: FontWeight.w600)),
               for (final s in widget.series)
                 Row(
                   mainAxisSize: MainAxisSize.min,
@@ -100,7 +100,7 @@ class _EvolutionChartState extends State<EvolutionChart> {
                     Flexible(
                       child: FitWords.text(
                         '${s.label}: ${s.format(s.values[shown])}',
-                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700, fontFeatures: tabular),
+                        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, fontFeatures: tabular),
                       ),
                     ),
                   ],

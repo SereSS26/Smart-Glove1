@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
+import '../../app.dart';
 import '../../l10n/messages.dart';
 import '../../core/contract.dart';
 import '../../core/format.dart';
@@ -12,13 +13,14 @@ import '../../core/responsive.dart';
 import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
+import '../../services/history_stats.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import '../calibrate/calibrate_screen.dart';
 import '../connect/connect_screen.dart';
+import '../history/history_screen.dart';
 import '../session/session_screen.dart';
 import '../tests/test_picker_screen.dart';
-import 'live_topics.dart';
 
 /// Clasifică banda de frecvență a tremorului măsurat de giroscopul MPU6050.
 /// Banda clasică de repaus în boala Parkinson este 4–6 Hz (3,5–6,2 Hz în practică).
@@ -30,78 +32,50 @@ String? tremorBandLabel(double hz) {
   return null;
 }
 
-/// Mâna ta, acum. În mijloc, mâna desenată, cu indicele de tremor în palmă; sub ea, același lucru spus în cuvinte.
-/// Pe un telefon obișnuit totul încape pe ecran: mâna ia locul rămas. Pe ecrane mici sau cu text mărit, pagina se derulează.
-class LiveScreen extends StatelessWidget {
-  const LiveScreen({super.key, this.active = true});
+/// Mâna ta, acum: mâna desenată, cu indicele de tremor în palmă, apoi același lucru spus în cuvinte și în cifre.
+/// La schimbarea filei, desenele ascunse nu se refac la fiecare pachet; înregistrarea continuă separat.
+class TremorPage extends StatelessWidget {
+  const TremorPage({super.key, required this.room, this.active = true});
 
-  /// La schimbarea filei păstrăm poziția derulării, dar graficele ascunse nu
-  /// reconstruiesc interfața la fiecare pachet. Înregistrarea continuă separat.
+  /// Cât din pagină se vede fără derulare; din el, mâna ia ce rămâne până la butonul de pornire.
+  final double room;
   final bool active;
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    bottom: false,
-    child: LayoutBuilder(
-      builder: (context, constraints) {
-        // Alături doar pe un ecran mai mult lat decât înalt; pe o tabletă ținută drept, mâna are loc destul deasupra.
-        final wide = constraints.maxWidth > constraints.maxHeight && TwoColumns.fits(context, constraints.maxWidth, from: 620);
-        final margin = AppBreakpoints.page(constraints.maxWidth, maxWidth: wide ? 1040 : 640).left;
-        const top = 8.0;
-        final bottom = MediaQuery.paddingOf(context).bottom + 12;
-        final room = constraints.maxHeight - top - bottom;
-        Widget inset(Widget child) => Padding(
-          padding: EdgeInsets.symmetric(horizontal: margin),
-          child: child,
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final wide = TwoColumns.fits(context, constraints.maxWidth, from: 680);
+      final hand = SizedBox(
+        height: wide ? (room - 40).clamp(220, 460) : (room - 372).clamp(196, 290),
+        child: _Hand(active: active),
+      );
+      final now = _Now(active: active);
+      const about = _About();
+      if (!wide) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            hand,
+            const SizedBox(height: 18),
+            now,
+            const SizedBox(height: 26),
+            _Figures(active: active),
+            const SizedBox(height: 30),
+            about,
+          ],
         );
-        return SingleChildScrollView(
-          padding: EdgeInsets.only(top: top, bottom: bottom),
-          child: wide
-              ? Column(
-                  children: [
-                    LiveTopics(margin: margin),
-                    const SizedBox(height: 8),
-                    ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: room - 72),
-                      child: Center(
-                        child: inset(
-                          TwoColumns(
-                            from: 0,
-                            spacing: 28,
-                            align: CrossAxisAlignment.center,
-                            first: SizedBox(
-                              height: (room - 100).clamp(200, 470),
-                              child: _Hand(active: active),
-                            ),
-                            second: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                // Pe telefonul culcat, graficul e mai scund, ca butonul să se vadă întreg.
-                                _Numbers(active: active, chartHeight: room > 560 ? 120 : 32),
-                                SizedBox(height: room > 560 ? 28 : 10),
-                                const _SessionAction(),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                )
-              : StretchColumn(
-                  height: room,
-                  flexible: 1,
-                  min: 190,
-                  children: [
-                    LiveTopics(margin: margin),
-                    _Hand(active: active),
-                    inset(_Numbers(active: active)),
-                    Padding(padding: EdgeInsets.fromLTRB(margin, 16, margin, 0), child: const _SessionAction()),
-                  ],
-                ),
-        );
-      },
-    ),
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TwoColumns(from: 0, spacing: 32, align: CrossAxisAlignment.center, first: hand, second: now),
+          const SizedBox(height: 28),
+          _Figures(active: active),
+          const SizedBox(height: 30),
+          about,
+        ],
+      );
+    },
   );
 }
 
@@ -140,7 +114,7 @@ class _Hand extends ConsumerWidget {
             index: p?.tremorIndex,
             threshold: threshold,
             fingers: p?.fingers ?? const [null, null],
-            height: (c.maxHeight - 18).clamp(120, c.maxWidth < 480 ? 330 : 450),
+            height: (c.maxHeight - 10).clamp(120, c.maxWidth < 480 ? 330 : 450),
           ),
         ),
       ),
@@ -148,29 +122,59 @@ class _Hand extends ConsumerWidget {
   }
 }
 
-/// Ce spune mâna, în cuvinte și cifre: cât de puternic e tremorul, ultimele 30 de secunde, cât e îndoit fiecare deget.
-class _Numbers extends ConsumerWidget {
-  const _Numbers({required this.active, this.chartHeight = 52});
+/// Ce spune mâna: cât de puternic e tremorul, ultimele 30 de secunde și butonul care pornește o sesiune.
+class _Now extends ConsumerWidget {
+  const _Now({required this.active});
   final bool active;
-  final double chartHeight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final live = active ? ref.watch(liveProvider) : ref.read(liveProvider);
+    final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
+    final noGlove = live.packet == null && !ref.watch(gloveSourceProvider).isSimulated;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (noGlove)
+          const _NoGlove()
+        else ...[
+          _Conclusion(packet: live.stale ? null : live.packet, threshold: threshold),
+          const SizedBox(height: 18),
+          // Valorile vechi rămân vizibile, dar estompate.
+          Opacity(
+            opacity: live.stale ? 0.45 : 1,
+            child: LastSeconds(values: live.history, threshold: threshold),
+          ),
+        ],
+        const SizedBox(height: 18),
+        const _SessionAction(),
+      ],
+    );
+  }
+}
+
+/// Cifrele de sub buton: cât e îndoit fiecare deget acum și cum a fost săptămâna.
+class _Figures extends ConsumerWidget {
+  const _Figures({required this.active});
+  final bool active;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = translationsOf(context);
     final live = active ? ref.watch(liveProvider) : ref.read(liveProvider);
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
+    final week = ref.watch(historyDataProvider((Period.week, 0))).value?.stats;
     final p = live.stale ? null : live.packet;
-    if (live.packet == null && !ref.watch(gloveSourceProvider).isSimulated) return const _NoGlove();
+    final mean = week?.mean?.round(), before = week?.previousMean?.round(), over = week?.overThreshold?.round();
     final fingers = p?.fingers ?? List<int?>.filled(S.fingerNames.length, null);
-    // Valorile vechi rămân vizibile, dar estompate; textele care spun ce s-a întâmplat rămân clare.
-    Widget dimmed(Widget child) => Opacity(opacity: p == null ? 0.45 : 1, child: child);
+    void openWeek() {
+      ref.read(historyViewProvider.notifier).show(Period.week);
+      ref.read(patientTabProvider.notifier).go(Tabs.history);
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Conclusion(packet: p, threshold: threshold),
-        const SizedBox(height: 14),
-        dimmed(_LastSeconds(values: live.history, threshold: threshold, height: chartHeight)),
-        const SizedBox(height: 14),
         if (p != null && !p.fingers.any((f) => f != null)) ...[
           Text(tr(S.fingersNotCalibrated), style: TextStyle(fontSize: 17, color: AppColors.textMuted)),
           const SizedBox(height: 10),
@@ -180,17 +184,54 @@ class _Numbers extends ConsumerWidget {
             centered: true,
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CalibrateScreen())),
           ),
-        ] else
-          dimmed(
-            MetricGrid(
-              spacing: 18,
-              children: [
-                for (final (i, name) in [tr('degetul mare'), tr('arătătorul')].indexed)
-                  _Finger(name: name, value: fingers[i], index: i, missing: p == null ? tr(S.noData) : tr('necalibrat')),
-              ],
+          const SizedBox(height: 22),
+        ],
+        MetricGrid(
+          spacing: 20,
+          children: [
+            if (live.packet != null && (p == null || p.fingers.any((f) => f != null)))
+              for (final (i, name) in [tr('degetul mare'), tr('arătătorul')].indexed)
+                _Finger(
+                  name: name,
+                  value: fingers[i],
+                  color: p == null ? AppColors.mutedDot : Severity.fromIndex(p.tremorIndex).dot,
+                  missing: p == null ? tr(S.noData) : tr('necalibrat'),
+                ),
+            Metric(
+              title: tr('Săptămâna asta'),
+              color: AppColors.healthRedFg,
+              value: mean == null ? '—' : '$mean',
+              detail: before == null ? null : tr('săptămâna trecută: {0}', [before]),
+              onTap: openWeek,
             ),
-          ),
+            Metric(
+              title: tr('Peste prag'),
+              color: AppColors.healthRedFg,
+              value: over == null ? '—' : '$over',
+              unit: over == null ? null : '%',
+              detail: tr('din timp · prag {0}', [threshold]),
+              onTap: openWeek,
+            ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+/// Ce înseamnă cifra din palmă.
+class _About extends StatelessWidget {
+  const _About();
+
+  @override
+  Widget build(BuildContext context) {
+    final tr = translationsOf(context);
+    return AboutText(
+      title: tr('Despre indicele de tremor'),
+      text: tr(
+        'Arată cât de puternic tremură mâna, de la 0 la 100: sub {0} e ușor, până la {1} e moderat, iar peste, puternic. Valorile sunt orientative și nu pun un diagnostic.',
+        [Severity.moderateFrom, Severity.strongFrom - 1],
+      ),
     );
   }
 }
@@ -266,7 +307,7 @@ class _ThresholdLine extends StatelessWidget {
         Flexible(
           child: Text(
             over ? tr('Peste pragul tău ({0})', [threshold]) : tr('Sub pragul tău ({0})', [threshold]),
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: color),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: color),
           ),
         ),
       ],
@@ -274,16 +315,28 @@ class _ThresholdLine extends StatelessWidget {
   }
 }
 
-/// Ultimele 30 de secunde: între ce valori a stat indicele și linia lui. Atinsă, linia arată valoarea exactă.
-class _LastSeconds extends StatelessWidget {
-  const _LastSeconds({required this.values, required this.threshold, required this.height});
+/// Între ce valori a stat indicele: „13–19”.
+String lastSecondsRange(List<double> values) {
+  final low = values.reduce(math.min).round(), high = values.reduce(math.max).round();
+  return low == high ? '$high' : ltr('$low–$high');
+}
+
+/// Ultimele 30 de secunde: între ce valori a stat indicele și câte o capsulă pentru fiecare secundă.
+class LastSeconds extends StatelessWidget {
+  const LastSeconds({super.key, required this.values, required this.threshold});
   final List<double> values;
   final int threshold;
-  final double height;
+
+  static const _seconds = 30;
 
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
+    // Numărate dinspre prezent: capsula din dreapta e mereu o secundă întreagă.
+    final groups = <List<double>>[];
+    for (var end = values.length; end > 0 && groups.length < _seconds; end -= GloveContract.packetsPerSecond) {
+      groups.insert(0, values.sublist(math.max(0, end - GloveContract.packetsPerSecond), end));
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -294,32 +347,36 @@ class _LastSeconds extends StatelessWidget {
               children: [
                 if (values.isNotEmpty)
                   TextSpan(
-                    text: '${values.reduce(math.min).round()}–${values.reduce(math.max).round()}',
-                    style: TextStyle(fontWeight: FontWeight.w800, color: AppColors.text, fontFeatures: tabular),
+                    text: lastSecondsRange(values),
+                    style: TextStyle(fontWeight: FontWeight.w600, color: AppColors.text, fontFeatures: tabular),
                   ),
               ],
             ),
             style: TextStyle(fontSize: 15, color: AppColors.textMuted),
           ),
         ),
-        const SizedBox(height: 4),
-        TrendChart(
-          values: values,
+        const SizedBox(height: 2),
+        CapsuleChart(
+          bars: [for (final g in groups) (g.reduce(math.min), g.reduce(math.max))],
+          slots: _seconds,
+          color: AppColors.healthRed,
           threshold: threshold,
-          height: height,
-          pointDetail: (i) => tr('acum {0} s', [((values.length - 1 - i) / GloveContract.packetsPerSecond).round()]),
+          semanticsLabel: tr('Intensitatea tremorului în ultimele 30 de secunde'),
+          read: (i) => (lastSecondsRange(groups[i]), tr('acum {0} s', [groups.length - 1 - i])),
+          from: tr('acum {0} s', [_seconds]),
+          to: tr('acum'),
         ),
       ],
     );
   }
 }
 
-/// Un deget: numele în culoarea lui de pe mână, procentul și o bară care se umple cât e îndoit.
+/// Un deget: numele, procentul și o bară care se umple cât e îndoit, în culoarea mâinii de sus.
 class _Finger extends StatelessWidget {
-  const _Finger({required this.name, required this.value, required this.index, required this.missing});
+  const _Finger({required this.name, required this.value, required this.color, required this.missing});
   final String name;
   final int? value;
-  final int index;
+  final Color color;
 
   /// Ce scrie în locul procentului când nu există: nu e calibrat sau nu vin date.
   final String missing;
@@ -338,7 +395,7 @@ class _Finger extends StatelessWidget {
             title: '${name.characters.first.toUpperCase()}${name.characters.skip(1)}',
             value: v == null ? '–' : '$v',
             unit: v == null ? missing : '%',
-            color: index.isEven ? AppColors.healthTealFg : AppColors.accentDark,
+            color: AppColors.healthRedFg,
           ),
           const SizedBox(height: 6),
           ClipPath(
@@ -355,7 +412,7 @@ class _Finger extends StatelessWidget {
                     alignment: AlignmentDirectional.centerStart,
                     widthFactor: filled,
                     child: DecoratedBox(
-                      decoration: ShapeDecoration(color: fingerColor(index), shape: const StadiumBorder()),
+                      decoration: ShapeDecoration(color: color, shape: const StadiumBorder()),
                     ),
                   ),
                 ),

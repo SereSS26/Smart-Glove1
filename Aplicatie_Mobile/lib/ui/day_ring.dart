@@ -4,15 +4,19 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../core/theme.dart';
+import 'hero_ring.dart';
 
 /// Inelul zilei: câte un arc pentru fiecare doză sau test, în culoarea stării lui. Se citește ca un ceas, de sus în dreapta.
 /// Aceleași stări sunt scrise și în lista de sub el.
 class DayRing extends StatelessWidget {
-  const DayRing({super.key, required this.parts, required this.size});
+  const DayRing({super.key, required this.parts, required this.size, this.value, this.caption});
 
   /// Culoarea fiecărui arc; null = urmează.
   final List<Color?> parts;
   final double size;
+
+  /// Cât s-a făcut („2/5”) și ce se numără, în mijlocul inelului mare; fără ele, o pastilă.
+  final String? value, caption;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -21,7 +25,9 @@ class DayRing extends StatelessWidget {
       painter: _DayPainter([for (final part in parts) part ?? AppColors.track], AppColors.isDark),
       child: SizedBox.square(
         dimension: size,
-        child: Icon(Symbols.pill_rounded, size: size * 0.36, fill: 1, color: AppColors.okFg),
+        child: value == null
+            ? Icon(Symbols.pill_rounded, size: size * 0.36, fill: 1, color: AppColors.healthCyan)
+            : RingCenter(size: size, icon: Symbols.pill_rounded, color: AppColors.healthCyan, value: value!, caption: caption),
       ),
     ),
   );
