@@ -8,7 +8,7 @@ import 'helpers.dart';
 void main() {
   setUpAll(loadFonts);
 
-  const style = TextStyle(fontFamily: 'Atkinson', fontSize: 40);
+  const style = TextStyle(fontFamily: 'Inter', fontSize: 40);
 
   Future<RenderFitWords> pumpText(WidgetTester tester, String text, double width, {bool intrinsic = false}) async {
     final child = FitWords.text(text, style: style);

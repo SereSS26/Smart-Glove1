@@ -49,7 +49,7 @@ class AppSettings {
     required this.source,
     required this.alertThreshold,
     required this.onboardingDone,
-    this.themeMode = ThemeMode.system,
+    this.themeMode = ThemeMode.light,
     this.lastDeviceId,
     this.lastDeviceName,
     this.lastCalibration,
@@ -61,7 +61,7 @@ class AppSettings {
   final int alertThreshold;
   final bool onboardingDone;
 
-  /// Tema: ca telefonul, deschisă sau întunecată.
+  /// Tema: deschisă, întunecată sau ca telefonul.
   final ThemeMode themeMode;
   final String? lastDeviceId;
   final String? lastDeviceName;
@@ -108,22 +108,24 @@ class SettingsStore {
       ),
       alertThreshold: (_prefs.getInt('alertThreshold') ?? 60).clamp(AppSettings.minThreshold, AppSettings.maxThreshold),
       onboardingDone: _prefs.getBool('onboardingDone') ?? false,
-      // Valoarea veche (număr) nu a fost niciodată aleasă de om: tema întunecată era oprită.
-      themeMode: ThemeMode.values.asNameMap()[_prefs.getString('theme')] ?? ThemeMode.system,
+      // Până la versiunea 0.7 se salva singur „system”, fără să-l fi ales cineva; doar „dark” a fost sigur ales de om.
+      themeMode:
+          ThemeMode.values.asNameMap()[_prefs.getString('appearance')] ??
+          (_prefs.getString('theme') == ThemeMode.dark.name ? ThemeMode.dark : ThemeMode.light),
       lastDeviceId: _prefs.getString('lastDeviceId'),
       lastDeviceName: _prefs.getString('lastDeviceName'),
       lastCalibration: cal == null ? null : DateTime.fromMillisecondsSinceEpoch(cal),
     );
   }
 
-  /// Cheile versiunilor vechi: poziția din listă, adresa din rețea a mănușii și a serverului vocal.
-  static const _oldKeys = ['dataSource', 'demoMode', 'themeMode', 'wifiHost', 'wifiName', 'voiceServerUrl'];
+  /// Cheile versiunilor vechi: poziția din listă, tema, adresa din rețea a mănușii și a serverului vocal.
+  static const _oldKeys = ['dataSource', 'demoMode', 'themeMode', 'theme', 'wifiHost', 'wifiName', 'voiceServerUrl'];
 
   Future<void> save(AppSettings s) async {
     await _prefs.setString('source', s.source.key);
     await _prefs.setInt('alertThreshold', s.alertThreshold);
     await _prefs.setBool('onboardingDone', s.onboardingDone);
-    await _prefs.setString('theme', s.themeMode.name);
+    await _prefs.setString('appearance', s.themeMode.name);
     if (s.lastDeviceId != null) await _prefs.setString('lastDeviceId', s.lastDeviceId!);
     if (s.lastDeviceName != null) await _prefs.setString('lastDeviceName', s.lastDeviceName!);
     if (s.lastCalibration != null) await _prefs.setInt('lastCalibration', s.lastCalibration!.millisecondsSinceEpoch);

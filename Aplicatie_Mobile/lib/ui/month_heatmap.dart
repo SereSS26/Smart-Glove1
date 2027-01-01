@@ -37,7 +37,7 @@ class MonthHeatmap extends StatelessWidget {
                   child: Text(
                     _weekdays[i],
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.textMuted),
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textMuted),
                   ),
                 ),
               ],
@@ -109,7 +109,7 @@ class MonthHeatmap extends StatelessWidget {
           '${c.day}',
           style: TextStyle(
             fontSize: 14,
-            fontWeight: c.today ? FontWeight.w800 : FontWeight.w700,
+            fontWeight: c.today ? FontWeight.w600 : FontWeight.w500,
             color: sev?.foreground ?? (c.future ? AppColors.mutedDot : AppColors.textMuted),
           ),
         ),

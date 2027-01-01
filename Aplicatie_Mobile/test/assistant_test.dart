@@ -111,7 +111,7 @@ void main() {
       await tester.tap(find.byTooltip('Înapoi'));
       await settle(tester);
       expect(speech.listening, isFalse, reason: 'la ieșire microfonul se oprește');
-      for (var i = 0; i < 4; i++) {
+      for (var i = 0; i < 3; i++) {
         await tester.tap(find.byKey(ValueKey('fila $i')));
         await settle(tester, times: 3);
         expect(find.byType(AssistantButton).hitTestable(), findsOneWidget);

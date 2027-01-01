@@ -177,7 +177,7 @@ class _MedicationFieldsState extends State<MedicationFields> {
         const SizedBox(height: 8),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
-          title: FitWords.text(tr('Doza și forma (opțional)'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          title: FitWords.text(tr('Doza și forma (opțional)'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           subtitle: Text(_m.doseShort),
           initiallyExpanded: _m.hasDose,
           children: [
@@ -214,7 +214,7 @@ class _MedicationFieldsState extends State<MedicationFields> {
         ),
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
-          title: Text(tr('Stoc (opțional)'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+          title: Text(tr('Stoc (opțional)'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           subtitle: Text(_m.hasStock ? tr('{0} bucăți', [Fmt.stock(_m.stock)]) : tr('Necompletat')),
           initiallyExpanded: _m.hasStock && !widget.compact,
           children: [
@@ -265,7 +265,7 @@ Future<bool> confirmMedicationSchedule(BuildContext context, List<Medication> me
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(m.title, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 20)),
+                    Text(m.title, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 20)),
                     Text(
                       tr('{0} pe zi · {1}', [
                         m.times.length == 1 ? tr('O dată') : tr('De {0} ori', [m.times.length]),
@@ -280,11 +280,13 @@ Future<bool> confirmMedicationSchedule(BuildContext context, List<Medication> me
               ),
           ],
         ),
+        actionsPadding: DialogButtons.padding,
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('Înapoi la editare'))),
-          FilledButton(
-            onPressed: () => Navigator.pop(c, true),
-            child: Text(tr('Confirmă și salvează'), textAlign: TextAlign.center),
+          DialogButtons(
+            cancelLabel: tr('Înapoi la editare'),
+            onCancel: () => Navigator.pop(c, false),
+            confirmLabel: tr('Confirmă și salvează'),
+            onConfirm: () => Navigator.pop(c, true),
           ),
         ],
       ),

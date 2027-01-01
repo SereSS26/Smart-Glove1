@@ -37,7 +37,9 @@ import '../consultation/consultation_screen.dart';
 import '../history/history_screen.dart';
 import '../medications/review_medications_screen.dart';
 import '../reminders/medication_form.dart';
+import '../reminders/reminders_screen.dart';
 import '../settings/emergency_contact_screen.dart';
+import '../summary/summary_data.dart';
 import '../tests/spiral_test_screen.dart';
 import '../tests/test_picker_screen.dart';
 import '../tests/test_runner_screen.dart';
@@ -397,9 +399,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
         _show(
           _Turn(
             tr('Un medicament se schimbă și se șterge numai de pe ecran, ca să nu greșim.'),
-            options: [
-              AssistantOption(tr('Deschide medicamentele'), Symbols.medication_rounded, () => _goTab(Tabs.reminders), primary: true),
-            ],
+            options: [AssistantOption(tr('Deschide medicamentele'), Symbols.medication_rounded, _openMedicines, primary: true)],
           ),
         );
       case NoteState(:final kind):
@@ -421,7 +421,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
         ref.read(historyViewProvider.notifier).show(Period.day);
         _goTab(Tabs.history);
       case OpenPage(page: SpokenPage.medicines):
-        _goTab(Tabs.reminders);
+        _openMedicines();
       case OpenPage(page: SpokenPage.visit):
         _open(const ConsultationScreen());
       case OpenPage(page: SpokenPage.report):
@@ -467,7 +467,12 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
-  AssistantOption get _seeDoses => AssistantOption(tr('Vezi dozele de azi'), Symbols.medication_rounded, () => _goTab(Tabs.reminders));
+  void _openMedicines() => _open(const RemindersScreen());
+
+  AssistantOption get _seeDoses => AssistantOption(tr('Vezi dozele de azi'), Symbols.medication_rounded, () {
+    ref.read(summaryTopicProvider.notifier).open(SummaryTopic.doses);
+    _goTab(Tabs.summary);
+  });
 
   // Dozele
 
@@ -971,24 +976,20 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final largeText = MediaQuery.textScalerOf(context).scale(10) > 15;
     final page = Scaffold(
       body: SafeArea(
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
             child: Column(
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 8),
+                  padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding - 4, 8, AppSizes.pagePadding - 4, 8),
                   child: BackHeader(
                     title: tr('Asistent'),
-                    trailing: IconButton.filledTonal(
-                      tooltip: speaks ? tr('Oprește vocea asistentului') : tr('Pornește vocea asistentului'),
-                      style: IconButton.styleFrom(
-                        minimumSize: const Size(AppSizes.touchTarget, AppSizes.touchTarget),
-                        backgroundColor: AppColors.accentSoft,
-                        foregroundColor: AppColors.accentDark,
-                      ),
+                    trailing: RoundIconButton(
+                      icon: speaks ? Symbols.volume_up_rounded : Symbols.volume_off_rounded,
+                      label: speaks ? tr('Oprește vocea asistentului') : tr('Pornește vocea asistentului'),
                       onPressed: () => ref.read(assistantSpeaksProvider.notifier).set(!speaks),
-                      icon: Icon(speaks ? Symbols.volume_up_rounded : Symbols.volume_off_rounded),
                     ),
                   ),
                 ),

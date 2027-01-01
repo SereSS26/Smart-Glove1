@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
+import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
-import '../core/adaptive_row.dart';
 import '../core/responsive.dart';
 import '../core/theme.dart';
 import '../core/widgets.dart';
@@ -30,7 +30,7 @@ class AppPage extends StatefulWidget {
   final String title;
   final String? subtitle;
 
-  /// Ce stă în dreapta titlului: pe rândul butonului înapoi sau, fără el, pe rândul titlului.
+  /// Ce stă sus, în dreapta: pe rândul butonului înapoi, deasupra titlului mare. Rămâne pe loc la derulare.
   final Widget? trailing;
 
   /// Fără butonul înapoi: filele și detaliul din dreapta, pe tabletă.
@@ -58,16 +58,19 @@ class _AppPageState extends State<AppPage> {
     super.dispose();
   }
 
+  /// Sus e un rând cu butoane; altfel, pagina începe direct cu titlul.
+  bool get _toolbar => widget.showBack || widget.trailing != null;
+
   bool _track(ScrollMetrics metrics, int depth) {
     if (depth != 0 || metrics.axis != Axis.vertical) return false;
-    _scrolled.value = (metrics.pixels, metrics.pixels > _titleHeight - (widget.showBack ? 4 : 26));
+    _scrolled.value = (metrics.pixels, metrics.pixels > _titleHeight - (_toolbar ? 4 : 26));
     return false;
   }
 
   @override
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
-    final page = LayoutBuilder(
+    return LayoutBuilder(
       builder: (context, constraints) {
         final side = AppBreakpoints.page(constraints.maxWidth, maxWidth: widget.maxWidth).left;
         final left = math.max(side, safe.left + 12), right = math.max(side, safe.right + 12);
@@ -84,35 +87,27 @@ class _AppPageState extends State<AppPage> {
               child: CustomScrollView(
                 controller: widget.controller,
                 keyboardDismissBehavior: widget.keyboardDismissBehavior,
-                physics: widget.onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+                physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
+                  if (widget.onRefresh case final refresh?) PullToRefresh(onRefresh: refresh, top: safe.top + 8),
                   ValueListenableBuilder(
                     valueListenable: _scrolled,
                     builder: (context, scrolled, _) => _PinnedOverlay(
-                      covers: widget.showBack || scrolled.$2,
+                      covers: _toolbar || scrolled.$2,
                       child: _TopBar(
                         title: widget.title,
                         offset: scrolled.$1,
                         passed: scrolled.$2,
                         showBack: widget.showBack,
                         onBack: widget.onBack,
-                        trailing: widget.showBack ? widget.trailing : null,
-                        margin: math.min(left, 28),
+                        trailing: widget.trailing,
+                        margin: math.min(left, 28) - 4,
                       ),
                     ),
                   ),
                   SliverPadding(
-                    padding: EdgeInsets.fromLTRB(left, safe.top + (widget.showBack ? 74 : 14), right, safe.bottom + widget.bottom),
-                    sliver: SliverList.list(
-                      children: [
-                        if (widget.trailing case final trailing? when !widget.showBack)
-                          AdaptiveRow(minChildWidth: 170, side: trailing, child: title)
-                        else
-                          title,
-                        const SizedBox(height: 16),
-                        ...widget.children,
-                      ],
-                    ),
+                    padding: EdgeInsets.fromLTRB(left, safe.top + (_toolbar ? 64 : 14), right, safe.bottom + widget.bottom),
+                    sliver: SliverList.list(children: [title, const SizedBox(height: 14), ...widget.children]),
                   ),
                 ],
               ),
@@ -121,10 +116,56 @@ class _AppPageState extends State<AppPage> {
         );
       },
     );
-    return switch (widget.onRefresh) {
-      final refresh? => RefreshIndicator(onRefresh: refresh, edgeOffset: safe.top, child: page),
-      null => page,
-    };
+  }
+}
+
+/// Trasă în jos de sus, pagina se reîncarcă; rotița apare în locul descoperit, sub bara telefonului.
+class PullToRefresh extends StatelessWidget {
+  const PullToRefresh({super.key, required this.onRefresh, this.top = 0});
+
+  final RefreshCallback onRefresh;
+  final double top;
+
+  @override
+  Widget build(BuildContext context) => CupertinoSliverRefreshControl(
+    onRefresh: onRefresh,
+    refreshIndicatorExtent: 56,
+    builder: (context, mode, pulled, trigger, extent) => Padding(
+      padding: EdgeInsets.only(top: top),
+      child: OverflowBox(
+        alignment: Alignment.topCenter,
+        maxHeight: extent,
+        child: CupertinoSliverRefreshControl.buildRefreshIndicator(context, mode, pulled, trigger, extent),
+      ),
+    ),
+  );
+}
+
+/// Butonul cel mai important al ecranului, mereu la vedere: stă jos, iar pagina se pierde treptat pe sub el.
+/// Se pune în `Scaffold.bottomNavigationBar`, cu `extendBody: true`; așa lista își lasă singură loc până deasupra lui.
+class BottomAction extends StatelessWidget {
+  const BottomAction({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final safe = MediaQuery.paddingOf(context);
+    final side = AppBreakpoints.page(MediaQuery.sizeOf(context).width).left;
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          stops: const [0, 0.4],
+          colors: [AppColors.background.withValues(alpha: 0), AppColors.background],
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(math.max(side, safe.left + 12), 28, math.max(side, safe.right + 12), math.max(safe.bottom, 16)),
+        child: child,
+      ),
+    );
   }
 }
 
@@ -149,13 +190,14 @@ class _TopBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final top = MediaQuery.paddingOf(context).top;
-    // Fără butonul înapoi, bara apare abia când trece titlul: altfel l-ar acoperi pe jumătate.
-    final strength = showBack ? (offset / 14).clamp(0.0, 1.0) : (passed ? 1.0 : 0.0);
+    // Fără rândul cu butoane, bara apare abia când trece titlul: altfel l-ar acoperi pe jumătate.
+    final toolbar = showBack || trailing != null;
+    final strength = toolbar ? (offset / 14).clamp(0.0, 1.0) : (passed ? 1.0 : 0.0);
     return DecoratedBox(
       position: DecorationPosition.foreground,
       decoration: BoxDecoration(
         border: Border(
-          bottom: BorderSide(color: AppColors.borderStrong.withValues(alpha: strength), width: 0.6),
+          bottom: BorderSide(color: AppColors.border.withValues(alpha: strength), width: 0.5),
         ),
       ),
       child: Glass(
@@ -164,7 +206,7 @@ class _TopBar extends StatelessWidget {
         child: Padding(
           padding: EdgeInsets.fromLTRB(margin, top, margin, 0),
           child: SizedBox(
-            height: showBack ? 68 : 48,
+            height: toolbar ? 60 : 48,
             child: NavigationToolbar(
               leading: showBack ? Center(widthFactor: 1, child: RoundBackButton(onBack: onBack)) : null,
               middle: ExcludeSemantics(
@@ -178,7 +220,7 @@ class _TopBar extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         passed ? title : '',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.text),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.text),
                       ),
                     ),
                   ),

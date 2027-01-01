@@ -15,8 +15,8 @@ class AppTab {
   final String? hint;
 }
 
-/// Bara de file: o capsulă de sticlă care plutește deasupra conținutului. Numele filelor se văd întregi în orice limbă:
-/// pe un ecran îngust se micșorează toate la fel, atât cât să încapă cel mai lung.
+/// Bara de file: o capsulă de sticlă, cât filele ei, care plutește deasupra conținutului. Numele filelor se văd întregi în
+/// orice limbă: pe un ecran îngust se micșorează toate la fel, atât cât să încapă cel mai lung.
 class AppTabBar extends StatelessWidget {
   const AppTabBar({super.key, required this.tabs, required this.selected, required this.onSelected, this.action});
 
@@ -30,18 +30,16 @@ class AppTabBar extends StatelessWidget {
   /// Textul din telefon poate mări etichetele, cel mult atât.
   static const _maxTextScale = 1.3;
   static const _side = 12.0;
-  static const _gap = 8.0;
+  static const _gap = 9.0;
 
-  /// Lățimea butonului rotund.
-  static const actionSize = 66.0;
+  /// Cât de lată e o filă când e loc destul.
+  static const _tabWidth = 92.0;
 
-  static TextStyle _style(bool on) => TextStyle(
-    fontSize: 12.5,
-    height: 1.2,
-    letterSpacing: 0,
-    fontWeight: on ? FontWeight.w800 : FontWeight.w700,
-    color: on ? AppColors.accentDark : AppColors.text,
-  );
+  /// Înălțimea capsulei și lățimea butonului rotund de lângă ea.
+  static const actionSize = 62.0;
+
+  static TextStyle _style(bool on) =>
+      TextStyle(fontSize: 12, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: on ? AppColors.accent : AppColors.text);
 
   /// Cât de mult trebuie micșorate etichetele ca să încapă toate în [room].
   double _shrink(BuildContext context, double room) {
@@ -52,41 +50,56 @@ class AppTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final safe = MediaQuery.paddingOf(context);
-    return Padding(
-      // Pe iPhone, bara coboară puțin peste zona barei de jos a sistemului.
-      padding: EdgeInsets.fromLTRB(safe.left + _side, 6, safe.right + _side, math.max(safe.bottom - 12, 10)),
-      child: Center(
-        heightFactor: 1,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              double shrink(double width) => _shrink(context, (width - 8) / tabs.length - 2);
-              final beside = constraints.maxWidth - actionSize - _gap;
-              if (action case final action? when shrink(beside) >= 0.83) {
-                return IntrinsicHeight(
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: _capsule(context, shrink(beside))),
-                      const SizedBox(width: _gap),
-                      SizedBox(width: actionSize, child: action(round: true)),
-                    ],
-                  ),
-                );
-              }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (action != null) ...[action!(round: false), const SizedBox(height: _gap)],
-                  _capsule(context, shrink(constraints.maxWidth)),
-                ],
-              );
-            },
+    final page = AppColors.background;
+    return Stack(
+      children: [
+        // Conținutul se stinge treptat spre marginea de jos, pe sub bară.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [page.withValues(alpha: 0), page.withValues(alpha: 0.72), page.withValues(alpha: 0.94)],
+                  stops: const [0, 0.6, 1],
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+        Padding(
+          // Pe iPhone, bara coboară puțin peste zona barei de jos a sistemului.
+          padding: EdgeInsets.fromLTRB(safe.left + _side, 18, safe.right + _side, math.max(safe.bottom - 12, 12)),
+          child: Center(
+            heightFactor: 1,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                double shrink(double width) => _shrink(context, (width - 8) / tabs.length - 4);
+                final full = math.min(constraints.maxWidth, tabs.length * _tabWidth + 8);
+                final beside = math.min(constraints.maxWidth - actionSize - _gap, full);
+                if (action case final action? when shrink(beside) >= 0.83) {
+                  return Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(width: beside, child: _capsule(context, shrink(beside))),
+                      const SizedBox(width: _gap),
+                      SizedBox.square(dimension: actionSize, child: action(round: true)),
+                    ],
+                  );
+                }
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (action != null) ...[SizedBox(width: full, child: action!(round: false)), const SizedBox(height: _gap)],
+                    SizedBox(width: full, child: _capsule(context, shrink(full))),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -94,12 +107,12 @@ class AppTabBar extends StatelessWidget {
     final still = MediaQuery.disableAnimationsOf(context);
     return Glass(
       shape: const StadiumBorder(),
-      child: Padding(
-        padding: const EdgeInsets.all(4),
-        child: Stack(
-          children: [
-            // Fila aleasă are un fond care alunecă de la una la alta.
-            Positioned.fill(
+      child: Stack(
+        children: [
+          // Fila aleasă are un fond care alunecă de la una la alta.
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(4),
               child: AnimatedAlign(
                 duration: still ? Duration.zero : const Duration(milliseconds: 260),
                 curve: Curves.easeOutCubic,
@@ -108,17 +121,17 @@ class AppTabBar extends StatelessWidget {
                   widthFactor: 1 / tabs.length,
                   heightFactor: 1,
                   child: DecoratedBox(
-                    decoration: ShapeDecoration(
-                      color: AppColors.isDark ? AppColors.surfaceRaised : AppColors.track,
-                      shape: const StadiumBorder(),
-                    ),
+                    decoration: ShapeDecoration(color: AppColors.text.withValues(alpha: 0.09), shape: const StadiumBorder()),
                   ),
                 ),
               ),
             ),
-            Row(children: [for (var i = 0; i < tabs.length; i++) Expanded(child: _tab(context, i, shrink))]),
-          ],
-        ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(children: [for (var i = 0; i < tabs.length; i++) Expanded(child: _tab(context, i, shrink))]),
+          ),
+        ],
       ),
     );
   }
@@ -140,17 +153,16 @@ class AppTabBar extends StatelessWidget {
       onTap: select,
       child: InkWell(
         customBorder: const StadiumBorder(),
-        // Sub cursorul de mouse, mai palidă decât fila aleasă.
-        hoverColor: AppColors.text.withValues(alpha: 0.03),
+        hoverColor: Colors.transparent,
         onTap: select,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: const BoxConstraints(minHeight: actionSize),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(tab.icon, size: 27, fill: on ? 1 : 0, color: on ? AppColors.accentDark : AppColors.text),
-              const SizedBox(height: 1),
+              Icon(tab.icon, size: 26, fill: 1, color: on ? AppColors.accentIcon : AppColors.text),
+              const SizedBox(height: 2),
               MediaQuery.withClampedTextScaling(
                 maxScaleFactor: _maxTextScale,
                 child: FitWords.text(

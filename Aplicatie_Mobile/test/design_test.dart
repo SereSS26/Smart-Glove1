@@ -5,10 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/strings.dart';
 import 'package:manusa_app/core/theme.dart';
 import 'package:manusa_app/core/widgets.dart';
-import 'package:manusa_app/data/demo_seed.dart';
 import 'package:manusa_app/features/assistant/assistant_widgets.dart';
 import 'package:manusa_app/features/history/charts.dart';
-import 'package:manusa_app/features/live/live_topics.dart';
+import 'package:manusa_app/features/summary/topic_bar.dart';
 import 'package:manusa_app/l10n/messages.dart';
 import 'package:manusa_app/services/feedback.dart';
 import 'package:manusa_app/services/insight.dart';
@@ -17,7 +16,7 @@ import 'package:manusa_app/ui/ui.dart';
 
 import 'helpers.dart';
 
-/// Piesele aspectului: graficele care se ating, titlul care se strânge, rândul de sus de pe Live, comparațiile.
+/// Piesele aspectului: graficele care se ating, titlul care se strânge, rândul de sus din Rezumat, comparațiile.
 void main() {
   setUpAll(loadFonts);
 
@@ -105,6 +104,23 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
+    testWidgets('cât se citește o valoare, cifrele de deasupra îi fac loc etichetei', (tester) async {
+      await show(
+        tester,
+        ChartWithHeader(
+          header: const SizedBox(height: 120, child: Text('Media săptămânii')),
+          chart: (onRead) => IndexBarChart(bars: bars, semanticsLabel: 'săptămâna', onRead: onRead),
+        ),
+      );
+      double shown() => tester.widget<AnimatedOpacity>(find.byType(AnimatedOpacity)).opacity;
+      expect(shown(), 1);
+      await tester.tapAt(tester.getCenter(find.byType(IndexBarChart)));
+      await tester.pump();
+      expect(shown(), 0);
+      await tester.pump(const Duration(seconds: 5));
+      expect(shown(), 1);
+    });
+
     testWidgets('cu cititorul de ecran, zilele se parcurg una câte una', (tester) async {
       final semantics = tester.ensureSemantics();
       await show(tester, chart());
@@ -170,7 +186,7 @@ void main() {
       await show(
         tester,
         AppPage(
-          title: 'Notificări',
+          title: 'Istoric',
           showBack: false,
           trailing: TextButton(onPressed: () => taps++, child: const Text('Adaugă')),
           children: const [SizedBox(height: 900)],
@@ -184,6 +200,36 @@ void main() {
     });
   });
 
+  testWidgets('foaia de jos se închide din butonul ei, iar lista ajunge până la marginea ecranului', (tester) async {
+    await show(
+      tester,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => showAppSheet<void>(
+            context,
+            (_) => AppSheet(
+              title: 'Observații',
+              children: [for (var i = 0; i < 30; i++) SizedBox(height: 60, child: Text('rândul $i'))],
+            ),
+          ),
+          child: const Text('deschide'),
+        ),
+      ),
+    );
+    await tester.tap(find.text('deschide'));
+    await tester.pumpAndSettle();
+    final title = tester.getTopLeft(find.text('Observații'));
+    expect(tester.getRect(find.byType(SingleChildScrollView)).bottom, 852);
+    await tester.drag(find.text('rândul 3'), const Offset(0, -400));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(find.text('Observații')), title, reason: 'titlul rămâne pe loc');
+    final close = find.byTooltip('Închide');
+    expect(tester.getSize(close).shortestSide, greaterThanOrEqualTo(AppSizes.touchTarget));
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(find.text('Observații'), findsNothing);
+  });
+
   testWidgets('comparația arată barele de la zero, cu cifra fiecăreia', (tester) async {
     await show(
       tester,
@@ -195,11 +241,17 @@ void main() {
     expect(widths, [0.8, 1]);
   });
 
-  testWidgets('umbra unui cartonaș se desenează pe calea scurtă, ca dreptunghi rotunjit', (tester) async {
+  testWidgets('lumina din jurul unui cartonaș se desenează pe calea scurtă, ca dreptunghi rotunjit', (tester) async {
     // De obicei, testele nu desenează umbre.
     debugDisableShadows = false;
-    await show(tester, const Center(child: AppCard(child: SizedBox(width: 200, height: 80))));
-    expect(find.byType(AppCard), paints..rrect(color: AppShadows.card.single.color));
+    final glow = AppColors.healthRed;
+    await show(
+      tester,
+      Center(
+        child: AppCard(glow: glow, child: const SizedBox(width: 200, height: 80)),
+      ),
+    );
+    expect(find.byType(AppCard), paints..rrect(color: AppShadows.glow(glow).single.color));
     debugDisableShadows = true;
   });
 
@@ -224,7 +276,7 @@ void main() {
       return tester.getSize(find.byType(AppSegmented<int>)).height;
     }
 
-    expect(await height(360, 1), 64);
+    expect(await height(360, 1), 56);
     expect(await height(270, 1), greaterThan(170));
     expect(await height(360, 2), greaterThan(170));
   });
@@ -254,7 +306,7 @@ void main() {
         tester,
         AppTabBar(
           tabs: [
-            for (final name in [S.tabLive, S.tabHistory, S.tabReminders, S.tabSettings]) AppTab(Icons.circle, tr(name)),
+            for (final name in [S.tabSummary, S.tabHistory, S.tabBrowse]) AppTab(Icons.circle, tr(name)),
           ],
           selected: 0,
           onSelected: (_) {},
@@ -266,7 +318,7 @@ void main() {
         size: const Size(390, 844),
       );
       expect(beside, isTrue, reason: language);
-      final label = tester.widget<RichText>(find.descendant(of: find.text(tr(S.tabSettings)), matching: find.byType(RichText)));
+      final label = tester.widget<RichText>(find.descendant(of: find.text(tr(S.tabBrowse)), matching: find.byType(RichText)));
       expect(label.text.style!.fontSize, greaterThan(10), reason: language);
     }
   });
@@ -290,36 +342,15 @@ void main() {
     semantics.dispose();
   });
 
-  group('rândul de sus de pe Live', () {
-    testWidgets('fără date invită la test; nu apar cifre inventate', (tester) async {
-      await pumpApp(
-        tester,
-        prefs: {'source': 'ble'},
-        auth: FakeAuth(current: FakeAuth.patient),
-        overrides: [bleProvider.overrideWithValue(FakeBle())],
-      );
-      expect(find.text('Fă un test'), findsNWidgets(2), reason: 'vocea și tapping-ul');
-      expect(find.text('Săptămâna asta'), findsOneWidget);
-      expect(find.text('—'), findsNWidgets(2), reason: 'dozele și săptămâna');
-    });
-
-    testWidgets('media săptămânii e aceeași ca în Istoric, iar cartonașul duce acolo', (tester) async {
-      final db = (await tester.runAsync(() async {
-        final db = await openTestDatabase();
-        await fillDemoHistory(db, days: 20);
-        return db;
-      }))!;
-      await pumpApp(tester, prefs: {'authUserId': 'p-ion'}, database: db);
-      final chip = find.descendant(of: find.byType(LiveTopics), matching: find.bySemanticsLabel(RegExp('^Săptămâna asta: ')));
-      final week = RegExp(
-        r'\d+',
-      ).firstMatch(tester.widget<TopicChip>(find.ancestor(of: find.text('Săptămâna asta'), matching: find.byType(TopicChip))).value)![0]!;
-      await tester.ensureVisible(chip);
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(chip);
-      await settle(tester, times: 12);
-      expect(find.text('Media săptămânii'), findsOneWidget);
-      expect(find.bySemanticsLabel(RegExp('Media săptămânii\nIndice de tremor $week din 100')), findsOneWidget);
-    });
+  testWidgets('fără date, rândul de sus din Rezumat invită la test; nu apar cifre inventate', (tester) async {
+    await pumpApp(
+      tester,
+      prefs: {'source': 'ble'},
+      auth: FakeAuth(current: FakeAuth.patient),
+      overrides: [bleProvider.overrideWithValue(FakeBle())],
+    );
+    Finder inBar(String text) => find.descendant(of: find.byType(TopicBar), matching: find.text(text));
+    expect(inBar('Fă un test'), findsNWidgets(2), reason: 'vocea și tapping-ul');
+    expect(inBar('—'), findsNWidgets(2), reason: 'tremorul și dozele');
   });
 }

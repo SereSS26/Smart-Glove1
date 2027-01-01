@@ -17,17 +17,14 @@ class SettingsGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: ShapeDecoration(shape: smooth(AppSizes.radius), shadows: AppShadows.card),
-      child: Material(
-        clipBehavior: Clip.antiAlias,
-        color: AppColors.surface,
-        shape: smooth(AppSizes.radius, side: hairline()),
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(indent: icons ? 64 : 16), children[i]],
-          ],
-        ),
+    return Material(
+      clipBehavior: Clip.antiAlias,
+      color: CardTone.of(context),
+      shape: smooth(AppSizes.radius),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[if (i > 0) Divider(indent: icons ? 62 : 16, endIndent: 16), children[i]],
+        ],
       ),
     );
   }
@@ -46,17 +43,14 @@ class RowLabel extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Row(
     children: [
-      if (icon != null) ...[IconBadge(icon!, color: iconColor), const SizedBox(width: 12)],
+      if (icon != null) ...[IconBadge(icon!, color: iconColor, size: 32), const SizedBox(width: 14)],
       Expanded(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            FitWords.text(
-              title,
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: color ?? AppColors.text),
-            ),
-            if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+            FitWords.text(title, style: TextStyle(fontSize: 17.5, height: 1.28, color: color ?? AppColors.text)),
+            if (subtitle != null) FitWords.text(subtitle!, style: TextStyle(fontSize: 14.5, height: 1.3, color: AppColors.textMuted)),
           ],
         ),
       ),
@@ -92,7 +86,7 @@ class NavRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 64),
+        constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),
         child: Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
           child: Row(
@@ -106,13 +100,25 @@ class NavRow extends StatelessWidget {
                   color: danger ? AppColors.badFg : null,
                 ),
               ),
-              if (arrow) Icon(Icons.chevron_right_rounded, color: AppColors.mutedDot, size: 28),
+              if (arrow) const RowChevron(),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// Săgeata mică de la capătul unui rând sau al unui nume care se deschide.
+class RowChevron extends StatelessWidget {
+  const RowChevron({super.key, this.size = 22, this.color});
+
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) =>
+      Icon(Icons.chevron_right_rounded, size: size, color: color ?? AppColors.mutedDot.withValues(alpha: 0.75));
 }
 
 /// Rând cu comutator pornit/oprit.
@@ -139,7 +145,7 @@ class SwitchRow extends StatelessWidget {
       child: InkWell(
         onTap: toggle,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 64),
+          constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),
           child: Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 12, 8),
             child: Row(

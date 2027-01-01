@@ -87,11 +87,11 @@ Aceeași comandă instalează și pe un iPhone legat prin cablu, după semnarea 
 
 Sari peste comanda `pio` de mai sus și instalează aplicația. Aproape totul se poate încerca doar cu telefonul:
 
-1. Pe pagina de autentificare alege **Pacient → Vezi un exemplu de pacient**. Se deschide un pacient fictiv, cu trei luni de istoric. În el vezi Live cu senzori simulați, efectul dozei, pagina **Consultația** și rapoartele.
+1. Pe pagina de autentificare alege **Pacient → Vezi un exemplu de pacient**. Se deschide un pacient fictiv, cu trei luni de istoric. În el vezi mâna cu senzori simulați (Rezumat → Tremor), efectul dozei, pagina **Consultația** și rapoartele.
 2. **Asistentul:** apasă **Spune ce ai nevoie** și încearcă [foaia de probă](ASISTENT.md#foaia-de-probă-cu-oameni).
 3. **Testele numai cu telefonul:** testul vocal, spirala și tapping pe ecran.
 4. **Notificările:** adaugă un medicament cu ora peste două minute și blochează telefonul.
-5. **Contul tău adevărat, cu o mănușă simulată:** Setări → Mănușa → apasă pe rândul mănușii → **Demo**. Sesiunile sunt marcate ca simulate.
+5. **Contul tău adevărat, cu o mănușă simulată:** Explorează → Mănușa → **Demo**. Sesiunile sunt marcate ca simulate.
 6. **Medicul:** pe alt telefon sau în browser, alege **Personal medical → Vezi un exemplu de medic**.
 
 Rămân pentru când ai mănușa: legarea prin Bluetooth, calibrarea, măsurătorile adevărate și alerta la impact.

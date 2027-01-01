@@ -211,7 +211,7 @@ class _QuestionsCard extends ConsumerWidget {
 
 /// Foaia în care se scrie, se corectează sau se șterge o întrebare.
 Future<void> editQuestion(BuildContext context, WidgetRef ref, [DoctorQuestion? question]) =>
-    showModalBottomSheet<void>(context: context, isScrollControlled: true, showDragHandle: true, builder: (_) => _QuestionSheet(question));
+    showAppSheet<void>(context, (_) => _QuestionSheet(question));
 
 class _QuestionSheet extends ConsumerStatefulWidget {
   const _QuestionSheet(this.question);
@@ -249,42 +249,32 @@ class _QuestionSheetState extends ConsumerState<_QuestionSheet> {
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FitWords.text(
-              widget.question == null ? tr('O întrebare pentru medic') : tr('Întrebarea ta'),
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _text,
-              autofocus: true,
-              minLines: 2,
-              maxLines: 5,
-              maxLength: 300,
-              textCapitalization: TextCapitalization.sentences,
-              style: const TextStyle(fontSize: 18),
-              decoration: InputDecoration(hintText: tr('de exemplu: pot să beau cafea?'), hintMaxLines: 6),
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: 8),
-            GradientButton(label: tr('Salvează'), icon: Symbols.check_rounded, onPressed: _text.text.trim().isEmpty ? null : _save),
-            if (widget.question != null) ...[
-              const SizedBox(height: 8),
-              TextButton.icon(
-                style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget), foregroundColor: AppColors.badFg),
-                onPressed: _delete,
-                icon: const Icon(Symbols.delete_rounded),
-                label: Text(tr('Șterge întrebarea'), style: const TextStyle(fontSize: 17)),
-              ),
-            ],
-          ],
+    return AppSheet(
+      title: widget.question == null ? tr('O întrebare pentru medic') : tr('Întrebarea ta'),
+      children: [
+        TextField(
+          controller: _text,
+          autofocus: true,
+          minLines: 2,
+          maxLines: 5,
+          maxLength: 300,
+          textCapitalization: TextCapitalization.sentences,
+          style: const TextStyle(fontSize: 18),
+          decoration: InputDecoration(hintText: tr('de exemplu: pot să beau cafea?'), hintMaxLines: 6),
+          onChanged: (_) => setState(() {}),
         ),
-      ),
+        const SizedBox(height: 8),
+        GradientButton(label: tr('Salvează'), icon: Symbols.check_rounded, onPressed: _text.text.trim().isEmpty ? null : _save),
+        if (widget.question != null) ...[
+          const SizedBox(height: 8),
+          TextButton.icon(
+            style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget), foregroundColor: AppColors.badFg),
+            onPressed: _delete,
+            icon: const Icon(Symbols.delete_rounded),
+            label: Text(tr('Șterge întrebarea'), style: const TextStyle(fontSize: 17)),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -338,7 +328,7 @@ class _ChangesCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FitWords.text(c.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                  FitWords.text(c.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 2),
                   Wrap(
                     spacing: 10,
@@ -347,7 +337,7 @@ class _ChangesCard extends StatelessWidget {
                     children: [
                       Text(
                         Fmt.fixed(c.now, c.decimals),
-                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800, fontFeatures: tabular),
+                        style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w600, fontFeatures: tabular),
                       ),
                       Text(
                         c.before == null ? tr('fără comparație') : tr('înainte {0}', [Fmt.fixed(c.before!, c.decimals)]),

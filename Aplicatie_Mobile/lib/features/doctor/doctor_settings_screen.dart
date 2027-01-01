@@ -71,7 +71,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  FitWords.text(tr('Format implicit'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  FitWords.text(tr('Format implicit'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   AppSegmented<bool>(
                     options: const [Choice(true, 'PDF'), Choice(false, 'CSV')],
@@ -79,7 +79,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
                     onChanged: (v) => notifier.update((p) => p.copyWith(pdf: v)),
                   ),
                   const SizedBox(height: 14),
-                  FitWords.text(tr('Perioada implicită'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                  FitWords.text(tr('Perioada implicită'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   AppSegmented<int>(
                     options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],

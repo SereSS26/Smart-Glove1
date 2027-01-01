@@ -35,7 +35,7 @@ class SourcePicker extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(tr(S.dataSource), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+        Text(tr(S.dataSource), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
         const SizedBox(height: 10),
         ChoiceTiles<DataSource>(
           minTileWidth: 136,

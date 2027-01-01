@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/messages.dart';
 import '../../core/theme.dart';
+import '../../core/widgets.dart';
 import '../../ui/chart_touch.dart';
 
 /// O bară din graficul Istoric; [value] null = nicio sesiune în acea zi/oră.
@@ -20,24 +21,40 @@ class BarDatum {
   final String? detail;
 }
 
-/// Grafic cu bare (0–100), în culoarea treptei de tremor, și linia punctată a pragului de alertă.
+/// Grafic cu bare, în culoarea treptei de tremor, cu scara în dreapta și linia punctată a pragului de alertă.
 /// Atins, arată valoarea exactă a unei zile sau a unei ore.
 class IndexBarChart extends StatelessWidget {
-  const IndexBarChart({super.key, required this.bars, this.threshold, required this.semanticsLabel, this.height = 184});
+  const IndexBarChart({
+    super.key,
+    required this.bars,
+    this.threshold,
+    required this.semanticsLabel,
+    this.height = 184,
+    this.ground,
+    this.onRead,
+  });
 
   final List<BarDatum> bars;
   final int? threshold;
   final String semanticsLabel;
   final double height;
 
+  /// Fondul pe care stă graficul; implicit, un cartonaș.
+  final Color? ground;
+
+  /// Apare sau dispare eticheta unei valori.
+  final ValueChanged<bool>? onRead;
+
   @override
   Widget build(BuildContext context) {
-    final painter = _BarPainter(bars, threshold);
+    final painter = _BarPainter(bars, threshold, ground ?? CardTone.of(context));
     return ChartTouch(
       semanticsLabel: semanticsLabel,
       height: height,
       color: AppColors.text,
       painter: painter,
+      bars: true,
+      onRead: onRead,
       points: (size) => [
         for (final (i, b) in bars.indexed)
           ChartPoint(painter.top(i, size), b.value == null ? null : '${b.value!.round()}', b.detail ?? b.label),
@@ -47,25 +64,29 @@ class IndexBarChart extends StatelessWidget {
 }
 
 class _BarPainter extends CustomPainter {
-  _BarPainter(this.bars, this.threshold);
+  _BarPainter(this.bars, this.threshold, this.ground);
 
   final List<BarDatum> bars;
   final int? threshold;
+  final Color ground;
 
-  static const _left = 30.0;
-  static const _top = 20.0;
-  static const _bottomPad = 34.0;
+  static const _right = 30.0;
+  static const _top = 24.0;
+  static const _bottomPad = 30.0;
 
-  double _y(double v, Size size) => size.height - _bottomPad - (v.clamp(0, 100) / 100) * (size.height - _bottomPad - _top);
+  /// Scara urcă până la 80; până la 100, doar când are ce arăta acolo.
+  late final int _scale = [for (final b in bars) b.value ?? 0.0, (threshold ?? 0).toDouble()].any((v) => v > 74) ? 100 : 80;
+
+  double _y(double v, Size size) => size.height - _bottomPad - (v.clamp(0, _scale) / _scale) * (size.height - _bottomPad - _top);
 
   /// Vârful barei [i].
   Offset top(int i, Size size) {
-    final slot = (size.width - _left) / bars.length;
-    return Offset(_left + slot * i + slot / 2, _y(bars[i].value ?? 0, size));
+    final slot = (size.width - _right) / bars.length;
+    return Offset(slot * i + slot / 2, _y(bars[i].value ?? 0, size));
   }
 
   /// Scrie [s] și întoarce cât loc ocupă.
-  double _text(Canvas c, String s, Offset at, {double size = 14, Color? color, bool bold = false, TextAlign align = TextAlign.center}) {
+  double _text(Canvas c, String s, Offset at, {double size = 13, Color? color, bool bold = false, TextAlign align = TextAlign.center}) {
     final tp = TextPainter(
       text: TextSpan(
         text: s,
@@ -73,7 +94,7 @@ class _BarPainter extends CustomPainter {
           fontFamily: UiMessages.fontFamily,
           fontSize: size,
           color: color ?? AppColors.textMuted,
-          fontWeight: bold ? FontWeight.w800 : FontWeight.w400,
+          fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
         ),
       ),
       textDirection: TextDirection.ltr,
@@ -88,20 +109,32 @@ class _BarPainter extends CustomPainter {
     return tp.width;
   }
 
+  void _dashes(Canvas canvas, Offset from, Offset to, Paint paint, {double on = 3, double off = 5}) {
+    final length = (to - from).distance, step = (to - from) / length;
+    for (var at = 0.0; at < length; at += on + off) {
+      canvas.drawLine(from + step * at, from + step * math.min(at + on, length), paint);
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    final bottom = size.height - _bottomPad;
-    double y(double v) => _y(v, size);
-
+    final bottom = size.height - _bottomPad, end = size.width - _right;
     final grid = Paint()
-      ..color = AppColors.border
-      ..strokeWidth = 0.7;
-    // Pe un grafic scund, liniile 20 și 40 s-ar înghesui; rămân 40 și 80.
-    for (final v in [if (bottom - _top >= 100) 20, 40, 80]) {
-      canvas.drawLine(Offset(_left, y(v.toDouble())), Offset(size.width, y(v.toDouble())), grid);
-      _text(canvas, '$v', Offset(_left - 8, y(v.toDouble())), align: TextAlign.right);
+      ..color = AppColors.borderStrong.withValues(alpha: 0.8)
+      ..strokeWidth = 0.6;
+    // Pe un grafic scund, liniile s-ar înghesui: rămâne una din două.
+    final step = bottom - _top < 110 ? 40 : 20;
+    for (var v = 0; v <= _scale; v += step) {
+      canvas.drawLine(Offset(0, _y(v.toDouble(), size)), Offset(end, _y(v.toDouble(), size)), grid);
+      _text(canvas, '$v', Offset(end + 7, _y(v.toDouble(), size)), align: TextAlign.left);
     }
-    canvas.drawLine(Offset(_left, bottom), Offset(size.width, bottom), grid..color = AppColors.borderStrong);
+    // Zilele sunt despărțite de linii punctate, abia văzute.
+    if (bars.length <= 12) {
+      for (var i = 0; i <= bars.length; i++) {
+        final x = end / bars.length * i;
+        _dashes(canvas, Offset(x, _top), Offset(x, bottom), grid, on: 1.5, off: 3);
+      }
+    }
 
     // Linia punctată a pragului. Numele ei stă sus, în dreapta: lângă linie, cifrele de pe bare l-ar acoperi.
     if (threshold case final threshold?) {
@@ -109,74 +142,58 @@ class _BarPainter extends CustomPainter {
         ..color = AppColors.recording
         ..strokeWidth = 1.4
         ..strokeCap = StrokeCap.round;
-      void dashes(double from, double to, double y) {
-        for (var x = from; x < to; x += 8) {
-          canvas.drawLine(Offset(x, y), Offset((x + 3).clamp(0, to), y), dash);
-        }
-      }
-
-      const top = 8.0;
-      dashes(_left, size.width, y(threshold.toDouble()));
-      final name = _text(
+      final at = _y(threshold.toDouble(), size);
+      _dashes(canvas, Offset(0, at), Offset(end, at), dash);
+      const name = 7.0;
+      final width = _text(
         canvas,
         tr('prag {0}', [threshold]),
-        Offset(size.width, top),
-        size: 13,
+        Offset(size.width, name),
         color: AppColors.badFg,
         bold: true,
         align: TextAlign.right,
       );
-      dashes(size.width - name - 21, size.width - name - 6, top);
+      _dashes(canvas, Offset(size.width - width - 21, name), Offset(size.width - width - 6, name), dash);
     }
 
     if (bars.isEmpty) return;
-    final barW = ((size.width - _left) / bars.length * 0.5).clamp(6.0, 22.0);
-    for (var i = 0; i < bars.length; i++) {
-      final b = bars[i];
+    final barW = (end / bars.length * 0.52).clamp(6.0, 26.0);
+    for (final (i, b) in bars.indexed) {
       final cx = top(i, size).dx;
-      if (b.value == null) {
-        canvas.drawLine(
-          Offset(cx - barW / 3, bottom - 4),
-          Offset(cx + barW / 3, bottom - 4),
-          Paint()
-            ..color = AppColors.borderStrong
-            ..strokeWidth = 3
-            ..strokeCap = StrokeCap.round,
+      if (b.value case final value?) {
+        // O valoare foarte mică rămâne totuși un punct, nu dispare.
+        final rect = Rect.fromLTRB(cx - barW / 2, math.min(_y(value, size), bottom - 5), cx + barW / 2, bottom);
+        final corner = Radius.circular(math.min(barW / 2, 6));
+        final over = threshold != null && value > threshold!;
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(rect, topLeft: corner, topRight: corner),
+          Paint()..color = Severity.fromIndex(value.round()).dot,
         );
-      } else {
-        // Capete rotunjite; o valoare foarte mică rămâne totuși un punct, nu dispare.
-        final rect = RRect.fromRectAndRadius(
-          Rect.fromLTRB(cx - barW / 2, math.min(y(b.value!), bottom - barW), cx + barW / 2, bottom),
-          Radius.circular(barW / 2),
-        );
-        final over = threshold != null && b.value! > threshold!;
-        final color = Severity.fromIndex(b.value!.round()).dot;
-        canvas.drawRRect(rect, Paint()..color = b.highlight ? color : color.withValues(alpha: 0.55));
         if (bars.length <= 12) {
-          final at = Offset(cx, y(b.value!) - 11);
+          final at = Offset(cx, rect.top - 11);
           // Fără fond, linia punctată a pragului ar trece prin cifre. Dacă abia o atinge, fondul o acoperă toată,
           // altfel ar rămâne pe jumătate tăiată.
           var back = Rect.fromCenter(center: at, width: 24, height: 16);
           if (threshold case final threshold?) {
-            final line = y(threshold.toDouble());
+            final line = _y(threshold.toDouble(), size);
             if ((line - back.top).abs() < 4) back = Rect.fromLTRB(back.left, line - 2, back.right, back.bottom);
           }
-          canvas.drawRRect(RRect.fromRectAndRadius(back, const Radius.circular(4)), Paint()..color = AppColors.surface);
-          _text(canvas, b.value!.round().toString(), at, size: 14, color: over ? AppColors.badFg : AppColors.text, bold: true);
+          canvas.drawRRect(RRect.fromRectAndRadius(back, const Radius.circular(4)), Paint()..color = ground);
+          _text(canvas, '${value.round()}', at, size: 14, color: over ? AppColors.badFg : AppColors.text, bold: true);
         }
       }
       if (b.dose) {
         final pill = RRect.fromRectAndRadius(
-          Rect.fromCenter(center: Offset(cx, bottom + 4), width: 12, height: 6),
+          Rect.fromCenter(center: Offset(cx, bottom + 5), width: 12, height: 6),
           const Radius.circular(3),
         );
-        canvas.drawRRect(pill, Paint()..color = AppColors.accentDark);
+        canvas.drawRRect(pill, Paint()..color = AppColors.healthCyan);
       }
       _text(
         canvas,
         b.label,
         Offset(cx, bottom + 18),
-        size: 15,
+        size: 14,
         color: b.highlight ? AppColors.text : AppColors.textMuted,
         bold: b.highlight,
       );
@@ -184,7 +201,7 @@ class _BarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarPainter old) => old.bars != bars || old.threshold != threshold;
+  bool shouldRepaint(_BarPainter old) => old.bars != bars || old.threshold != threshold || old.ground != ground;
 }
 
 /// Graficul unei sesiuni: indicele în timp, pragul și punctele de alertă.

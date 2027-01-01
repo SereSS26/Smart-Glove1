@@ -121,62 +121,58 @@ class DailyCorrelationData {
 
 /// Grafic zilnic (06:00–22:00) ce corelează tremorul din mănușă, dozele luate și stările ON/OFF.
 class MedicationTimelineCard extends StatelessWidget {
-  const MedicationTimelineCard({super.key, required this.data, this.embedded = false});
+  const MedicationTimelineCard({super.key, required this.data});
 
   final DailyCorrelationData data;
-
-  /// Dacă este true, nu se învelește în `AppCard` (util în bottom sheet-uri).
-  final bool embedded;
 
   @override
   Widget build(BuildContext context) {
     final painter = _TimelinePainter(data: data);
-    final content = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FitWords.text(tr('Corelație zilnică (06:00–22:00)'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-        const SizedBox(height: 10),
-        ChartTouch(
-          semanticsLabel: tr('Grafic zilnic corelație medicație, tremor și stare ON/OFF'),
-          height: 168,
-          color: AppColors.healthRed,
-          painter: painter,
-          points: (size) => [
-            for (final h in data.hourlyTremor.keys.toList()..sort())
-              ChartPoint(
-                Offset(painter.x(h.toDouble(), size), painter.y(data.hourlyTremor[h]!, size)),
-                '${data.hourlyTremor[h]!.round()}',
-                ['${h.toString().padLeft(2, '0')}:00', if (data.doseHours.any((dose) => dose.floor() == h)) tr('Doză luată')].join(' · '),
-              ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: 14,
-          runSpacing: 6,
-          children: [
-            _LegendDot(color: AppColors.healthRed, label: tr('Tremor')),
-            _LegendLine(color: AppColors.accentDark, label: tr('Doză luată')),
-            for (final (kind, label) in [
-              (MotorStateKind.on, tr('ON')),
-              (MotorStateKind.off, tr('OFF')),
-              (MotorStateKind.dyskinesia, tr('Mișcări')),
-            ])
-              if (data.stateMarkers.any((m) => m.kind == kind)) _LegendDot(color: motorStateColor(kind), label: label),
-          ],
-        ),
-        if (data.insight != null) ...[
-          const SizedBox(height: 8),
-          Text(
-            data.insight!,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textMuted, height: 1.35),
+    return AppCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          FitWords.text(tr('Corelație zilnică (06:00–22:00)'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 10),
+          ChartTouch(
+            semanticsLabel: tr('Grafic zilnic corelație medicație, tremor și stare ON/OFF'),
+            height: 168,
+            color: AppColors.healthRed,
+            painter: painter,
+            points: (size) => [
+              for (final h in data.hourlyTremor.keys.toList()..sort())
+                ChartPoint(
+                  Offset(painter.x(h.toDouble(), size), painter.y(data.hourlyTremor[h]!, size)),
+                  '${data.hourlyTremor[h]!.round()}',
+                  ['${h.toString().padLeft(2, '0')}:00', if (data.doseHours.any((dose) => dose.floor() == h)) tr('Doză luată')].join(' · '),
+                ),
+            ],
           ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            children: [
+              _LegendDot(color: AppColors.healthRed, label: tr('Tremor')),
+              _LegendLine(color: AppColors.accentDark, label: tr('Doză luată')),
+              for (final (kind, label) in [
+                (MotorStateKind.on, tr('ON')),
+                (MotorStateKind.off, tr('OFF')),
+                (MotorStateKind.dyskinesia, tr('Mișcări')),
+              ])
+                if (data.stateMarkers.any((m) => m.kind == kind)) _LegendDot(color: motorStateColor(kind), label: label),
+            ],
+          ),
+          if (data.insight != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              data.insight!,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w500, color: AppColors.textMuted, height: 1.35),
+            ),
+          ],
         ],
-      ],
+      ),
     );
-
-    if (embedded) return content;
-    return AppCard(child: content);
   }
 }
 
@@ -198,7 +194,7 @@ class _LegendDot extends StatelessWidget {
       Flexible(
         child: FitWords.text(
           label,
-          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.textMuted),
         ),
       ),
     ],
@@ -223,7 +219,7 @@ class _LegendLine extends StatelessWidget {
       Flexible(
         child: FitWords.text(
           label,
-          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+          style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: AppColors.textMuted),
         ),
       ),
     ],
@@ -261,7 +257,7 @@ class _TimelinePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${v.round()}',
-          style: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+          style: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted),
         ),
         textDirection: TextDirection.ltr,
       )..layout();
@@ -349,7 +345,7 @@ class _TimelinePainter extends CustomPainter {
       final tp = TextPainter(
         text: TextSpan(
           text: '${h.toString().padLeft(2, '0')}:00',
-          style: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+          style: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.textMuted),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

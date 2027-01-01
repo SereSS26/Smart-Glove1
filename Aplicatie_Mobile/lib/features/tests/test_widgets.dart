@@ -13,20 +13,9 @@ IconData testIcon(TestKind t) => switch (t) {
   TestKind.postural => Symbols.front_hand_rounded,
   TestKind.kinetic => Symbols.touch_app_rounded,
   TestKind.tappingGlove => Symbols.pinch_rounded,
-  TestKind.tappingScreen => Symbols.smartphone_rounded,
+  TestKind.tappingScreen => Symbols.touch_double_rounded,
   TestKind.spiral => Symbols.draw_rounded,
   TestKind.voice => Symbols.mic_rounded,
-};
-
-/// Eticheta scurtă din evaluare („1 · Repaus”).
-String testShortName(TestKind t) => switch (t) {
-  TestKind.rest => tr('Repaus'),
-  TestKind.postural => tr('Postural'),
-  TestKind.kinetic => tr('În mișcare'),
-  TestKind.tappingGlove => tr('Tapping'),
-  TestKind.tappingScreen => tr('Tapping pe ecran'),
-  TestKind.spiral => tr('Spirală'),
-  TestKind.voice => tr('Voce'),
 };
 
 /// Rezultatul pe scurt: „42” sau „3,2 atingeri/s”.

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/data/db/app_database.dart';
@@ -10,6 +9,8 @@ import 'package:manusa_app/features/medications/scan_screen.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers.dart' show loadFonts;
 
 const _reteta = '''
 Pacient: Ion Popescu
@@ -28,13 +29,7 @@ Future<void> _settle(WidgetTester tester, [int rounds = 8]) async {
 void main() {
   sqfliteFfiInit();
 
-  setUpAll(() async {
-    final loader = FontLoader('Atkinson');
-    for (final w in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-      loader.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$w.ttf'));
-    }
-    await loader.load();
-  });
+  setUpAll(loadFonts);
 
   Future<AppDatabase> pump(WidgetTester tester, Widget home, {double scale = 1.3}) async {
     SharedPreferences.setMockInitialValues({'rem.exactAsked': true});

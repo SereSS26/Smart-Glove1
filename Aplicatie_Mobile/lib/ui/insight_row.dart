@@ -25,7 +25,7 @@ class InsightRow extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FitWords.text(insight.text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.35)),
+            FitWords.text(insight.text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500, height: 1.35)),
             if ((insight.reference, insight.value) case ((String, double) reference, (String, double) value)) ...[
               const SizedBox(height: 10),
               _bar(reference, math.max(reference.$2, value.$2), AppColors.mutedDot.withValues(alpha: 0.55)),
@@ -45,13 +45,13 @@ class InsightRow extends StatelessWidget {
         AdaptiveRow(
           side: Text(
             '${item.$2.round()}',
-            style: const TextStyle(fontSize: 20, height: 1.15, fontWeight: FontWeight.w800, fontFeatures: tabular),
+            style: const TextStyle(fontSize: 20, height: 1.15, fontWeight: FontWeight.w600, fontFeatures: tabular),
           ),
           child: FitWords.text(item.$1, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
         ),
         const SizedBox(height: 4),
         DecoratedBox(
-          decoration: ShapeDecoration(color: AppColors.track, shape: const StadiumBorder()),
+          decoration: ShapeDecoration(color: AppColors.fill, shape: const StadiumBorder()),
           child: SizedBox(
             height: 12,
             child: FractionallySizedBox(

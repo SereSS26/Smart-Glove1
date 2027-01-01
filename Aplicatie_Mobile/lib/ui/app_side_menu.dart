@@ -65,7 +65,7 @@ class AppSideMenu extends StatelessWidget {
               SizedBox(width: 12),
               Expanded(
                 child: FitWords(
-                  child: Text(S.appTitle, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.3)),
+                  child: Text(S.appTitle, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600, letterSpacing: -0.3)),
                 ),
               ),
             ],
@@ -84,7 +84,7 @@ class AppSideMenu extends StatelessWidget {
         textAlign: wide ? TextAlign.start : TextAlign.center,
         style: TextStyle(
           fontSize: wide ? 17 : 13,
-          fontWeight: on ? FontWeight.w800 : FontWeight.w700,
+          fontWeight: on ? FontWeight.w600 : FontWeight.w500,
           color: on ? AppColors.accentDark : AppColors.textMuted,
         ),
       ),

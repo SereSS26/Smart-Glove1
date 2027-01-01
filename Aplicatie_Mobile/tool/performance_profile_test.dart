@@ -12,7 +12,8 @@ import 'package:manusa_app/core/live_packet.dart';
 import 'package:manusa_app/core/theme.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/data/settings_store.dart';
-import 'package:manusa_app/features/live/live_screen.dart';
+import 'package:manusa_app/features/summary/summary_data.dart';
+import 'package:manusa_app/features/summary/summary_screen.dart';
 import 'package:manusa_app/services/history_stats.dart';
 import 'package:manusa_app/state/providers.dart';
 
@@ -71,7 +72,7 @@ void main() {
     print('PROFILE stats_129600_samples median_us=${timings[timings.length ~/ 2]} min_us=${timings.reduce(math.min)}');
   });
 
-  testWidgets('profil rebuild Live la 30 de pachete noi', (tester) async {
+  testWidgets('ce se redesenează în pagina Tremor la 30 de pachete noi', (tester) async {
     tester.view.physicalSize = const Size(430, 932);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -88,10 +89,11 @@ void main() {
         container: container,
         child: MaterialApp(
           theme: buildTheme(Brightness.light),
-          home: const Scaffold(body: LiveScreen()),
+          home: const Scaffold(body: SummaryScreen()),
         ),
       ),
     );
+    container.read(summaryTopicProvider.notifier).open(SummaryTopic.tremor);
     final live = container.read(liveProvider.notifier) as _Live;
     live.emit(20);
     await tester.pump();
@@ -106,17 +108,18 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
     }
     print(
-      'PROFILE live_30_packets LiveScreen=${builds['LiveScreen'] ?? 0} GradientButton=${builds['GradientButton'] ?? 0} GlovePill=${builds['_GlovePill'] ?? 0} total_builds=${builds.values.fold<int>(0, (a, b) => a + b)}',
+      'PROFILE live_30_packets TremorPage=${builds['TremorPage'] ?? 0} GradientButton=${builds['GradientButton'] ?? 0} GloveChip=${builds['_GloveChip'] ?? 0} total_builds=${builds.values.fold<int>(0, (a, b) => a + b)}',
     );
-    expect(builds['LiveScreen'] ?? 0, 0, reason: 'Containerul Live nu depinde de valorile fiecărui pachet.');
+    expect(builds['TremorPage'] ?? 0, 0, reason: 'Pagina nu depinde de valorile fiecărui pachet.');
+    expect(builds['TopicBar'] ?? 0, 0, reason: 'Rândul de sus nu se reconstruiește la 10 Hz.');
     expect(builds['GradientButton'] ?? 0, 0, reason: 'Butonul stabil nu se reconstruiește la 10 Hz.');
-    expect(builds['_GlovePill'] ?? 0, 0, reason: 'Conexiunea și bateria neschimbate nu provoacă rebuilduri.');
+    expect(builds['_GloveChip'] ?? 0, 0, reason: 'Conexiunea și bateria neschimbate nu provoacă rebuilduri.');
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: MaterialApp(
           theme: buildTheme(Brightness.light),
-          home: const Scaffold(body: TickerMode(enabled: false, child: LiveScreen(active: false))),
+          home: const Scaffold(body: TickerMode(enabled: false, child: SummaryScreen(active: false))),
         ),
       ),
     );

@@ -171,8 +171,8 @@ class PdfFonts {
     }
     return PdfFonts._(
       pw.ThemeData.withFont(
-        base: await font('AtkinsonHyperlegibleNext-Regular'),
-        bold: await font('AtkinsonHyperlegibleNext-Bold'),
+        base: await font('Inter-Regular'),
+        bold: await font('Inter-Bold'),
         fontFallback: [if (script != null) await font('scripts/$script')],
       ),
     );

@@ -143,8 +143,8 @@ void main() {
         expect(tester.takeException(), isNull);
         await tapText(tester, 'Vezi un exemplu de pacient');
         await settle(tester, times: 30);
-        expect(find.text('Notificări'), findsWidgets);
-        await tapText(tester, 'Setări');
+        expect(find.text('Rezumat'), findsWidgets);
+        await openSettings(tester);
         expect(find.text('Ion Popescu'), findsOneWidget);
         final sessions = await tester.runAsync(() => db.sessions(simulated: true));
         expect(sessions, isNotEmpty);
@@ -159,7 +159,7 @@ void main() {
       await tapText(tester, 'Vezi un exemplu de medic');
       await settle(tester, times: 30);
       expect(find.text('Pacienți'), findsWidgets);
-      expect(find.text('Live'), findsNothing);
+      expect(find.text('Rezumat'), findsNothing);
       expect(tester.takeException(), isNull);
     });
 
@@ -275,7 +275,7 @@ void main() {
         expect(id, greaterThan(0));
         await db.raw.insert('sessions', {'started_at': 1, 'ended_at': 2, 'activity': 0, 'simulated': 0, 'user_id': 'altcineva'});
       });
-      await tapText(tester, 'Setări');
+      await openSettings(tester);
       await tester.scrollUntilVisible(find.text('Șterge contul și datele'), 300, scrollable: find.byType(Scrollable).last);
       await tapText(tester, 'Șterge contul și datele');
       await tapText(tester, 'Șterge contul definitiv');
@@ -314,11 +314,11 @@ void main() {
       expect(phone.asked, 1);
       expect(find.text('Deblochează'), findsWidgets);
       // Ce e dedesubt nu se poate citi nici cu cititorul de ecran.
-      expect(find.bySemanticsLabel(RegExp('Notificări')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Rezumat')), findsNothing);
       phone.accepts = true;
       await tapText(tester, 'Deblochează');
       expect(find.text('Deblochează'), findsNothing);
-      expect(find.text('Notificări'), findsWidgets);
+      expect(find.text('Rezumat'), findsWidgets);
     });
 
     testWidgets('sesiunea medicului se blochează după 15 minute în fundal', (tester) async {
@@ -338,13 +338,13 @@ void main() {
     });
 
     testWidgets('medicul vede aplicația lui, cu 3 file, și pe tema întunecată', (tester) async {
-      await pumpApp(tester, prefs: {'authUserId': 'd-pavel', 'theme': 'dark'});
+      await pumpApp(tester, prefs: {'authUserId': 'd-pavel', 'appearance': 'dark'});
       expect(Theme.of(tester.element(find.byType(AppTabBar))).brightness, Brightness.dark);
       for (final tab in ['Rapoarte', 'Setări', 'Pacienți']) {
         await tapText(tester, tab);
         expect(tester.takeException(), isNull, reason: tab);
       }
-      expect(find.text('Live'), findsNothing);
+      expect(find.text('Rezumat'), findsNothing);
     });
   });
 }

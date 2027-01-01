@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../l10n/messages.dart';
@@ -54,7 +56,19 @@ class ReminderScheduleError extends Notifier<String?> {
 
 final reminderScheduleErrorProvider = NotifierProvider<ReminderScheduleError, String?>(ReminderScheduleError.new);
 
-/// Datele filei Remindere pentru ziua de azi.
+/// Ora, din minut în minut: „e ora acum” și „nebifat” depind de ceas, iar la miezul nopții începe altă zi.
+class Clock extends Notifier<DateTime> {
+  @override
+  DateTime build() {
+    final timer = Timer.periodic(const Duration(minutes: 1), (_) => state = DateTime.now());
+    ref.onDispose(timer.cancel);
+    return DateTime.now();
+  }
+}
+
+final clockProvider = NotifierProvider.autoDispose<Clock, DateTime>(Clock.new);
+
+/// Medicamentele, reminderele și ce s-a bifat azi.
 class RemindersData {
   const RemindersData({required this.day, required this.meds, required this.reminders, required this.intakes, required this.testDone});
   final DateTime day;
@@ -74,7 +88,7 @@ final remindersDataProvider = FutureProvider.autoDispose<RemindersData>((ref) as
   final repo = ref.watch(medicationRepositoryProvider);
   final db = ref.watch(databaseProvider);
   final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
-  final day = dayOf(DateTime.now());
+  final day = ref.watch(clockProvider.select(dayOf));
   final next = DateTime(day.year, day.month, day.day + 1);
   final sessions = await db.sessions(simulated: demo, since: day);
   return RemindersData(
@@ -86,7 +100,12 @@ final remindersDataProvider = FutureProvider.autoDispose<RemindersData>((ref) as
   );
 });
 
-/// Acțiunile din Remindere: fiecare scrie în bază, reîmprospătează ecranele și reprogramează notificările.
+/// Programul de azi, după ceas; null cât se citește.
+final todayPlanProvider = Provider.autoDispose<List<PlanEntry>?>(
+  (ref) => ref.watch(remindersDataProvider).value?.plan(ref.watch(clockProvider)),
+);
+
+/// Acțiunile din Medicamente: fiecare scrie în bază, reîmprospătează ecranele și reprogramează notificările.
 class RemindersActions {
   RemindersActions(this._ref);
   final Ref _ref;
@@ -193,8 +212,11 @@ class RemindersActions {
     await _after();
   }
 
-  /// Se cheamă după ce o notificare a schimbat ceva din fundal.
-  void refresh() => _changed();
+  /// La întoarcerea în aplicație: poate o doză a fost bifată din notificare, iar ceasul a stat cât era închisă.
+  void refresh() {
+    _ref.invalidate(clockProvider);
+    _changed();
+  }
 }
 
 final remindersActionsProvider = Provider<RemindersActions>(RemindersActions.new);

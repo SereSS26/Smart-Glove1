@@ -298,8 +298,9 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       },
       child: Scaffold(
         body: SafeArea(
+          bottom: false,
           child: FillOrScroll(
-            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 10, AppSizes.pagePadding, 14),
+            padding: EdgeInsets.fromLTRB(AppSizes.pagePadding, 10, AppSizes.pagePadding, 14 + MediaQuery.paddingOf(context).bottom),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -320,7 +321,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
                       decoration: ShapeDecoration(color: AppColors.warningBg, shape: smooth(16)),
                       child: Text(
                         problem,
-                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.warningFg),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.warningFg),
                       ),
                     ),
                   ),
@@ -373,7 +374,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
             excludeSemantics: true,
             child: Text(
               '$_count',
-              style: TextStyle(fontSize: 140, height: 1, fontWeight: FontWeight.w800, letterSpacing: -4, color: testTint(_kind).fg),
+              style: TextStyle(fontSize: 140, height: 1, fontWeight: FontWeight.w600, letterSpacing: -4, color: testTint(_kind).fg),
             ),
           ),
         );
@@ -403,7 +404,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
               const SizedBox(height: 12),
               Text(
                 tr('{0} s · atingeri: {1}', [left, _tapTimes.length]),
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w600),
               ),
             ] else ...[
               CountdownRing(
@@ -444,11 +445,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       case _Phase.recording:
         return [
           OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.badFg,
-              side: BorderSide(color: AppColors.recordingBorder, width: 1.5),
-              minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
-            ),
+            style: OutlinedButton.styleFrom(foregroundColor: AppColors.badFg, minimumSize: const Size.fromHeight(AppSizes.buttonHeight)),
             onPressed: _stopEarly,
             icon: const Icon(Symbols.stop_rounded, fill: 1),
             label: Text(tr('Oprește')),
@@ -470,10 +467,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
 
   Widget _chip(IconData icon, String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-    decoration: ShapeDecoration(
-      color: AppColors.surface,
-      shape: StadiumBorder(side: BorderSide(color: AppColors.border)),
-    ),
+    decoration: ShapeDecoration(color: AppColors.surface, shape: const StadiumBorder()),
     child: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -482,7 +476,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         Flexible(
           child: FitWords.text(
             text,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.textMuted),
           ),
         ),
       ],
@@ -533,7 +527,7 @@ class _StepResult extends StatelessWidget {
         Text(
           tr('{0} atingeri · {1}', [t.taps, t.rhythmLabel]),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),
         if (k == TestKind.tappingGlove)
           Text(

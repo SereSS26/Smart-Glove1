@@ -158,7 +158,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                         minChildWidth: 140,
                         spacing: 8,
                         side: _AlertCount(alerts.length),
-                        child: FitWords.text(tr(S.indexOverTime), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+                        child: FitWords.text(tr(S.indexOverTime), style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600)),
                       ),
                       const SizedBox(height: 8),
                       SessionChart(
@@ -219,7 +219,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                   style: TextButton.styleFrom(minimumSize: const Size.fromHeight(56), foregroundColor: AppColors.badFg),
                   onPressed: () => _delete(s.id),
                   icon: const Icon(Symbols.delete_rounded),
-                  label: Text(tr(S.deleteSession), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  label: Text(tr(S.deleteSession), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                 ),
               ],
             ],
@@ -319,7 +319,7 @@ class TestResultsCard extends StatelessWidget {
         children: [
           FitWords.text(
             results.length > 1 ? tr('Testele evaluării') : tr('Rezultatul testului'),
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
           for (final r in results) ...[
@@ -350,8 +350,8 @@ class TestResultsCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    FitWords.text(k?.title ?? r.test, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                    FitWords.text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
+                    FitWords.text(k?.title ?? r.test, style: const TextStyle(fontSize: 17.5, height: 1.28, fontWeight: FontWeight.w600)),
+                    FitWords.text(subtitle, style: TextStyle(fontSize: 14.5, height: 1.3, color: AppColors.textMuted)),
                   ],
                 );
                 final chip = voice != null
@@ -378,7 +378,7 @@ class TestResultsCard extends StatelessWidget {
               ExpansionTile(
                 tilePadding: EdgeInsets.zero,
                 shape: const Border(),
-                title: Text(tr('Detalii pentru medic'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                title: Text(tr('Detalii pentru medic'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 children: [VoiceMeasuresGrid(metrics: r.metrics)],
               ),
             Divider(color: AppColors.divider),
@@ -397,14 +397,11 @@ class _Tag extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: ShapeDecoration(
-        color: AppColors.warningBg,
-        shape: smooth(10, side: BorderSide(color: AppColors.warningBorder)),
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: ShapeDecoration(color: AppColors.warningBg, shape: const StadiumBorder()),
       child: Text(
         text,
-        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: AppColors.warningFg),
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.warningFg),
       ),
     );
   }
@@ -435,7 +432,7 @@ class _AlertCount extends StatelessWidget {
             0 => tr('fără alerte'),
             1 => tr('1 alertă'),
             _ => tr('{0} alerte', [count]),
-          }, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: count == 0 ? AppColors.okFg : AppColors.recordingText)),
+          }, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: count == 0 ? AppColors.okFg : AppColors.recordingText)),
         ),
       ],
     );

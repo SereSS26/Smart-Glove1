@@ -2,7 +2,6 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
@@ -15,6 +14,8 @@ import 'package:manusa_app/services/tapping.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers.dart' show loadFonts;
 
 void main() {
   sqfliteFfiInit();
@@ -126,13 +127,7 @@ void main() {
   });
 
   group('ecranele testelor', () {
-    setUpAll(() async {
-      final loader = FontLoader('Atkinson');
-      for (final w in ['Regular', 'Medium', 'Bold', 'ExtraBold']) {
-        loader.addFont(rootBundle.load('assets/fonts/AtkinsonHyperlegibleNext-$w.ttf'));
-      }
-      await loader.load();
-    });
+    setUpAll(loadFonts);
 
     Future<void> pump(WidgetTester tester, Widget home, {double textScale = 1}) async {
       SharedPreferences.setMockInitialValues({'dataSource': 0, 'onboardingDone': true, 'authUserId': 'p-ion'});

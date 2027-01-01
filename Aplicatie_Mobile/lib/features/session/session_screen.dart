@@ -16,6 +16,7 @@ import '../../core/widgets.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 import '../history/session_detail_screen.dart';
+import '../summary/tremor_page.dart' show LastSeconds;
 
 /// Sesiunea în curs: cronometru, tremorul pe scurt, activitatea, note și oprire.
 class SessionScreen extends ConsumerStatefulWidget {
@@ -79,143 +80,92 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
       );
     }
     final p = live.stale ? null : live.packet;
-    final muted = TextStyle(fontSize: 17, color: AppColors.textMuted);
-
-    // Ieșirea din ecran nu oprește sesiunea; butonul de jos din Live duce înapoi aici.
     return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 16, AppSizes.pagePadding, 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (simulated) ...[SimulatedBanner(tr(S.simulatedBanner)), const SizedBox(height: 10)],
-              // Antet roșu: înregistrare + cronometru. Săgeata duce înapoi la Live, sesiunea continuă.
-              Container(
-                constraints: const BoxConstraints(minHeight: 64),
-                padding: const EdgeInsetsDirectional.only(start: 6, end: 16),
-                decoration: ShapeDecoration(
-                  color: AppColors.recordingSoft,
-                  shape: smooth(AppSizes.radius, side: BorderSide(color: AppColors.recordingBorder)),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      iconSize: 26,
-                      tooltip: tr('Înapoi la Live, sesiunea continuă'),
-                      constraints: const BoxConstraints(minWidth: AppSizes.touchTarget, minHeight: AppSizes.touchTarget),
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(Icons.arrow_back_rounded, color: AppColors.recordingText),
-                    ),
-                    Container(
-                      width: 14,
-                      height: 14,
-                      decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 10),
-                    // Cu text mărit, eticheta și cronometrul se micșorează proporțional ca să încapă pe rând.
-                    Expanded(
-                      flex: 5,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          tr(S.recording).toUpperCase(),
-                          style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.recordingText),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      flex: 4,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: Text(
-                          Fmt.clock(DateTime.now().difference(session.startedAt)),
-                          style: TextStyle(
-                            fontSize: 34,
-                            fontWeight: FontWeight.w800,
-                            fontFeatures: tabular,
-                            color: AppColors.recordingText,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 14),
-              Center(
-                child: HeroHand(index: p?.tremorIndex, threshold: threshold, fingers: p?.fingers ?? const [null, null], height: 196),
-              ),
-              const SizedBox(height: 12),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 12,
-                runSpacing: 8,
-                children: [
-                  if (p != null) SeverityChip(Severity.fromIndex(p.tremorIndex)) else Text(tr(S.noData), style: muted),
-                  if (p != null && p.hasTremor)
-                    Text.rich(
-                      TextSpan(
-                        text: Fmt.hz(p.frequencyHz),
-                        children: [
-                          TextSpan(
-                            text: '\u00A0Hz',
-                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: 0, color: AppColors.textMuted),
-                          ),
-                        ],
-                      ),
-                      style: const TextStyle(
-                        fontSize: 30,
-                        height: 1.1,
-                        letterSpacing: -0.6,
-                        fontWeight: FontWeight.w800,
-                        fontFeatures: tabular,
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              TrendChart(values: live.history, threshold: threshold, height: 60),
-              const SizedBox(height: 16),
-              SectionLabel(tr(S.whatAreYouDoing)),
-              const SizedBox(height: 10),
-              ChoiceTiles<HandState>(
-                height: 64,
-                options: [for (final a in HandState.values) Choice(a, a.label[0].toUpperCase() + a.label.substring(1))],
-                selected: session.activity,
-                onChanged: (a) => ref.read(sessionProvider.notifier).setActivity(a),
-              ),
-              const SizedBox(height: 8),
-              Text(tr(S.activityHints[session.activity.code]), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-              const SizedBox(height: 14),
-              OutlineBigButton(
-                icon: Symbols.edit_note_rounded,
-                title: session.notes.isEmpty ? tr(S.addNote) : '${tr(S.addNote)} (${session.notes.length})',
-                subtitle: tr(S.addNoteHint),
-                onPressed: _addNote,
-              ),
-              const SizedBox(height: 10),
-              OutlineBigButton(
-                icon: Symbols.flag_rounded,
-                title: session.marks == 0 ? tr(S.markMoment) : '${tr(S.markMoment)} (${session.marks})',
-                subtitle: tr(S.markMomentHint),
-                onPressed: () async {
-                  await ref.read(sessionProvider.notifier).mark();
-                  showMessage(tr(S.momentMarked));
-                },
-              ),
-              const SizedBox(height: 20),
-              GradientButton(label: tr(S.stopSession), icon: Symbols.stop_rounded, danger: true, height: 68, onPressed: _stop),
-            ],
+      extendBody: true,
+      bottomNavigationBar: BottomAction(
+        child: GradientButton(label: tr(S.stopSession), icon: Symbols.stop_rounded, danger: true, height: 64, onPressed: _stop),
+      ),
+      body: AppPage(
+        title: tr(S.recording),
+        // Ieșirea din ecran nu oprește sesiunea; butonul din pagina Tremor duce înapoi aici.
+        subtitle: tr('Poți ieși de aici: sesiunea continuă.'),
+        trailing: _RecordingTime(Fmt.clock(DateTime.now().difference(session.startedAt))),
+        children: [
+          if (simulated) SimulatedBanner(tr(S.simulatedBanner)),
+          const SizedBox(height: 12),
+          Center(
+            child: HeroHand(index: p?.tremorIndex, threshold: threshold, fingers: p?.fingers ?? const [null, null], height: 186),
           ),
-        ),
+          const SizedBox(height: 10),
+          Headline(
+            p == null ? tr(S.noData) : Severity.fromIndex(p.tremorIndex).headline,
+            detail: p != null && p.hasTremor ? '${Fmt.hz(p.frequencyHz)} Hz' : null,
+          ),
+          const SizedBox(height: 12),
+          LastSeconds(values: live.history, threshold: threshold),
+          const SizedBox(height: 16),
+          SectionLabel(tr(S.whatAreYouDoing)),
+          const SizedBox(height: 8),
+          AppSegmented<HandState>(
+            options: [for (final a in HandState.values) Choice(a, a.label[0].toUpperCase() + a.label.substring(1))],
+            selected: session.activity,
+            onChanged: (a) => ref.read(sessionProvider.notifier).setActivity(a),
+          ),
+          const SizedBox(height: 6),
+          Text(tr(S.activityHints[session.activity.code]), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
+          const SizedBox(height: 18),
+          OutlineBigButton(
+            icon: Symbols.edit_note_rounded,
+            title: session.notes.isEmpty ? tr(S.addNote) : '${tr(S.addNote)} (${session.notes.length})',
+            subtitle: tr(S.addNoteHint),
+            onPressed: _addNote,
+          ),
+          const SizedBox(height: 10),
+          OutlineBigButton(
+            icon: Symbols.flag_rounded,
+            title: session.marks == 0 ? tr(S.markMoment) : '${tr(S.markMoment)} (${session.marks})',
+            subtitle: tr(S.markMomentHint),
+            onPressed: () async {
+              await ref.read(sessionProvider.notifier).mark();
+              showMessage(tr(S.momentMarked));
+            },
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Cât a trecut de la pornire, lângă punctul roșu.
+class _RecordingTime extends StatelessWidget {
+  const _RecordingTime(this.time);
+
+  final String time;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 46,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    decoration: ShapeDecoration(color: AppColors.recordingSoft, shape: const StadiumBorder()),
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 12,
+          height: 12,
+          decoration: BoxDecoration(color: AppColors.recording, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 9),
+        MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.4,
+          child: Text(
+            time,
+            style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, fontFeatures: tabular, color: AppColors.recordingText),
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 /// Nota scrisă în timpul sesiunii; se închide cu textul ei sau cu `null`.
@@ -257,16 +207,13 @@ class _NoteDialogState extends State<_NoteDialog> {
           ),
         ),
       ),
+      actionsPadding: DialogButtons.padding,
       actions: [
-        TextButton(
-          style: TextButton.styleFrom(minimumSize: const Size(96, 56)),
-          onPressed: () => Navigator.pop(context),
-          child: FitWords.text(tr(S.cancel), style: const TextStyle(fontSize: 18)),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(120, 56)),
-          onPressed: () => Navigator.pop(context, _text.text),
-          child: FitWords.text(tr(S.save), style: const TextStyle(fontSize: 18)),
+        DialogButtons(
+          cancelLabel: tr(S.cancel),
+          onCancel: () => Navigator.pop(context),
+          confirmLabel: tr(S.save),
+          onConfirm: () => Navigator.pop(context, _text.text),
         ),
       ],
     );

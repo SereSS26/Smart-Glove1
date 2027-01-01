@@ -294,39 +294,15 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
   }
 
   /// Vocea e o dată despre sănătate: pleacă de pe telefon doar cu acordul omului.
-  Future<bool?> _askConsent() => showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (c) => SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(tr('Unde analizăm vocea?'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            Text(
-              tr(
-                'Serverul adaugă măsuri utile medicului. Înregistrarea merge criptat, se analizează în memorie și nu se păstrează. Telefonul poate face singur o estimare, fără să trimită nimic.',
-              ),
-              style: const TextStyle(fontSize: 18, height: 1.4),
-            ),
-            const SizedBox(height: 18),
-            GradientButton(label: tr('Pe server'), icon: Symbols.cloud_rounded, onPressed: () => Navigator.pop(c, true)),
-            const SizedBox(height: 10),
-            OutlineBigButton(
-              icon: Symbols.smartphone_rounded,
-              title: tr('Doar pe telefon'),
-              centered: true,
-              onPressed: () => Navigator.pop(c, false),
-            ),
-            const SizedBox(height: 12),
-            Text(tr('Poți schimba oricând din Setări › Datele mele.'), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-          ],
-        ),
+  Future<bool?> _askConsent() => showAppSheet<bool>(
+    context,
+    (_) => ConsentSheet(
+      title: tr('Unde analizăm vocea?'),
+      text: tr(
+        'Serverul adaugă măsuri utile medicului. Înregistrarea merge criptat, se analizează în memorie și nu se păstrează. Telefonul poate face singur o estimare, fără să trimită nimic.',
       ),
+      yes: (label: tr('Pe server'), icon: Symbols.cloud_rounded),
+      no: (label: tr('Doar pe telefon'), icon: Symbols.smartphone_rounded),
     ),
   );
 
@@ -395,7 +371,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                     Expanded(
                       child: Text(
                         advice,
-                        style: TextStyle(fontSize: 18, height: 1.35, fontWeight: FontWeight.w700, color: AppColors.warningFg),
+                        style: TextStyle(fontSize: 18, height: 1.35, fontWeight: FontWeight.w600, color: AppColors.warningFg),
                       ),
                     ),
                   ],
@@ -435,7 +411,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
                       child: Icon(icon, color: AppColors.healthIndigoFg, size: 27),
                     ),
                     const SizedBox(width: 14),
-                    Expanded(child: Text(text, style: const TextStyle(fontSize: 19, height: 1.3))),
+                    Expanded(child: FitWords.text(text, style: const TextStyle(fontSize: 19, height: 1.3))),
                   ],
                 ),
               ),
@@ -482,7 +458,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
               const SizedBox(height: 4),
               Text(
                 tr('Dacă poți, înregistrează din nou.'),
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: AppColors.warningFg),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: AppColors.warningFg),
               ),
             ],
           ),
@@ -563,8 +539,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
           style: TextStyle(fontSize: 16, height: 1.35, color: AppColors.textMuted),
         ),
       ],
-      const SizedBox(height: 6),
-      const SizedBox(height: 12),
+      const SizedBox(height: 16),
       _ComparisonCard(index: result.index, history: history),
       const SizedBox(height: 12),
       AppCard(
@@ -574,7 +549,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
           child: ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(bottom: 12),
-            title: Text(tr('Detalii pentru medic'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            title: Text(tr('Detalii pentru medic'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
             children: [VoiceMeasuresGrid(metrics: result.toMetrics())],
           ),
         ),
@@ -697,7 +672,7 @@ class _LevelCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     text,
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, height: 1.25, color: color),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, height: 1.25, color: color),
                   ),
                 ),
               ],
@@ -752,7 +727,7 @@ class _BandChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: severity.foreground),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: severity.foreground),
           ),
         ],
       ),
@@ -815,12 +790,12 @@ class _ComparisonCard extends StatelessWidget {
               Icon(icon, size: 28, fill: 1, color: color),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, height: 1.2)),
+                child: FitWords.text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600, height: 1.2)),
               ),
             ],
           ),
           const SizedBox(height: 8),
-          Text(body, style: const TextStyle(fontSize: 17, height: 1.4)),
+          FitWords.text(body, style: const TextStyle(fontSize: 17, height: 1.4)),
           if (comparison != null) ...[
             const SizedBox(height: 14),
             TrendChart(

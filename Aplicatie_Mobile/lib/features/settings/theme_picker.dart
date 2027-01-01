@@ -6,7 +6,7 @@ import '../../l10n/messages.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
 
-/// Tema aplicației: ca telefonul, deschisă sau întunecată.
+/// Tema aplicației: deschisă, întunecată sau ca telefonul.
 class ThemePicker extends ConsumerWidget {
   const ThemePicker({super.key});
 
@@ -15,9 +15,9 @@ class ThemePicker extends ConsumerWidget {
     final tr = translationsOf(context);
     return AppSegmented<ThemeMode>(
       options: [
-        Choice(ThemeMode.system, tr(S.themeSystem)),
         Choice(ThemeMode.light, tr(S.themeLight)),
         Choice(ThemeMode.dark, tr(S.themeDark)),
+        Choice(ThemeMode.system, tr(S.themeSystem)),
       ],
       selected: ref.watch(settingsProvider.select((s) => s.themeMode)),
       onChanged: (mode) => ref.read(settingsProvider.notifier).update((s) => s.copyWith(themeMode: mode)),

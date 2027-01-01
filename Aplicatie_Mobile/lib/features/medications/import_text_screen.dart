@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../l10n/messages.dart';
+import '../../core/fit_words.dart';
 import '../../core/leave_guard.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -85,8 +86,12 @@ class _ImportTextScreenState extends State<ImportTextScreen> {
                 maxLines: 14,
                 style: const TextStyle(fontSize: 18, height: 1.4),
                 decoration: InputDecoration(
-                  hintText: tr('ex.\nMadopar 250 mg 1 cp de 3 ori pe zi\nRivotril 0,5 mg ½ cp la culcare'),
-                  hintMaxLines: 14,
+                  hint: ExcludeSemantics(
+                    child: FitWords.text(
+                      tr('ex.\nMadopar 250 mg 1 cp de 3 ori pe zi\nRivotril 0,5 mg ½ cp la culcare'),
+                      style: TextStyle(fontSize: 18, height: 1.4, color: AppColors.textMuted),
+                    ),
+                  ),
                 ),
                 onChanged: (_) => setState(() => _nothing = false),
               ),
@@ -95,13 +100,10 @@ class _ImportTextScreenState extends State<ImportTextScreen> {
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: ShapeDecoration(
-                  color: AppColors.warningBg,
-                  shape: smooth(16, side: BorderSide(color: AppColors.warningBorder)),
-                ),
+                decoration: ShapeDecoration(color: AppColors.warningBg, shape: smooth(16)),
                 child: Text(
                   tr('Nu am găsit niciun medicament. Scrie fiecare medicament pe un rând, cu concentrația (ex. 250 mg) și doza.'),
-                  style: TextStyle(fontSize: 16, color: AppColors.warningFg, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 16, color: AppColors.warningFg, fontWeight: FontWeight.w600),
                 ),
               ),
             ],

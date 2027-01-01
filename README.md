@@ -14,7 +14,7 @@ The film shows the real app with simulated data. The glove in it is a 3D illustr
 
 ![The doctor's side and the tablet. The patient list, with the reason each one needs attention; the list next to the page of the chosen patient; Live on a tablet, with a side menu; a patient's 30-day summary, with the episodes to watch.](docs/media/screens-doctor-tablet.jpg)
 
-The screen says one thing at a time: a drawing, the conclusion in words, then the numbers. You can touch any chart to read its values, or go through it with a screen reader. The app uses the Atkinson Hyperlegible typeface and large touch targets, text can grow to 200 %, and there is a light and a dark theme.
+The screen says one thing at a time: a drawing, the conclusion in words, then the numbers. You can touch any chart to read its values, or go through it with a screen reader. The app uses the Inter typeface and large touch targets, text can grow to 200 %, and there is a light and a dark theme.
 
 ## Try it without an account
 
@@ -42,7 +42,7 @@ The assistant repeats what it understood and asks before it marks a dose. A dict
 
 ## Medicines and times
 
-There are four ways to add a medicine, from **Notifications**:
+There are four ways to add a medicine, from **Browse → Medications**:
 
 | What you have | What you do |
 |---|---|

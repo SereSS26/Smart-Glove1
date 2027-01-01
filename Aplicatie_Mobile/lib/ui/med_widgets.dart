@@ -60,7 +60,7 @@ class StockBar extends StatelessWidget {
   }
 }
 
-/// O pastilă mare care se poate bifa (ore, zile, forme). Minimum 48 dp.
+/// O pastilă mare care se poate bifa (ore, zile, forme).
 class ToggleChip extends StatelessWidget {
   const ToggleChip({super.key, required this.label, required this.selected, required this.onTap, this.icon, this.semanticsLabel});
 
@@ -79,8 +79,8 @@ class ToggleChip extends StatelessWidget {
       button: true,
       excludeSemantics: semanticsLabel != null,
       child: Material(
-        color: selected ? AppColors.accentSoft : AppColors.surfaceRaised,
-        shape: StadiumBorder(side: BorderSide(color: selected ? AppColors.accent : AppColors.border, width: 2)),
+        color: selected ? AppColors.accentSoft : AppColors.fill,
+        shape: StadiumBorder(side: selected ? BorderSide(color: AppColors.accentIcon, width: 2) : BorderSide.none),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: () {
@@ -88,7 +88,7 @@ class ToggleChip extends StatelessWidget {
             onTap();
           },
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
+            constraints: const BoxConstraints(minHeight: 50, minWidth: 50),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               child: Row(
@@ -106,7 +106,7 @@ class ToggleChip extends StatelessWidget {
                     child: FitWords.text(
                       label,
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: fg),
+                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fg),
                     ),
                   ),
                 ],
@@ -133,7 +133,7 @@ class FieldLabel extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          FitWords.text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+          FitWords.text(text, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
           if (hint != null) FitWords.text(hint!, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
         ],
       ),

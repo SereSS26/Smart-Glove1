@@ -177,7 +177,7 @@ void main() {
     await tester.pump();
     await back(tester);
     expect(find.byType(AlertDialog), findsOneWidget, reason: 'ce s-a scris nu se pierde fără întrebare');
-    await tester.tap(find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextButton)));
+    await tester.tap(find.text('Rămân aici'));
     await settle(tester);
     await tapText(tester, 'Salvează contactul');
     expect(find.byType(EmergencyContactScreen), findsNothing);

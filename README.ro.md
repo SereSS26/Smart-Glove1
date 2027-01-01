@@ -40,7 +40,7 @@ Asistentul repetă ce a înțeles și întreabă înainte să bifeze o doză. Un
 
 ## Medicamente și ore de administrare
 
-Din **Notificări**, poți adăuga un medicament în patru moduri.
+Din **Explorează → Medicamente**, poți adăuga un medicament în patru moduri.
 
 | Ce ai la îndemână | Ce faci în aplicație |
 |---|---|
@@ -64,7 +64,7 @@ Confirmi detaliile și stabilești programul primit de la medic: de câte ori pe
 | Pagina „Consultația”: întrebările tale și ce s-a schimbat de la ultima vizită, pe o singură pagină PDF | Pagina pe care pacientul o aduce la consultație |
 | Întrebarea „Ești bine?” după un impact simțit de mănușă | Pacienți adăugați numai cu codul lor, tastat sau scanat |
 
-Interfața folosește caractere Atkinson, ținte de atingere mari și text care poate fi mărit la 200 %, pe temă deschisă sau întunecată.
+Interfața folosește fontul Inter, ținte de atingere mari și text care poate fi mărit la 200 %, pe temă deschisă sau întunecată.
 
 Mănușa folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Se leagă de telefon prin Bluetooth, fără internet. Valorile sunt orientative. Proiectul nu este un dispozitiv medical.
 

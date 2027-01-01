@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:material_symbols_icons/symbols.dart';
 
 import '../core/fit_words.dart';
 import '../core/responsive.dart';
 import '../core/theme.dart';
+import '../l10n/messages.dart';
 
 /// Un cartonaș mic: un desen, numele și cifra lui. Apăsat, deschide locul de unde vine cifra.
 class TopicChip extends StatelessWidget {
@@ -28,46 +30,86 @@ class TopicChip extends StatelessWidget {
   final bool? selected;
 
   @override
+  Widget build(BuildContext context) => _Chip(
+    label: semanticsLabel ?? '$title: $value',
+    selected: selected,
+    onTap: onTap,
+    child: Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        leading,
+        const SizedBox(width: 9),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(title, style: TextStyle(fontSize: 14, height: 1.25, color: AppColors.textMuted)),
+            Text(value, style: const TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// Primul cartonaș din rând: pagina cu toate pe scurt. Doar un desen, fără cifre.
+class SummaryChip extends StatelessWidget {
+  const SummaryChip({super.key, required this.label, required this.selected, required this.onTap});
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => _Chip(
+    label: label,
+    selected: selected,
+    onTap: onTap,
+    child: Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Icon(Symbols.back_hand_rounded, size: 21, fill: 1, color: AppColors.healthRed),
+        for (final width in [23.0, 16.0])
+          Container(
+            width: width,
+            height: 2.5,
+            margin: const EdgeInsets.only(top: 3.5),
+            decoration: ShapeDecoration(color: AppColors.borderStrong, shape: const StadiumBorder()),
+          ),
+      ],
+    ),
+  );
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.selected, required this.onTap, required this.child});
+
+  final String label;
+  final bool? selected;
+  final VoidCallback onTap;
+  final Widget child;
+
+  static const _radius = 17.0;
+
+  @override
   Widget build(BuildContext context) => Semantics(
     button: true,
     selected: selected,
-    label: semanticsLabel ?? '$title: $value',
+    label: label,
     excludeSemantics: true,
     onTap: onTap,
     child: DecoratedBox(
-      decoration: ShapeDecoration(shape: smooth(20), shadows: AppShadows.card),
+      decoration: ShapeDecoration(shape: smooth(_radius), shadows: AppShadows.card),
       child: Material(
-        color: AppColors.surface,
-        shape: smooth(20, side: selected ?? false ? BorderSide(color: AppColors.accent, width: 2) : hairline()),
+        // Cel ales e alb plin; celelalte lasă să se vadă puțin fondul, ca sticla.
+        color: selected ?? true ? AppColors.surface : Color.lerp(AppColors.background, AppColors.surface, 0.45),
+        shape: smooth(_radius, side: BorderSide(color: AppColors.isDark ? AppColors.border : AppColors.surface, width: 1.2)),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 60, minWidth: 104),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 16, 8),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  leading,
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        title,
-                        style: TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w600, color: AppColors.textMuted),
-                      ),
-                      Text(
-                        value,
-                        style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w800, fontFeatures: tabular),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+            constraints: const BoxConstraints(minHeight: 60, minWidth: AppSizes.touchTarget),
+            child: Padding(padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 14, 8), child: child),
           ),
         ),
       ),
@@ -92,7 +134,7 @@ class TopicStrip extends StatelessWidget {
       clipBehavior: Clip.none,
       padding: EdgeInsets.symmetric(horizontal: margin ?? page ?? 0),
       child: IntrinsicHeight(
-        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 8, children: children),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: 7, children: children),
       ),
     );
     return page == null ? strip : EdgeToEdge(margin: page, child: strip);
@@ -132,26 +174,19 @@ class MiniRing extends StatelessWidget {
 
 /// Concluzia spusă în cuvinte simple, direct pe fond, cu explicația dedesubt.
 class Headline extends StatelessWidget {
-  const Headline(this.title, {super.key, this.detail, this.color, this.size = 30});
+  const Headline(this.title, {super.key, this.detail, this.color});
 
   final String title;
   final String? detail;
   final Color? color;
-  final double size;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
     mainAxisSize: MainAxisSize.min,
     children: [
-      FitWords.text(
-        title,
-        style: TextStyle(fontSize: size, fontWeight: FontWeight.w800, height: 1.15, letterSpacing: -0.5, color: color),
-      ),
-      if (detail != null) ...[
-        const SizedBox(height: 4),
-        FitWords.text(detail!, style: TextStyle(fontSize: 17, height: 1.35, color: AppColors.textMuted)),
-      ],
+      FitWords.text(title, style: AppText.headline.copyWith(color: color)),
+      if (detail != null) ...[const SizedBox(height: 4), FitWords.text(detail!, style: AppText.lead)],
     ],
   );
 }
@@ -181,10 +216,10 @@ class Metric extends StatelessWidget {
             Flexible(
               child: FitWords.text(
                 title,
-                style: TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700, color: color),
+                style: TextStyle(fontSize: 15.5, height: 1.28, fontWeight: FontWeight.w600, color: color),
               ),
             ),
-            if (onTap != null) Icon(Icons.chevron_right_rounded, size: 22, color: AppColors.mutedDot),
+            if (onTap != null) Icon(Icons.chevron_right_rounded, size: 20, color: AppColors.mutedDot.withValues(alpha: 0.8)),
           ],
         ),
         const SizedBox(height: 2),
@@ -196,14 +231,14 @@ class Metric extends StatelessWidget {
                 if (unit != null)
                   TextSpan(
                     text: '\u00A0$unit',
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700, letterSpacing: 0, color: AppColors.textMuted),
+                    style: TextStyle(fontFamily: UiMessages.fontFamily, fontSize: 17),
                   ),
               ],
             ),
-            style: const TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -0.5, fontFeatures: tabular),
+            style: AppText.display(22, height: 1.22).copyWith(fontFeatures: tabular),
           ),
         ),
-        if (detail != null) FitWords.text(detail!, style: TextStyle(fontSize: 15, height: 1.3, color: AppColors.textMuted)),
+        if (detail != null) FitWords.text(detail!, style: TextStyle(fontSize: 14.5, height: 1.3, color: AppColors.textMuted)),
       ],
     );
     if (onTap == null) return MergeSemantics(child: body);
@@ -213,4 +248,22 @@ class Metric extends StatelessWidget {
       child: InkWell(borderRadius: BorderRadius.circular(AppSizes.tileRadius), onTap: onTap, child: body),
     );
   }
+}
+
+/// Explicația de la capătul unei pagini: ce înseamnă cifrele de mai sus.
+class AboutText extends StatelessWidget {
+  const AboutText({super.key, required this.title, required this.text});
+
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(header: true, child: FitWords.text(title, style: AppText.section)),
+      const SizedBox(height: 6),
+      FitWords.text(text, style: TextStyle(fontSize: 17, height: 1.4, color: AppColors.textMuted)),
+    ],
+  );
 }

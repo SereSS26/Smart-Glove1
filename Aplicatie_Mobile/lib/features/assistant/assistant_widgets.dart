@@ -96,7 +96,7 @@ class AssistantReply extends StatelessWidget {
                 Expanded(
                   child: FitWords.text(
                     message,
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, height: 1.25, color: foreground),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w600, height: 1.25, color: foreground),
                   ),
                 ),
               ],
@@ -144,7 +144,7 @@ class AssistantHearing extends StatelessWidget {
     final tr = translationsOf(context);
     final words = FitWords.text(
       text.isEmpty ? tr('Te ascult…') : text,
-      style: TextStyle(fontSize: answering ? 20 : 26, fontWeight: FontWeight.w800, height: 1.25, color: AppColors.text),
+      style: TextStyle(fontSize: answering ? 20 : 26, fontWeight: FontWeight.w600, height: 1.25, color: AppColors.text),
     );
     return AppCard(
       color: AppColors.healthIndigoSoft,
@@ -236,12 +236,13 @@ class AssistantControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.tabBar,
-        border: Border(top: hairline(AppColors.borderStrong)),
+      decoration: ShapeDecoration(
+        color: AppColors.surface,
+        shape: const RoundedSuperellipseBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(34))),
+        shadows: AppShadows.floating,
       ),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        padding: EdgeInsets.fromLTRB(12, 16, 12, max(10, MediaQuery.paddingOf(context).bottom - 8)),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -320,7 +321,7 @@ class _SideButton extends StatelessWidget {
           FitWords.text(
             label,
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: color ?? AppColors.text),
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: color ?? AppColors.text),
           ),
         ],
       ),
@@ -422,7 +423,7 @@ class _MicButtonState extends State<_MicButton> with SingleTickerProviderStateMi
             FitWords.text(
               label,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
           ],
         ),
@@ -433,39 +434,15 @@ class _MicButtonState extends State<_MicButton> with SingleTickerProviderStateMi
 
 /// Dictarea e a telefonului, nu a aplicației: omul află unde ajunge vocea înainte de prima ascultare.
 /// Null = a închis foaia fără să aleagă.
-Future<bool?> askDictationConsent(BuildContext context) => showModalBottomSheet<bool>(
-  context: context,
-  showDragHandle: true,
-  isScrollControlled: true,
-  builder: (c) => SafeArea(
-    child: SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(tr('Cum vorbim?'), style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 10),
-          Text(
-            tr(
-              'Vocea devine text cu dictarea telefonului sau a browserului. De obicei, sunetul trece pe la Apple sau Google. Aplicația primește doar textul și nu păstrează înregistrarea.',
-            ),
-            style: const TextStyle(fontSize: 18, height: 1.4),
-          ),
-          const SizedBox(height: 18),
-          GradientButton(label: tr('Sunt de acord, vorbesc'), icon: Symbols.mic_rounded, onPressed: () => Navigator.pop(c, true)),
-          const SizedBox(height: 10),
-          OutlineBigButton(
-            icon: Symbols.keyboard_rounded,
-            title: tr('Scriu sau apăs pe butoane'),
-            centered: true,
-            onPressed: () => Navigator.pop(c, false),
-          ),
-          const SizedBox(height: 12),
-          Text(tr('Poți schimba oricând din Setări › Datele mele.'), style: TextStyle(fontSize: 16, color: AppColors.textMuted)),
-        ],
-      ),
+Future<bool?> askDictationConsent(BuildContext context) => showAppSheet<bool>(
+  context,
+  (_) => ConsentSheet(
+    title: tr('Cum vorbim?'),
+    text: tr(
+      'Vocea devine text cu dictarea telefonului sau a browserului. De obicei, sunetul trece pe la Apple sau Google. Aplicația primește doar textul și nu păstrează înregistrarea.',
     ),
+    yes: (label: tr('Sunt de acord, vorbesc'), icon: Symbols.mic_rounded),
+    no: (label: tr('Scriu sau apăs pe butoane'), icon: Symbols.keyboard_rounded),
   ),
 );
 
@@ -485,7 +462,7 @@ class AssistantButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
     const mic = Icon(Symbols.mic_rounded, size: 30, fill: 1, color: Colors.white);
-    TextStyle style(double size, Color color) => TextStyle(fontSize: size, fontWeight: FontWeight.w800, color: color);
+    TextStyle style(double size, Color color) => TextStyle(fontSize: size, fontWeight: FontWeight.w600, color: color);
     Widget label(String text, double size, Color color) => MediaQuery.withClampedTextScaling(
       maxScaleFactor: shape == AssistantButtonShape.narrow ? 1.3 : _maxTextScale,
       child: FitWords.text(text, textAlign: TextAlign.center, style: style(size, color)),

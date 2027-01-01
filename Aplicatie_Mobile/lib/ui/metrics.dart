@@ -26,7 +26,7 @@ class DeltaBadge extends StatelessWidget {
     final tr = translationsOf(context);
     final better = percent == 0 ? null : (percent < 0) == lowerIsBetter;
     final bg = better == null ? AppColors.track : (better ? AppColors.okBg : AppColors.badBg);
-    final fg = better == null ? AppColors.textMuted : (better ? AppColors.okFg : AppColors.badFg);
+    final fg = better == null ? AppColors.text : (better ? AppColors.okFg : AppColors.badFg);
     final word = better == null ? tr('la fel') : (better ? tr('mai bine') : tr('mai rău'));
     final text = percent == 0 ? '0\u00A0%' : '${percent.abs()}\u00A0%';
     return Semantics(
@@ -45,7 +45,7 @@ class DeltaBadge extends StatelessWidget {
             Flexible(
               child: FitWords.text(
                 showWord && percent != 0 ? '$text · $word' : text,
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: fg),
+                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: fg),
               ),
             ),
           ],

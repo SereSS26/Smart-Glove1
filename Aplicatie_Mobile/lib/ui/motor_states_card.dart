@@ -34,7 +34,7 @@ class MotorStatesCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FitWords.text(tr('Stări ON / OFF notate de pacient'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          FitWords.text(tr('Stări ON / OFF notate de pacient'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
           const SizedBox(height: 12),
           ExcludeSemantics(
             child: ClipRRect(
@@ -67,7 +67,7 @@ class MotorStatesCard extends StatelessWidget {
                     ),
                     const SizedBox(width: 6),
                     Flexible(
-                      child: FitWords.text('$label: $count', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                      child: FitWords.text('$label: $count', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                     ),
                   ],
                 ),

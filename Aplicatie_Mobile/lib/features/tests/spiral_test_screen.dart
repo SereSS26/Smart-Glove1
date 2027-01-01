@@ -302,7 +302,7 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
             child: ExpansionTile(
               tilePadding: EdgeInsets.zero,
               childrenPadding: const EdgeInsets.only(bottom: 10),
-              title: Text(tr('Detalii tehnice'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              title: Text(tr('Detalii tehnice'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
               children: [
                 MetricGrid(
                   children: [

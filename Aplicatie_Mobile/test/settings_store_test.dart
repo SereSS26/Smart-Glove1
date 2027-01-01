@@ -44,10 +44,10 @@ void main() {
       final store = SettingsStore(prefs);
       final settings = store.load();
       // Tema veche (număr) nu fusese aleasă de om.
-      expect(settings.themeMode, ThemeMode.system);
+      expect(settings.themeMode, ThemeMode.light);
       await store.save(settings.copyWith(themeMode: ThemeMode.dark));
       expect(prefs.getString('source'), 'ble');
-      expect(prefs.getString('theme'), 'dark');
+      expect(prefs.getString('appearance'), 'dark');
       for (final key in ['dataSource', 'demoMode', 'wifiHost', 'wifiName', 'voiceServerUrl', 'themeMode']) {
         expect(prefs.containsKey(key), isFalse, reason: key);
       }
@@ -58,6 +58,29 @@ void main() {
     test('pragul ieșit din limite revine în ele', () async {
       expect(SettingsStore(await prefsWith({'alertThreshold': 500})).load().alertThreshold, AppSettings.maxThreshold);
       expect(SettingsStore(await prefsWith({'alertThreshold': -3})).load().alertThreshold, AppSettings.minThreshold);
+    });
+  });
+
+  group('tema', () {
+    test('prima pornire e pe tema deschisă, și pe un telefon întunecat', () async {
+      expect(SettingsStore(await prefsWith({})).load().themeMode, ThemeMode.light);
+    });
+
+    test('„system” salvat singur de versiunile vechi devine deschisă; „dark” a fost ales de om și rămâne', () async {
+      for (final (old, expected) in [('system', ThemeMode.light), ('light', ThemeMode.light), ('dark', ThemeMode.dark)]) {
+        final prefs = await prefsWith({'theme': old});
+        final store = SettingsStore(prefs);
+        expect(store.load().themeMode, expected, reason: old);
+        await store.save(store.load());
+        expect(prefs.containsKey('theme'), isFalse);
+        expect(store.load().themeMode, expected, reason: '$old, după salvare');
+      }
+    });
+
+    test('„Sistem” ales acum din Setări rămâne ales', () async {
+      final store = SettingsStore(await prefsWith({}));
+      await store.save(store.load().copyWith(themeMode: ThemeMode.system));
+      expect(store.load().themeMode, ThemeMode.system);
     });
   });
 

@@ -1,5 +1,3 @@
-import 'dart:math' show min;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -80,30 +78,25 @@ class TestPickerScreen extends ConsumerWidget {
         children: [
           if (!connected) ...[_GloveBanner(onTap: openConnection), const SizedBox(height: 8)],
           _AssessmentCard(last: last, onStart: () => run(TestKind.assessment)),
-          const SizedBox(height: 12),
+          const SizedBox(height: 26),
           Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: SectionLabel(tr('Sau un singur test'))),
-          const SizedBox(height: 6),
-          _TestGrid(
-            tiles: [
-              for (final t in TestKind.values)
-                _TestTile(
-                  icon: testIcon(t),
-                  color: testTint(t).color,
-                  title: t.title,
-                  seconds: t.seconds,
-                  noGlove: !t.needsGlove,
-                  enabled: connected || !t.needsGlove,
-                  onTap: () => run([t]),
-                ),
+          const SizedBox(height: 12),
+          TileGrid(
+            tileWidth: 125,
+            maxColumns: 3,
+            children: [
+              for (final t in TestKind.values) _TestTile(test: t, enabled: connected || !t.needsGlove, onTap: () => run([t])),
             ],
           ),
-          const SizedBox(height: 10),
-          _TestRow(
-            icon: Symbols.radio_button_checked_rounded,
-            title: tr('Înregistrare liberă'),
-            subtitle: tr('cât vrei · cu note și momente marcate'),
-            enabled: connected,
-            onTap: free,
+          const SizedBox(height: 12),
+          Opacity(
+            opacity: connected ? 1 : 0.5,
+            child: OutlineBigButton(
+              icon: Symbols.radio_button_checked_rounded,
+              title: tr('Înregistrare liberă'),
+              subtitle: tr('cât vrei · cu note și momente marcate'),
+              onPressed: free,
+            ),
           ),
         ],
       ),
@@ -122,7 +115,7 @@ class _GloveBanner extends StatelessWidget {
     final fg = AppColors.warningFg;
     return Material(
       color: AppColors.warningBg,
-      shape: smooth(20, side: hairline(AppColors.warningBorder)),
+      shape: smooth(20),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
@@ -137,13 +130,13 @@ class _GloveBanner extends StatelessWidget {
                 Expanded(
                   child: Text(
                     tr('Mănușa nu e conectată'),
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: fg),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fg),
                   ),
                 ),
                 const SizedBox(width: 8),
                 Text(
                   tr('Conectează'),
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: fg),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: fg),
                 ),
                 Icon(Symbols.chevron_right_rounded, color: fg),
               ],
@@ -155,7 +148,7 @@ class _GloveBanner extends StatelessWidget {
   }
 }
 
-/// Alegerea principală: evaluarea completă, cu un singur buton mare.
+/// Alegerea principală: evaluarea completă, pe un cartonaș colorat, cu un singur buton mare.
 class _AssessmentCard extends StatelessWidget {
   const _AssessmentCard({required this.last, required this.onStart});
 
@@ -168,57 +161,48 @@ class _AssessmentCard extends StatelessWidget {
     final tremor = [for (final t in TestKind.assessment.where((t) => t.isTremor)) last[t]?.value].whereType<double>().toList();
     final average = tremor.isEmpty ? null : (tremor.reduce((a, b) => a + b) / tremor.length).round();
     const white = Colors.white;
-    final soft = Colors.white.withValues(alpha: 0.88);
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
-      decoration: ShapeDecoration(gradient: AppColors.gradient, shape: smooth(AppSizes.radius + 4), shadows: AppShadows.button),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+      decoration: ShapeDecoration(
+        shape: smooth(AppSizes.radius + 4),
+        // Tot albastrul butoanelor, mai închis spre colț: textul alb se citește bine peste tot.
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF0073E6), Color(0xFF0052BD)],
+        ),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FitWords.text(
-            tr('Evaluare completă'),
-            style: const TextStyle(fontSize: 23, fontWeight: FontWeight.w800, color: white, height: 1.15),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            tr('4 teste · 3 min'),
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: soft),
-          ),
-          if (average != null) ...[
-            const SizedBox(height: 6),
-            FitWords.text(
-              tr('Ultima: tremor {0} · {1}', [average, Severity.fromIndex(average).label]),
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: white),
-            ),
-          ],
-          const SizedBox(height: 12),
-          Material(
-            color: white,
-            shape: const StadiumBorder(),
-            child: InkWell(
-              customBorder: const StadiumBorder(),
-              onTap: onStart,
-              child: Container(
-                height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Symbols.play_arrow_rounded, fill: 1, color: AppPalette.light.accentDark),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          tr('Începe evaluarea'),
-                          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppPalette.light.accentDark),
-                        ),
-                      ),
-                    ),
-                  ],
+          AdaptiveRow(
+            minChildWidth: 170,
+            side: const ExcludeSemantics(child: HandPulseLogo(size: 104, strokeWidth: 2.2)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Evaluare').toUpperCase(),
+                  style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600, color: white.withValues(alpha: 0.92)),
                 ),
-              ),
+                const SizedBox(height: 3),
+                FitWords.text(tr('Cum e mâna ta azi?'), style: AppText.display(25, color: white)),
+                const SizedBox(height: 5),
+                FitWords.text(tr('4 teste · 3 min'), style: const TextStyle(fontSize: 16, color: white)),
+                if (average != null)
+                  FitWords.text(
+                    tr('Ultima: tremor {0} · {1}', [average, Severity.fromIndex(average).label]),
+                    style: const TextStyle(fontSize: 16, color: white),
+                  ),
+              ],
             ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: white, foregroundColor: AppPalette.light.accentDark),
+            onPressed: onStart,
+            icon: const Icon(Symbols.play_arrow_rounded, fill: 1),
+            label: FitWords.text(tr('Începe evaluarea'), textAlign: TextAlign.center),
           ),
         ],
       ),
@@ -226,157 +210,40 @@ class _AssessmentCard extends StatelessWidget {
   }
 }
 
-/// Plăcile testelor, câte două pe rând (aerisite, ușor de atins și fără cuvinte tăiate).
-class _TestGrid extends StatelessWidget {
-  const _TestGrid({required this.tiles});
-  final List<Widget> tiles;
-
-  @override
-  Widget build(BuildContext context) {
-    const gap = 10.0;
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final perRow = AdaptiveRow.columns(context, constraints.maxWidth, 125).clamp(1, 2);
-        return Column(
-          children: [
-            for (var start = 0; start < tiles.length; start += perRow) ...[
-              if (start > 0) const SizedBox(height: gap),
-              IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Un test rămas singur pe ultimul rând se întinde pe toată lățimea.
-                    for (var i = start; i < min(start + perRow, tiles.length); i++) ...[
-                      if (i > start) const SizedBox(width: gap),
-                      Expanded(child: tiles[i]),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ],
-        );
-      },
-    );
-  }
-}
-
 /// Un test: iconița, numele scurt și durata. Estompat când are nevoie de mănușă și ea nu e conectată.
 class _TestTile extends StatelessWidget {
-  const _TestTile({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.seconds,
-    required this.enabled,
-    required this.onTap,
-    this.noGlove = false,
-  });
+  const _TestTile({required this.test, required this.enabled, required this.onTap});
 
-  final IconData icon;
-  final Color color;
-  final String title;
-  final int seconds;
+  final TestKind test;
   final bool enabled;
-  final bool noGlove;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final tr = translationsOf(context);
-    return Semantics(
-      button: true,
-      label: '$title, $seconds s',
-      excludeSemantics: true,
-      child: Opacity(
-        opacity: enabled ? 1 : 0.5,
-        child: DecoratedBox(
-          decoration: ShapeDecoration(shape: smooth(AppSizes.radius), shadows: AppShadows.card),
-          child: Material(
-            color: AppColors.surface,
-            shape: smooth(AppSizes.radius, side: hairline()),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: onTap,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        IconBadge(icon, color: color, size: 38),
-                        const Spacer(),
-                        Text(
-                          '$seconds s',
-                          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.textMuted, fontFeatures: tabular),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    FitWords.text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, height: 1.15)),
-                    if (noGlove) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        tr('fără mănușă'),
-                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: AppColors.okFg),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TestRow extends StatelessWidget {
-  const _TestRow({required this.icon, required this.title, required this.subtitle, required this.onTap, this.enabled = true});
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
     return Opacity(
       opacity: enabled ? 1 : 0.5,
-      child: DecoratedBox(
-        decoration: ShapeDecoration(shape: smooth(AppSizes.radius), shadows: AppShadows.card),
-        child: Material(
-          color: AppColors.surface,
-          shape: smooth(AppSizes.radius, side: hairline()),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 64),
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(12, 10, 10, 10),
-                child: Row(
-                  children: [
-                    IconBadge(icon, size: 40),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FitWords.text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-                          FitWords.text(subtitle, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right_rounded, color: AppColors.mutedDot, size: 28),
-                  ],
+      child: AppTile(
+        semanticsLabel: '${test.title}, ${test.seconds} s',
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Row(
+              children: [
+                Icon(testIcon(test), size: 28, fill: 1, color: testTint(test).color),
+                const Spacer(),
+                Text(
+                  '${test.seconds} s',
+                  style: TextStyle(fontSize: 15, color: AppColors.textMuted, fontFeatures: tabular),
                 ),
-              ),
+              ],
             ),
-          ),
+            const SizedBox(height: 8),
+            FitWords.text(test.title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, height: 1.2)),
+            if (!test.needsGlove) Text(tr('fără mănușă'), style: TextStyle(fontSize: 14.5, height: 1.35, color: AppColors.okFg)),
+          ],
         ),
       ),
     );

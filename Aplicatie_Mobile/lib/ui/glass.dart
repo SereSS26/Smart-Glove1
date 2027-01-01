@@ -21,11 +21,12 @@ class Glass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final solid = MediaQuery.highContrastOf(context);
-    final alpha = solid ? 1.0 : (AppColors.isDark ? 0.8 : 0.84);
+    final alpha = solid ? 1.0 : (AppColors.isDark ? 0.78 : 0.76);
     final panel = DecoratedBox(
       decoration: ShapeDecoration(
         color: AppColors.tabBar.withValues(alpha: alpha * strength),
-        shape: floating ? shape.copyWith(side: hairline(AppColors.borderStrong)) : shape,
+        // O margine luminoasă, ca muchia sticlei.
+        shape: floating ? shape.copyWith(side: BorderSide(color: AppColors.isDark ? AppColors.borderStrong : Colors.white)) : shape,
       ),
       child: Material(type: MaterialType.transparency, child: child),
     );
@@ -36,7 +37,7 @@ class Glass extends StatelessWidget {
             child: solid
                 ? panel
                 : BackdropFilter(
-                    filter: ImageFilter.blur(sigmaX: 20 * strength, sigmaY: 20 * strength),
+                    filter: ImageFilter.blur(sigmaX: 16 * strength, sigmaY: 16 * strength),
                     child: panel,
                   ),
           );

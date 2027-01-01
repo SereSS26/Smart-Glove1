@@ -10,7 +10,7 @@ import '../../data/emergency_contact.dart';
 import '../../l10n/messages.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
-import '../live/sos_dialog.dart';
+import 'sos_dialog.dart';
 
 /// Numele și telefonul persoanei anunțate după un impact. Același formular la prima pornire și în Setări.
 class EmergencyContactForm extends StatefulWidget {

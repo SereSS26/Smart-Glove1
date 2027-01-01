@@ -4,17 +4,18 @@ import 'backend.dart';
 abstract final class S {
   static const appTitle = 'Smart Glove';
 
-  static const tabLive = 'Live';
+  static const tabSummary = 'Rezumat';
   static const tabHistory = 'Istoric';
+  static const tabBrowse = 'Explorează';
   static const tabSettings = 'Setări';
-  static const tabReminders = 'Notificări';
+  static const medications = 'Medicamente';
   static const tabPatients = 'Pacienți';
   static const tabReports = 'Rapoarte';
   static const logout = 'Ieși din cont';
   static const logoutConfirm = 'Ieși din cont?';
   static const logoutBody = 'Datele rămân pe telefon. Te poți autentifica din nou oricând.';
 
-  // Live
+  // Mâna, acum
   static const gloveConnecting = 'Se conectează…';
   static const noData = 'Fără date';
   static const simulatedBanner = 'Date simulate · mod demonstrativ';

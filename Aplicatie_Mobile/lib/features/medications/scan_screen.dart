@@ -180,7 +180,7 @@ class _ScanScreenState extends State<ScanScreen> {
                   children: [
                     CircularProgressIndicator(),
                     SizedBox(height: 16),
-                    Text(tr('Citesc poza…'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    Text(tr('Citesc poza…'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
@@ -207,7 +207,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 children: [
                   Text(
                     _package ? tr('O singură cutie, în lumină bună') : tr('Pune rețeta pe o masă'),
-                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -236,7 +236,7 @@ class _ScanScreenState extends State<ScanScreen> {
                 liveRegion: true,
                 child: Text(
                   _error!,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: AppColors.warningFg),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: AppColors.warningFg),
                 ),
               ),
             ],
