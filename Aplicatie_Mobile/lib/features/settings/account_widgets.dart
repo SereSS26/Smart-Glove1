@@ -118,8 +118,10 @@ class AccountSection extends ConsumerWidget {
 
 /// Întreabă „Ieși din cont?” și, la confirmare, iese.
 Future<void> confirmLogout(BuildContext context, WidgetRef ref) async {
+  // Butonul poate ieși de pe ecran cât e deschisă întrebarea (telefon întors), iar „ref” merge odată cu el.
+  final account = ref.read(authProvider.notifier);
   final ok = await confirmDialog(context, title: tr(S.logoutConfirm), body: tr(S.logoutBody), confirmLabel: tr(S.logout));
-  if (ok) await ref.read(authProvider.notifier).signOut();
+  if (ok) await account.signOut();
 }
 
 /// Butonul „Ieși din cont”, cu confirmare.

@@ -39,6 +39,12 @@ class MotorStateNotifier extends Notifier<List<MotorStateEntry>> {
     await prefs.remove(key);
   }
 
+  /// După ce au venit stări din cont, notate pe alt telefon.
+  Future<void> reload() async {
+    final userId = ref.read(authProvider)?.id;
+    if (userId != null) await _load(userId);
+  }
+
   Future<void> log(MotorStateKind kind) async {
     final entry = MotorStateEntry(at: DateTime.now(), kind: kind);
     await ref.read(databaseProvider).addMotorState(entry);

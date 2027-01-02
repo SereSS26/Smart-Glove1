@@ -52,7 +52,7 @@ class ParsedMed {
       color: color,
       note: [
         if (suggestedNote.trim().isNotEmpty) tr('Citit din: „{0}”', [suggestedNote.trim()]),
-        if (days != null) tr('timp de {0} zile', [days]),
+        if (days != null) days == 1 ? tr('timp de o zi') : tr('timp de {0} zile', [days]),
       ].join(' · '),
       createdAt: now ?? DateTime.now(),
     );

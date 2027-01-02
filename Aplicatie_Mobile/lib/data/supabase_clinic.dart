@@ -226,7 +226,7 @@ class SupabaseClinic extends ClinicRepository {
           .from('test_results')
           .select('test, value, started_at, metrics')
           .eq('user_id', patientId)
-          .inFilter('test', [TestKind.tappingGlove.id, TestKind.spiral.id, TestKind.voice.id])
+          .inFilter('test', [TestKind.tappingGlove.id, TestKind.tappingScreen.id, TestKind.spiral.id, TestKind.voice.id])
           .inFilter('simulated', shown)
           .gte('started_at', f)
           .lt('started_at', t)
@@ -255,7 +255,7 @@ class SupabaseClinic extends ClinicRepository {
       simulated: simulated,
       samples: samples.map(sampleFromServer).toList(),
       sessions: [for (final (i, s) in sessions.indexed) sessionFromServer(s, i + 1)],
-      tapping: points(TestKind.tappingGlove),
+      tapping: latestTapping(glove: points(TestKind.tappingGlove), screen: points(TestKind.tappingScreen)),
       spirals: points(TestKind.spiral),
       voices: points(TestKind.voice),
       motorStates: motorStates,

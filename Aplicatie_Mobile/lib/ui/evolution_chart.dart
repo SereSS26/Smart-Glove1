@@ -111,6 +111,8 @@ class _EvolutionChartState extends State<EvolutionChart> {
         const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, c) => GestureDetector(
+            // Se citește cu degetul; cititorul de ecran spune valorile de deasupra, graficul nu e un buton.
+            excludeFromSemantics: true,
             behavior: HitTestBehavior.opaque,
             onTapDown: (d) => _select(d.localPosition.dx, c.maxWidth),
             onHorizontalDragUpdate: (d) => _select(d.localPosition.dx, c.maxWidth),

@@ -80,7 +80,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
 
   Future<void> _addPatient() async {
     final added = await Navigator.of(context).push(MaterialPageRoute<bool>(builder: (_) => const AddPatientScreen()));
-    if (added != true) return;
+    if (added != true || !mounted) return;
     ref.invalidate(patientSummariesProvider);
     ref.invalidate(clinicPatientsProvider);
     showMessage(tr('Pacientul a fost adăugat.'));
@@ -115,20 +115,18 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
         b.lastData == null ? null : -b.lastData!.millisecondsSinceEpoch,
       ),
     };
-    return result != 0 ? result : a.patient.name.compareTo(b.patient.name);
+    return result != 0 ? result : Fmt.plain(a.patient.name).compareTo(Fmt.plain(b.patient.name));
   }
 
   Widget _list(BuildContext context, {required bool wide}) {
     final user = ref.watch(authProvider);
     final async = ref.watch(patientSummariesProvider);
     final all = async.value ?? const <PatientSummary>[];
-    final q = _query.trim().toLowerCase();
+    final words = Fmt.plain(_query).split(' ');
     // Un filtru rămas fără pacienți (cineva și-a revenit) nu ascunde lista.
     final filter = all.any((s) => s.risks.containsKey(_filter)) ? _filter : null;
     final shown =
-        all
-            .where((s) => (q.isEmpty || s.patient.name.toLowerCase().contains(q)) && (filter == null || s.risks.containsKey(filter)))
-            .toList()
+        all.where((s) => words.every(Fmt.plain(s.patient.name).contains) && (filter == null || s.risks.containsKey(filter))).toList()
           ..sort(_compare);
     final grouped = _order == _Order.priority;
     final attention = grouped ? shown.where((s) => s.needsAttention).toList() : const <PatientSummary>[];
@@ -178,16 +176,20 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
                 child: SearchField(hint: tr('Caută pacient…'), onChanged: (v) => setState(() => _query = v)),
               ),
               const SizedBox(width: 8),
-              PopupMenuButton<_Order>(
-                tooltip: '${tr('Ordonează lista')}: ${_orderName(_order)}',
-                onSelected: (order) => setState(() => _order = order),
-                itemBuilder: (_) => [
-                  for (final order in _Order.values)
-                    CheckedPopupMenuItem(value: order, checked: order == _order, height: 56, child: Text(_orderName(order))),
-                ],
-                child: DecoratedBox(
-                  decoration: BoxDecoration(color: AppColors.floating, shape: BoxShape.circle, boxShadow: AppShadows.card),
-                  child: const SizedBox.square(dimension: AppSizes.touchTarget, child: Icon(Symbols.swap_vert_rounded)),
+              Semantics(
+                container: true,
+                button: true,
+                child: PopupMenuButton<_Order>(
+                  tooltip: '${tr('Ordonează lista')}: ${_orderName(_order)}',
+                  onSelected: (order) => setState(() => _order = order),
+                  itemBuilder: (_) => [
+                    for (final order in _Order.values)
+                      CheckedPopupMenuItem(value: order, checked: order == _order, height: 56, child: Text(_orderName(order))),
+                  ],
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(color: AppColors.floating, shape: BoxShape.circle, boxShadow: AppShadows.card),
+                    child: const SizedBox.square(dimension: AppSizes.touchTarget, child: Icon(Symbols.swap_vert_rounded)),
+                  ),
                 ),
               ),
             ],
@@ -227,7 +229,7 @@ class _PatientsScreenState extends ConsumerState<PatientsScreen> {
           label(attention.isEmpty ? tr('Pacienți') : tr('Ceilalți')),
           Column(spacing: 10, children: [for (final s in others) _card(s, wide)]),
         ],
-        if (!async.isLoading && shown.isEmpty && q.isNotEmpty)
+        if (!async.isLoading && shown.isEmpty && _query.trim().isNotEmpty)
           Padding(
             padding: const EdgeInsets.all(24),
             child: Text(
@@ -268,7 +270,7 @@ class PatientCard extends StatelessWidget {
     return AppCard(
       padding: EdgeInsets.zero,
       color: selected ? AppColors.accentSoft : null,
-      child: InkWell(
+      child: Pressable(
         borderRadius: BorderRadius.circular(AppSizes.radius),
         onTap: onOpen ?? () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PatientDetailScreen(patient: p))),
         child: Padding(
@@ -290,7 +292,7 @@ class PatientCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         FitWords.text(
-                          p.nameAndAge.replaceFirst('${p.age} ', '${p.age}\u00A0'),
+                          p.nameAndAge.replaceFirstMapped(RegExp('${p.age} (?:de )?'), (m) => m[0]!.replaceAll(' ', '\u00A0')),
                           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
                         ),
                         FitWords.text(tr(p.diagnosis), style: TextStyle(fontSize: 15, color: AppColors.textMuted)),

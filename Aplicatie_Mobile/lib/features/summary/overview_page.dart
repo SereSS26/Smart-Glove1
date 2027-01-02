@@ -38,9 +38,13 @@ class OverviewPage extends ConsumerWidget {
     final plan = ref.watch(todayPlanProvider);
     final week = history.value;
     void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-    final finding = week == null && !history.hasError || plan == null
+    final tests = ref.watch(recentTestsProvider), mean = week?.stats.mean?.round();
+    final loading = week == null && !history.hasError || !tests.hasValue && !tests.hasError || plan == null;
+    final finding = loading
         ? null
-        : dosesToDo(plan) ?? weekFinding(week: week?.stats.mean?.round(), delta: week?.stats.deltaPercent);
+        : dosesToDo(plan) ??
+              (mean == null && tests.hasValue ? phoneTestFinding(tests.requireValue) : null) ??
+              weekFinding(week: mean, delta: week?.stats.deltaPercent);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -179,10 +183,11 @@ class _DosesCard extends ConsumerWidget {
     final plan = ref.watch(todayPlanProvider) ?? const <PlanEntry>[];
     final doses = plan.where((e) => e.isDose).toList();
     if (doses.isEmpty) {
+      final none = ref.watch(remindersDataProvider).value?.meds.isEmpty ?? true;
       return SummaryCard(
         name: tr(S.medications),
         tint: AppColors.healthCyan,
-        value: tr('Niciun medicament încă.'),
+        value: none ? tr('Niciun medicament încă.') : tr('Azi nu mai ai nicio doză de luat.'),
         drawing: Icon(Symbols.pill_rounded, size: 64, fill: 1, color: AppColors.healthCyan),
         onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
       );

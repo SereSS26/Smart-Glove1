@@ -11,6 +11,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:manusa_app/auth/auth.dart';
 import 'package:manusa_app/auth/doctor_verification.dart';
 import 'package:manusa_app/auth/password_recovery.dart';
+import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/core/strings.dart';
 import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/care_team.dart';
@@ -21,6 +22,7 @@ import 'package:manusa_app/data/demo_clinic.dart';
 import 'package:manusa_app/data/demo_seed.dart';
 import 'package:manusa_app/data/emergency_contact.dart';
 import 'package:manusa_app/data/medication_repository.dart';
+import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/data/prescription_parser.dart';
 import 'package:manusa_app/features/assistant/assistant_screen.dart';
 import 'package:manusa_app/features/assistant/assistant_widgets.dart';
@@ -42,6 +44,7 @@ import 'package:manusa_app/features/reminders/add_sheet.dart';
 import 'package:manusa_app/features/reminders/medication_form.dart';
 import 'package:manusa_app/features/reminders/reminder_edit_screen.dart';
 import 'package:manusa_app/features/reminders/reminders_screen.dart';
+import 'package:manusa_app/features/reminders/time_dialog.dart';
 import 'package:manusa_app/features/settings/care_code_screen.dart';
 import 'package:manusa_app/features/settings/delete_account_screen.dart';
 import 'package:manusa_app/features/settings/emergency_contact_screen.dart';
@@ -332,6 +335,7 @@ class Walkthrough {
     await _page('pacient_11_medicament_nou', const MedicationEditScreen());
     await _page('pacient_12_medicament', MedicationEditScreen(medication: med));
     await _page('pacient_13_reminder', const ReminderEditScreen());
+    await _sheet('pacient_13a_ora', () => unawaited(pickTime(_context, '08:00')));
     await _page('pacient_14_scaneaza', const ScanScreen());
     await _page('pacient_15_text', const ImportTextScreen(initial: 'Madopar 250 mg 1 cp de 3 ori pe zi'));
     await _page(
@@ -378,6 +382,38 @@ class Walkthrough {
     await _page('pacient_33_setari_cont', const SettingsScreen());
     await _page('pacient_34_cod_cu_medici', const CareCodeScreen());
     await _page('pacient_35_sterge_contul', const DeleteAccountScreen());
+
+    // Abia a început: câte unul din fiecare. Un rând singur nu arată și nu se citește la fel ca într-o listă.
+    final first = (await tester.runAsync(openTestDatabase))!..userId = FakeAuth.patient.id;
+    final start = DateTime.now().subtract(const Duration(minutes: 5)), end = start.add(const Duration(seconds: 20));
+    final tapping = (await tester.runAsync(() async {
+      final med = Medication(name: 'Propranolol', times: const ['23:59'], dose: 0, stock: -1, createdAt: start);
+      await MedicationRepository(first.raw, userId: FakeAuth.patient.id).save(med);
+      final id = await first.startSession(at: start, activity: HandState.rest, simulated: false, kind: SessionKind.test);
+      await first.addTestResult(
+        id,
+        TestResultRecord(
+          test: TestKind.tappingScreen.id,
+          startedAt: start,
+          endedAt: end,
+          value: 5.8,
+          metrics: const {'taps': 116, 'rate': 5.8, 'amplitude': 0, 'regularity': 0.05, 'fatigue': 0.02, 'misses': 0},
+        ),
+      );
+      await first.finishSession(id, at: end);
+      return id;
+    }))!;
+    await _app(
+      auth: FakeAuth(current: FakeAuth.patient),
+      database: first,
+    );
+    await visit('pacient_40_rezumat_inceput');
+    await _tab(1, 'pacient_41_istoric_inceput');
+    await _tab(2, 'pacient_42_exploreaza_inceput');
+    await _page('pacient_43_medicamente_inceput', const RemindersScreen());
+    await _page('pacient_44_sesiuni_inceput', const SessionsScreen.all());
+    await _page('pacient_45_tapping_salvat', SessionDetailScreen(sessionId: tapping));
+    await _page('pacient_46_consultatia_inceput', const ConsultationScreen());
   }
 
   /// Asistentul: ascultarea, confirmările, refuzurile și butoanele de ajutor, apoi pagina de consultație.
@@ -629,6 +665,7 @@ class Walkthrough {
       auth: FakeAuth(current: FakeAuth.doctor),
       overrides: [clinicProvider.overrideWithValue(FakePhoneOnlyClinic())],
     );
+    await visit('medic_08_un_singur_pacient');
     await _page(
       'medic_08_pacient_fara_manusa',
       const PatientDetailScreen(patient: FakePhoneOnlyClinic.patient),

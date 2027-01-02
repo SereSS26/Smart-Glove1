@@ -14,7 +14,7 @@ import '../../data/medications.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import 'exact_alarm_prompt.dart';
-import 'medication_form.dart';
+import 'time_dialog.dart';
 
 String get testReminderTitle => tr('Evaluare completă');
 

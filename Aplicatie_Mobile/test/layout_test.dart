@@ -29,11 +29,13 @@ void main() {
     ]) {
       testWidgets('$part: $name ($language)', (tester) async {
         final problems = <String>[];
+        // Ajunge o dată: ce anunță cititorul de ecran nu depinde de mărime sau de limbă.
+        final reader = scale == 1 && language == 'ro' ? tester.ensureSemantics() : null;
         await walk(
           Walkthrough(
             tester,
             (screen) async {
-              for (final problem in await layoutProblems(tester)) {
+              for (final problem in await layoutProblems(tester, reader: reader != null)) {
                 problems.add('$screen: $problem');
               }
             },
@@ -42,6 +44,7 @@ void main() {
             language: language,
           ),
         );
+        reader?.dispose();
         expect(problems, isEmpty, reason: problems.join('\n'));
       });
     }

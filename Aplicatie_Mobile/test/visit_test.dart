@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:manusa_app/core/contract.dart';
+import 'package:manusa_app/core/format.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/data/demo_seed.dart';
@@ -89,6 +92,37 @@ void main() {
     expect(v.added.single.name, 'Azilect');
   });
 
+  test('un medicament căruia i s-au schimbat orele după vizită nu e unul nou', () {
+    final r = record();
+    final changed = Medication(id: 3, name: 'Requip', times: const ['10:00'], createdAt: DateTime(2026, 12, 15, 9));
+    final v = VisitSummary.of(
+      PatientRecord(
+        patient: r.patient,
+        samples: r.samples,
+        sessions: r.sessions,
+        tapping: r.tapping,
+        meds: [...r.meds, changed],
+        intakes: [
+          ...r.intakes,
+          for (var d = 1; d < 15; d++) Intake(medId: 3, scheduledAt: DateTime(2026, 12, d, 7), status: IntakeStatus.taken),
+        ],
+      ),
+      since: since,
+      now: now,
+    );
+    expect(v.added.map((m) => m.name), ['Azilect']);
+    // De la vizită: patru dimineți la ora veche, luate, și șase la cea nouă, neluate.
+    expect(v.missed.where((m) => m.med.id == 3).map((m) => (m.missed, m.scheduled)), [(6, 10)]);
+  });
+
+  test('zilele se numără la fel și peste schimbarea orei', () {
+    final spring = DateTime(2027, 3, 20), later = DateTime(2027, 4, 2, 9);
+    expect(daysBetween(spring, later), 13);
+    expect(daysBetween(DateTime(2026, 10, 20), DateTime(2026, 11, 2)), 13);
+    expect(VisitSummary.of(record(), since: spring, now: later).days, 14);
+    expect(VisitSummary.loadFrom(spring, later), DateTime(2027, 3, 6));
+  });
+
   test('episoadele și stările sunt doar cele de după vizită', () {
     final v = VisitSummary.of(record(), since: since, now: now);
     expect((v.motor.offCount, v.alerts.length, v.impacts.length), (1, 1, 1));
@@ -169,5 +203,26 @@ void main() {
     await tapText(tester, 'Vezi pagina PDF');
     expect(find.byType(ReportPreviewScreen), findsOneWidget);
     expect(find.text('Trimite datele ca CSV'), findsNothing);
+  });
+
+  testWidgets('ziua vizitei, aleasă înainte să se încarce pagina, nu se pierde', (tester) async {
+    final db = (await tester.runAsync(() async {
+      final db = await openTestDatabase();
+      await fillDemoHistory(db, days: 20);
+      return db;
+    }))!;
+    await pumpApp(tester, database: db, prefs: {'authUserId': 'p-ion'});
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    unawaited(navigator.push(MaterialPageRoute<void>(builder: (_) => const ConsultationScreen())));
+    // Pagina se vede, dar baza încă n-a răspuns.
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.textContaining('Date simulate'), findsNothing);
+    await tester.tap(find.text('Când ai fost ultima dată la medic?'));
+    await settle(tester);
+    await tapText(tester, 'Gata');
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining('Date simulate'), findsOneWidget, reason: 'a apărut deasupra rândului cât era deschis calendarul');
+    expect(find.text('Ultima vizită: ${Fmt.fullDate(DateTime.now())}'), findsOneWidget);
   });
 }

@@ -47,7 +47,7 @@ Future<void> main() async {
     tracker.bind(Supabase.instance.client.auth.onAuthStateChange);
   }
   final db = await openAppDatabase();
-  await db.deleteUnfinished();
+  await db.closeUnfinished();
   if (DemoSession(prefs).restore() != null) await fillDemoHistory(db);
   unawaited(cleanTempExports());
   final notifications = NotificationService();

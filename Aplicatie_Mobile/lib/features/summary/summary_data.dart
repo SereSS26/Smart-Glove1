@@ -4,6 +4,7 @@ import '../../core/tests.dart';
 import '../../data/db/models.dart';
 import '../../data/medications.dart';
 import '../../l10n/messages.dart';
+import '../../services/ai_progress_report.dart';
 import '../../services/voice/voice_analysis.dart';
 import '../../state/providers.dart';
 
@@ -31,14 +32,10 @@ final recentTestsProvider = FutureProvider.autoDispose<RecentTests>((ref) async 
   final db = ref.watch(databaseProvider);
   final demo = ref.watch(settingsProvider.select((s) => s.demoMode));
   final voice = await db.resultsOf(TestKind.voice.id, simulated: demo, limit: 12);
-  // Cu mănușa și pe ecran se atinge altfel, deci nu se amestecă: rămâne felul de test făcut ultima dată.
-  final taps = [
-    for (final kind in [TestKind.tappingGlove, TestKind.tappingScreen]) await db.resultsOf(kind.id, simulated: demo, limit: 8),
-  ].where((results) => results.isNotEmpty).toList()..sort((a, b) => b.first.startedAt.compareTo(a.first.startedAt));
   return (
     // Testele vocale vechi foloseau altă scară.
     voice: voice.where((r) => VoiceAnalysis.isComparable(r.metrics)).take(8).toList(),
-    tapping: taps.firstOrNull ?? const [],
+    tapping: await db.tappingResults(simulated: demo, limit: 8),
   );
 });
 
@@ -69,6 +66,22 @@ Finding? dosesToDo(List<PlanEntry> plan) {
       text: tr('La {0}. Pe cele luate deja le poți bifa mai jos.', [missed.map((e) => e.time).toSet().join(', ')]),
     ),
   };
+}
+
+/// Fără nicio măsurătoare cu mănușa săptămâna asta: ce a arătat ultimul test făcut cu telefonul; null = niciun test.
+Finding? phoneTestFinding(RecentTests recent) {
+  final tests = [?recent.voice.firstOrNull, ?recent.tapping.firstOrNull]..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+  final last = tests.firstOrNull, kind = TestKind.byId(last?.test ?? '');
+  if (last == null || kind == null) return null;
+  final usual = earlierAverage(kind.isVoice ? recent.voice : recent.tapping);
+  final report = AiProgressReportGenerator.generate(
+    AiSessionContext(
+      threshold: 0, // Pragul ține de tremorul mâinii, nu de testele astea.
+      results: [last],
+      previousTestAverages: {kind: ?usual},
+    ),
+  );
+  return (title: usual == null ? tr('Primul tău test') : tr('Ultimul test'), text: report.summary);
 }
 
 /// Cum e săptămâna asta față de cea trecută. Sub 5 % nu e o schimbare: atât poate diferi de la o zi la alta.

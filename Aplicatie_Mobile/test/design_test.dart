@@ -191,6 +191,38 @@ void main() {
       expect(tester.getRect(find.byType(TextField)).top, greaterThanOrEqualTo(tester.getRect(find.byType(RoundBackButton)).bottom));
     });
 
+    testWidgets('când lista se corectează singură la așezare, bara se schimbă la cadrul următor, fără eroare', (tester) async {
+      final correct = ValueNotifier(false);
+      await show(
+        tester,
+        AppPage(
+          title: 'Datele mele',
+          children: [
+            ValueListenableBuilder(
+              valueListenable: correct,
+              builder: (_, now, _) => LayoutBuilder(
+                builder: (context, _) {
+                  final list = Scrollable.of(context);
+                  if (now) {
+                    final context = list.notificationContext!;
+                    ScrollStartNotification(metrics: list.position.copyWith(pixels: 500), context: context).dispatch(context);
+                  }
+                  return const SizedBox(height: 900);
+                },
+              ),
+            ),
+          ],
+        ),
+        still: true,
+      );
+      expect(find.text('Datele mele'), findsOneWidget);
+      correct.value = true;
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(find.text('Datele mele'), findsNWidgets(2), reason: 'titlul mic apare în bară');
+    });
+
     testWidgets('fără butonul înapoi, bara ascunsă nu acoperă butonul de lângă titlu', (tester) async {
       final semantics = tester.ensureSemantics();
       var taps = 0;

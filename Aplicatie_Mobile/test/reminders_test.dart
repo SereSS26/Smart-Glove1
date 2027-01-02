@@ -1,4 +1,7 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart' show NotificationResponse, NotificationResponseType;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
@@ -11,6 +14,7 @@ import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/features/reminders/medication_form.dart';
 import 'package:manusa_app/features/reminders/reminder_edit_screen.dart';
 import 'package:manusa_app/features/reminders/reminders_screen.dart';
+import 'package:manusa_app/services/notification_service.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -100,6 +104,22 @@ void main() {
       expect(snoozed.firstWhere((e) => e.time == '14:00').status, PlanStatus.snoozed);
     });
 
+    test('un medicament adăugat seara nu are doze ratate dimineața', () {
+      List<String> times(DateTime created) => [
+        for (final e in dayPlan(
+          meds: [_med(created: created)],
+          reminders: const [],
+          intakes: const [],
+          testDone: false,
+          day: DateTime(2026, 11, 21),
+          now: created,
+        ))
+          '${e.time} ${e.status.name}',
+      ];
+      expect(times(DateTime(2026, 11, 21, 14, 40)), ['14:00 due', '20:00 upcoming'], reason: 'cea de acum se mai poate bifa');
+      expect(times(DateTime(2026, 11, 21, 22)), isEmpty);
+    });
+
     test('reminderele dezactivate sau din alte zile nu apar', () {
       final plan = dayPlan(
         meds: const [],
@@ -167,6 +187,49 @@ void main() {
 
     final quiet = plannedNotes(meds: [_med(id: 3)], reminders: const [], prefs: const ReminderPrefs(meds: false, stock: false), now: now);
     expect(quiet, isEmpty);
+  });
+
+  test('o doză luată înainte de oră nu mai sună azi, dar sună în celelalte zile', () {
+    List<PlannedNote> notes(DateTime now, IntakeStatus status) => plannedNotes(
+      meds: [
+        _med(id: 3, times: const ['14:00', '20:00'], stock: 100),
+      ],
+      reminders: const [],
+      prefs: const ReminderPrefs(),
+      now: now,
+      today: [Intake(medId: 3, scheduledAt: DateTime(2026, 11, 21, 14), status: status, at: now)],
+    );
+    final early = notes(DateTime(2026, 11, 21, 13, 40), IntakeStatus.taken); // sâmbătă
+    final afternoon = early.where((n) => n.time == '14:00').toList();
+    expect(afternoon.map((n) => n.weekday), [1, 2, 3, 4, 5, 7, null]);
+    expect(afternoon.last.once, DateTime(2026, 11, 28, 14));
+    expect(afternoon.every((n) => n.id >= earlyDoseNotes && n.doseActions), isTrue);
+    expect(early.where((n) => n.time == '20:00').single.weekday, isNull, reason: 'doza de seară sună ca de obicei');
+    expect({for (final n in early) n.id}, hasLength(early.length));
+
+    expect(notes(DateTime(2026, 11, 21, 14, 5), IntakeStatus.taken).map((n) => n.id), [1030, 1031], reason: 'după oră, din nou zilnic');
+    expect(notes(DateTime(2026, 11, 21, 13, 40), IntakeStatus.snoozed).map((n) => n.id), [1030, 1031], reason: 'amânată nu e luată');
+  });
+
+  test('„Am luat” apăsat în notificare nu închide baza aplicației deschise', () async {
+    final dir = await Directory.systemTemp.createTemp('manusa');
+    databaseFactoryOrNull = databaseFactoryFfi;
+    await databaseFactory.setDatabasesPath(dir.path);
+    final db = await AppDatabase.open('${dir.path}/manusa.db');
+    final repo = MedicationRepository(db.raw);
+    final now = DateTime.now(), time = hm(now.hour, now.minute);
+    final med = await repo.save(Medication(name: 'Madopar', times: [time], stock: 10, createdAt: now.subtract(const Duration(days: 1))));
+    await onBackgroundNotification(
+      NotificationResponse(
+        notificationResponseType: NotificationResponseType.selectedNotificationAction,
+        actionId: NoteAction.taken,
+        payload: dosePayload(med, time, '', ''),
+      ),
+    );
+    expect((await repo.medication(med.id!))!.stock, 9);
+    await db.close();
+    await dir.delete(recursive: true);
+    databaseFactoryOrNull = null;
   });
 
   test('„Am luat” scade din stoc o singură dată; anularea îl pune înapoi; „Am cumpărat” adaugă', () async {

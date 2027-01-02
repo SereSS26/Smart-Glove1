@@ -276,7 +276,8 @@ class _PdfReport {
           if (r.sessions && r.periodSessions.isNotEmpty)
             ..._section(tr('Sesiuni'), [
               _sessions(),
-              if (r.periodSessions.length > _maxSessions) _line(tr('și încă {0} sesiuni', [r.periodSessions.length - _maxSessions])),
+              if (r.periodSessions.length - _maxSessions case final more when more > 0)
+                _line(more == 1 ? tr('și încă o sesiune') : tr('și încă {0} sesiuni', [more])),
             ]),
         ],
       ),
@@ -324,7 +325,7 @@ class _PdfReport {
       (tr('Față de perioada anterioară'), s.deltaPercent == null ? '—' : '${s.deltaPercent! > 0 ? '+' : ''}${s.deltaPercent} %'),
       (tr('Timp peste prag ({0})', [threshold]), percent(s.overThreshold)),
       (tr('Vârf'), '${s.peak ?? '—'}'),
-      (tr('Doze luate la timp'), percent(r.adherence)),
+      (tr('Doze luate'), percent(r.adherence)),
       (tr('Sesiuni · zile cu teste'), '${s.sessions} · ${s.testDays}'),
       (
         tr('Tapping, media'),
@@ -422,7 +423,7 @@ class _PdfReport {
     return _section(tr('Episoade de urmărit'), [
       for (final e in r.impacts.take(12)) _line(tr('{0}: impact detectat, {1}', [Fmt.dayAndTime(e.at, now: r.now), e.outcome.label])),
       for (final s in alerts.take(12)) _line(alertText(s, now: r.now)),
-      if (alerts.length > 12) _line(tr('și încă {0} sesiuni cu alerte', [alerts.length - 12])),
+      if (alerts.length > 12) _line(moreAlerts(alerts.length - 12)),
     ]);
   }
 

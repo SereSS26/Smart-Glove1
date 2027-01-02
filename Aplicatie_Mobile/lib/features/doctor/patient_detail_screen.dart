@@ -85,7 +85,7 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
         ),
         const SizedBox(height: 10),
         AppSegmented<int>(
-          options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
+          options: [Choice(7, tr('7 zile')), Choice(30, tr('30 de zile')), Choice(90, tr('90 de zile'))],
           selected: _days,
           onChanged: (d) => setState(() => _days = d),
         ),
@@ -207,11 +207,11 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                   detail: tr('din timp · prag {0}', [threshold]),
                 ),
                 Metric(
-                  title: tr('Aderență'),
+                  title: tr('Doze luate'),
                   color: AppColors.accentDark,
                   value: d.adherence == null ? '—' : '${d.adherence}',
                   unit: d.adherence == null ? null : '%',
-                  detail: tr('doze luate la timp'),
+                  detail: tr('din cele programate'),
                 ),
                 Metric(
                   title: tr('Sesiuni'),
@@ -362,17 +362,9 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
     final now = DateTime.now();
     final today = dayOf(now);
     final twoWeeksAgo = DateTime(today.year, today.month, today.day - 13);
-    final adh14 = adherence(
-      meds: meds,
-      intakes: d.record.intakes,
-      from: twoWeeksAgo,
-      to: DateTime(today.year, today.month, today.day + 1),
-      now: now,
-    );
-    final taken = {
-      for (final i in d.record.intakes)
-        if (i.status == IntakeStatus.taken) '${i.medId}@${i.scheduledAt.millisecondsSinceEpoch}',
-    };
+    final tomorrow = DateTime(today.year, today.month, today.day + 1);
+    final doses = pastDoses(meds: meds, intakes: d.record.intakes, from: twoWeeksAgo, to: tomorrow, now: now).toList();
+    final adh14 = doses.isEmpty ? null : (100 * doses.where((dose) => dose.taken).length / doses.length).round();
     return [
       AppCard(
         child: Column(
@@ -394,16 +386,8 @@ class _PatientDetailScreenState extends ConsumerState<PatientDetailScreen> {
                     child: Builder(
                       builder: (_) {
                         final day = DateTime(today.year, today.month, today.day - k);
-                        var due = 0, ok = 0;
-                        for (final m in meds) {
-                          if (day.isBefore(dayOf(m.createdAt))) continue;
-                          for (final t in m.times) {
-                            final at = atTime(day, t);
-                            if (at.isBefore(m.createdAt) || at.isAfter(now)) continue;
-                            due++;
-                            if (taken.contains('${m.id}@${at.millisecondsSinceEpoch}')) ok++;
-                          }
-                        }
+                        final ofDay = doses.where((dose) => dayOf(dose.at) == day);
+                        final due = ofDay.length, ok = ofDay.where((dose) => dose.taken).length;
                         final color = due == 0 ? AppColors.divider : (ok == due ? AppColors.ok : (ok == 0 ? AppColors.bad : AppColors.mod));
                         return Semantics(
                           label: tr('{0}: {1} din {2} doze', [Fmt.weekdayDate(day), ok, due]),
@@ -520,7 +504,7 @@ class _EpisodesCard extends StatelessWidget {
           if (alerts.length > 3)
             Padding(
               padding: const EdgeInsets.only(top: 6),
-              child: Text(tr('și încă {0} sesiuni cu alerte', [alerts.length - 3]), style: TextStyle(fontSize: 15, color: fg)),
+              child: Text(moreAlerts(alerts.length - 3), style: TextStyle(fontSize: 15, color: fg)),
             ),
         ],
       ),

@@ -73,20 +73,26 @@ class ToggleChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fg = selected ? AppColors.accentDark : AppColors.text;
+    void tap() {
+      Haptics.selection();
+      onTap();
+    }
+
+    // Cu un nume doar pentru cititorul de ecran, apăsarea lui nu mai vine de la butonul desenat.
+    final named = semanticsLabel != null;
     return Semantics(
+      container: named,
       label: semanticsLabel,
       selected: selected,
       button: true,
-      excludeSemantics: semanticsLabel != null,
+      excludeSemantics: named,
+      onTap: named ? tap : null,
       child: Material(
         color: selected ? AppColors.accentSoft : AppColors.fill,
         shape: StadiumBorder(side: selected ? BorderSide(color: AppColors.accentIcon, width: 2) : BorderSide.none),
         child: InkWell(
           customBorder: const StadiumBorder(),
-          onTap: () {
-            Haptics.selection();
-            onTap();
-          },
+          onTap: tap,
           child: ConstrainedBox(
             constraints: const BoxConstraints(minHeight: 50, minWidth: 50),
             child: Padding(

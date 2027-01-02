@@ -109,6 +109,7 @@ void main() {
         ),
       );
       expect(spiral.trend, ProgressTrend.baseline);
+      expect(spiral.summary, 'Indicele spiralei este 20 (ușor). Testele următoare arată dacă se schimbă.');
 
       // La tapping se vorbește despre atingeri, nu despre indicele mâinii în timpul lor.
       final tapping = AiProgressReportGenerator.generate(
@@ -120,6 +121,17 @@ void main() {
         ),
       );
       expect(tapping.summary, 'Viteza de tapping este 3,2 atingeri/s. Testele următoare arată dacă se schimbă.');
+    });
+
+    test('spirala are indicele ei, nu tremorul mediu, și nu se compară cu pragul de alertă', () {
+      AiProgressReport report(double now) => AiProgressReportGenerator.generate(
+        AiSessionContext(threshold: 60, results: [result(TestKind.spiral, now)], previousTestAverages: const {TestKind.spiral: 80}),
+      );
+      expect(report(82).summary, 'Indicele spiralei este 82 (puternic), ca de obicei pentru tine (media recentă: 80).');
+      expect(report(62).summary, contains('cu 23 % mai mic'));
+      expect(report(96).summary, contains('cu 20 % mai mare'));
+      expect(report(62).highlights, isEmpty, reason: 'pragul e al mănușii');
+      expect(report(62).guidance, contains('Continuă'), reason: 'un rezultat mai bun nu trimite omul la medic');
     });
 
     test('la tapping compară viteza cu media anterioară, fără să vorbească despre ritm', () {

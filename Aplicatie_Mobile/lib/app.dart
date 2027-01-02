@@ -12,6 +12,7 @@ import 'l10n/messages.dart';
 import 'core/fit_words.dart';
 import 'core/responsive.dart';
 import 'core/strings.dart';
+import 'core/tap_pause.dart';
 import 'l10n/language_picker.dart';
 import 'core/tests.dart';
 import 'core/theme.dart';
@@ -68,6 +69,7 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
   /// Medicul are pe ecran datele altor oameni: sesiunea lui se blochează și fără Face ID pornit.
   static const _doctorTimeout = Duration(minutes: 15);
 
+  final _tapPause = TapPause();
   AppLifecycleListener? _lifecycle;
   DateTime? _awaySince;
   bool _covered = false;
@@ -100,6 +102,7 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
 
   @override
   void dispose() {
+    _tapPause.dispose();
     _lifecycle?.dispose();
     super.dispose();
   }
@@ -143,6 +146,7 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
     return MaterialApp(
       title: S.appTitle,
       navigatorKey: _navigatorKey,
+      navigatorObservers: [_tapPause],
       locale: UiMessages.localeFor(ref.watch(languageProvider)),
       supportedLocales: UiMessages.names.keys.map(UiMessages.localeFor),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
@@ -163,7 +167,10 @@ class _ManusaAppState extends ConsumerState<ManusaApp> {
             fit: StackFit.expand,
             children: [
               // Sub ecranul de blocare nu se citește nimic, nici cu cititorul de ecran.
-              ExcludeSemantics(excluding: locked, child: child!),
+              ExcludeSemantics(
+                excluding: locked,
+                child: TapPauseArea(pause: _tapPause, child: child!),
+              ),
               if (locked) const BiometricLockScreen(),
               if (_covered && lockOn) const _PrivacyCover(),
             ],
@@ -239,7 +246,11 @@ class AuthGate extends ConsumerWidget {
 /// Fila aleasă în aplicația pacientului (Rezumat, Istoric, Explorează). Se poate schimba de oriunde.
 class PatientTab extends Notifier<int> {
   @override
-  int build() => 0;
+  int build() {
+    ref.watch(authProvider.select((user) => user?.id)); // Alt cont începe de la Rezumat.
+    return Tabs.summary;
+  }
+
   void go(int tab) => state = tab;
 }
 
@@ -302,6 +313,7 @@ class _PatientShellState extends ConsumerState<PatientShell> {
   void _onResume() {
     ref.read(syncProvider.notifier).syncNow();
     ref.read(remindersActionsProvider).refresh();
+    unawaited(ref.read(remindersActionsProvider).reschedule());
     // Omul s-a întors în aplicație: poate și mănușa e din nou lângă telefon.
     final glove = ref.read(gloveSourceProvider);
     if (glove.link.issue == GloveIssue.notFound) unawaited(glove.retry());

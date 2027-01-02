@@ -13,21 +13,7 @@ import '../../data/medication_repository.dart';
 import '../../state/reminder_providers.dart';
 import '../../ui/ui.dart';
 import 'exact_alarm_prompt.dart';
-
-/// Ora se scrie numeric; nu cere rotirea precisă a unui cadran.
-Future<String?> pickTime(BuildContext context, String initial) async {
-  final (h, m) = parseHm(initial);
-  final t = await showTimePicker(
-    context: context,
-    initialTime: TimeOfDay(hour: h, minute: m),
-    initialEntryMode: TimePickerEntryMode.input,
-    helpText: tr('Ora din programul tău'),
-    cancelText: tr('Renunță'),
-    confirmText: tr('Gata'),
-    builder: (context, child) => MediaQuery(data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true), child: child!),
-  );
-  return t == null ? null : hm(t.hour, t.minute);
-}
+import 'time_dialog.dart';
 
 /// Nicio oră nu este completată automat. Sloturile goale trebuie alese explicit.
 class MedicationFields extends StatefulWidget {
@@ -215,7 +201,13 @@ class _MedicationFieldsState extends State<MedicationFields> {
         ExpansionTile(
           tilePadding: EdgeInsets.zero,
           title: Text(tr('Stoc (opțional)'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
-          subtitle: Text(_m.hasStock ? tr('{0} bucăți', [Fmt.stock(_m.stock)]) : tr('Necompletat')),
+          subtitle: Text(
+            !_m.hasStock
+                ? tr('Necompletat')
+                : _m.stock == 1
+                ? tr('o bucată')
+                : tr('{0} bucăți', [Fmt.stock(_m.stock)]),
+          ),
           initiallyExpanded: _m.hasStock && !widget.compact,
           children: [
             SwitchRow(

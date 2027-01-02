@@ -73,6 +73,7 @@ Mănușa folosește un ESP32, un MPU6050 la baza palmei și doi senzori flex. Se
 - **Pacientul** își face singur cont și primește un cod. Medicul îl poate urmări doar cu acest cod. Pacientul oprește accesul oricând, iar codul se schimbă.
 - **Personalul medical** își face cont, dar nu vede niciun pacient până la verificare: cu o invitație de unică folosință sau după aprobarea unui administrator.
 - Regulile sunt aplicate de baza de date, nu de aplicație. Un cont poate fi șters definitiv din aplicație.
+- Aplicația merge și fără internet, iar ce e nou urcă în cont când se poate. Dacă intri în cont pe alt telefon, medicamentele, dozele, testele și istoricul vin din cont. Reminderele făcute de tine și contactul SOS rămân pe telefonul pe care le-ai pus.
 - Fotografiile rețetelor se citesc pe dispozitiv. Vocea din testul vocal pleacă la server numai cu acordul pacientului și nu se păstrează.
 - Întrebările pentru medic rămân pe telefon. Medicul le vede doar în pagina PDF pe care i-o arăți.
 

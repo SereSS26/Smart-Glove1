@@ -11,6 +11,7 @@ import '../../app.dart';
 import '../../core/contract.dart';
 import '../../core/fit_words.dart';
 import '../../core/leave_guard.dart';
+import '../../core/tap_pause.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -482,7 +483,7 @@ class _VoiceTestScreenState extends ConsumerState<VoiceTestScreen> {
       const SizedBox(height: 12),
       TextButton.icon(
         style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
-        onPressed: _begin,
+        onPressed: steady(context, _begin),
         icon: const Icon(Symbols.replay_rounded),
         label: Text(tr('Înregistrează din nou')),
       ),

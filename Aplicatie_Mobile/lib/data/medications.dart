@@ -48,6 +48,10 @@ DateTime atTime(DateTime day, String time) {
 
 DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
 
+/// Câte zile de calendar sunt între două date; ziua în care se schimbă ora numără tot una.
+int daysBetween(DateTime from, DateTime to) =>
+    DateTime.utc(to.year, to.month, to.day).difference(DateTime.utc(from.year, from.month, from.day)).inDays;
+
 /// Un medicament: ce, cât, când și câte mai ai.
 class Medication {
   const Medication({
@@ -92,6 +96,9 @@ class Medication {
   final int color;
   final String note;
   final bool active;
+
+  /// De când e valabil programul de acum: ziua în care a fost adăugat sau în care i s-au schimbat orele. Dozele de dinainte
+  /// sunt numai cele notate atunci (vezi [pastDoses]).
   final DateTime createdAt;
 
   String get title => strength.isEmpty ? name : '$name $strength';
@@ -199,7 +206,8 @@ List<String> sortTimes(Iterable<String> times) {
 
 enum IntakeStatus { taken, skipped, snoozed }
 
-/// Ce s-a întâmplat cu o doză programată. La „amânat”, [at] e ora până la care s-a amânat.
+/// Ce s-a întâmplat cu o doză programată. La „amânat”, [at] e ora până la care s-a amânat. O doză sărită fără [at] a rămas
+/// nebifată, iar între timp medicamentul a primit alte ore.
 class Intake {
   const Intake({required this.medId, required this.scheduledAt, required this.status, this.at});
   final int medId;
@@ -328,24 +336,28 @@ List<PlanEntry> dayPlan({
 }) {
   final byKey = {for (final i in intakes) '${i.medId}@${i.scheduledAt.millisecondsSinceEpoch}': i};
   final out = <PlanEntry>[];
+  void dose(Medication m, String time, DateTime at, Intake? i) {
+    final status = switch (i?.status) {
+      IntakeStatus.taken => PlanStatus.done,
+      IntakeStatus.skipped => i!.at == null ? PlanStatus.missed : PlanStatus.skipped,
+      IntakeStatus.snoozed => i!.at != null && now.isBefore(i.at!) ? PlanStatus.snoozed : PlanStatus.due,
+      null => _timeStatus(at, now),
+    };
+    out.add(PlanEntry(at: at, status: status, med: m, time: time, doneAt: i?.at));
+  }
+
   for (final m in meds.where((m) => m.active)) {
     for (final t in m.times) {
       final at = atTime(day, t);
       final i = byKey['${m.id}@${at.millisecondsSinceEpoch}'];
-      final PlanStatus status;
-      DateTime? doneAt = i?.at;
-      switch (i?.status) {
-        case IntakeStatus.taken:
-          status = PlanStatus.done;
-        case IntakeStatus.skipped:
-          status = PlanStatus.skipped;
-        case IntakeStatus.snoozed:
-          status = i!.at != null && now.isBefore(i.at!) ? PlanStatus.snoozed : PlanStatus.due;
-        case null:
-          status = _timeStatus(at, now);
-          doneAt = null;
-      }
-      out.add(PlanEntry(at: at, status: status, med: m, time: t, doneAt: doneAt));
+      // Orele trecute deja când medicamentul a fost pus în listă nu sunt doze ratate.
+      if (i == null && at.add(missedAfter).isBefore(m.createdAt)) continue;
+      dose(m, t, at, i);
+    }
+    // I s-au schimbat orele azi: ce s-a notat la orele vechi rămâne pe listă, ca doza să nu fie luată încă o dată.
+    for (final i in intakes.where((i) => i.medId == m.id && dayOf(i.scheduledAt) == dayOf(day) && i.scheduledAt.isBefore(m.createdAt))) {
+      final time = hm(i.scheduledAt.hour, i.scheduledAt.minute);
+      if (!m.times.contains(time)) dose(m, time, i.scheduledAt, i);
     }
   }
   for (final r in reminders.where((r) => r.enabled && r.onDay(day))) {
@@ -360,7 +372,8 @@ List<PlanEntry> dayPlan({
   return out;
 }
 
-/// Dozele programate deja trecute în [from, to), una câte una, și dacă au fost luate.
+/// Dozele programate deja trecute în [from, to), una câte una, și dacă au fost luate. De la [Medication.createdAt] încoace
+/// se numără după orele de acum; înainte, după ce s-a notat la orele de atunci.
 Iterable<({Medication med, DateTime at, bool taken})> pastDoses({
   required List<Medication> meds,
   required List<Intake> intakes,
@@ -375,6 +388,10 @@ Iterable<({Medication med, DateTime at, bool taken})> pastDoses({
   final end = to.isBefore(now) ? to : now;
   for (final m in meds.where((m) => m.active)) {
     final since = dayOf(m.createdAt);
+    for (final i in intakes.where((i) => i.medId == m.id && i.scheduledAt.isBefore(m.createdAt))) {
+      if (i.scheduledAt.isBefore(from) || i.scheduledAt.isAfter(end)) continue;
+      yield (med: m, at: i.scheduledAt, taken: i.status == IntakeStatus.taken);
+    }
     for (var d = dayOf(from); d.isBefore(end); d = DateTime(d.year, d.month, d.day + 1)) {
       if (d.isBefore(since)) continue;
       for (final t in m.times) {
@@ -483,30 +500,47 @@ class ReminderPrefs {
 String dosePayload(Medication m, String time, String title, String body) =>
     jsonEncode({'t': 'dose', 'm': m.id, 'h': time, 'title': title, 'body': body});
 
-/// Notificările care trebuie programate acum, din medicamente, remindere și preferințe.
+/// De la acest număr în sus sunt notificările dozelor luate azi mai devreme (vezi [plannedNotes]).
+const earlyDoseNotes = 100000;
+
+/// Notificările care trebuie programate acum, din medicamente, remindere și preferințe. [today] = ce s-a bifat azi.
 List<PlannedNote> plannedNotes({
   required List<Medication> meds,
   required List<ReminderItem> reminders,
   required ReminderPrefs prefs,
   required DateTime now,
+  List<Intake> today = const [],
 }) {
   final out = <PlannedNote>[];
   for (final m in meds.where((m) => m.active && m.id != null)) {
     if (prefs.meds) {
       for (var i = 0; i < m.times.length && i < 10; i++) {
+        final time = m.times[i], at = atTime(now, time);
         final title = tr('E ora pentru {0}', [m.title]);
         final body = '${m.doseLong[0].toUpperCase()}${m.doseLong.substring(1)}${m.note.isEmpty ? '' : ' · ${m.note}'}';
-        out.add(
-          PlannedNote(
-            id: 1000 + m.id! * 10 + i,
-            channel: NoteChannel.medications,
-            title: title,
-            body: body,
-            payload: dosePayload(m, m.times[i], title, body),
-            time: m.times[i],
-            doseActions: true,
-          ),
+        PlannedNote note(int id, {int? weekday, DateTime? once}) => PlannedNote(
+          id: id,
+          channel: NoteChannel.medications,
+          title: title,
+          body: body,
+          payload: dosePayload(m, time, title, body),
+          time: time,
+          weekday: weekday,
+          once: once,
+          doseActions: true,
         );
+        // Luată înainte de oră: azi nu mai sună, ca omul să n-o ia încă o dată. Telefonul nu poate sări o zi dintr-o
+        // notificare zilnică, deci până la următoarea programare sună separat în celelalte zile și peste o săptămână.
+        if (at.isAfter(now) && today.any((x) => x.medId == m.id && x.scheduledAt == at && x.status != IntakeStatus.snoozed)) {
+          final id = earlyDoseNotes + m.id! * 100 + i * 10;
+          out.addAll([
+            for (var d = DateTime.monday; d <= DateTime.sunday; d++)
+              if (d != now.weekday) note(id + d, weekday: d),
+            note(id + 8, once: DateTime(at.year, at.month, at.day + 7, at.hour, at.minute)),
+          ]);
+        } else {
+          out.add(note(1000 + m.id! * 10 + i));
+        }
       }
     }
     if (prefs.stock && m.lowStock) {

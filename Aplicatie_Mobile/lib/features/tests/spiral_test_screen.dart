@@ -309,13 +309,13 @@ class _SpiralTestScreenState extends ConsumerState<SpiralTestScreen> {
                     Metric(
                       title: tr('Deviație radială'),
                       color: AppColors.healthPurpleFg,
-                      value: '${res.radialErrorPct.toStringAsFixed(1)} %',
+                      value: '${Fmt.fixed(res.radialErrorPct, 1)} %',
                       detail: tr('față de spirala ideală'),
                     ),
                     Metric(
                       title: tr('Oscilație tremor'),
                       color: AppColors.healthPurpleFg,
-                      value: '${res.oscillationPct.toStringAsFixed(2)} %',
+                      value: '${Fmt.fixed(res.oscillationPct, 2)} %',
                       detail: res.tremorFreqHz > 0 ? tr('{0} Hz detectați', [Fmt.hz(res.tremorFreqHz)]) : tr('trasare lină'),
                     ),
                   ],

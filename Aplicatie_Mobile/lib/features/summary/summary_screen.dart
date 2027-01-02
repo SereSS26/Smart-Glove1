@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/responsive.dart';
+import '../../core/tap_pause.dart';
 import 'doses_page.dart';
 import 'overview_page.dart';
 import 'summary_data.dart';
@@ -39,6 +40,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     final topic = ref.watch(summaryTopicProvider);
     // O pagină nouă începe de sus.
     ref.listen(summaryTopicProvider, (_, _) {
+      pauseTaps(context);
       if (_scroll.hasClients) _scroll.jumpTo(0);
     });
     final safe = MediaQuery.paddingOf(context);

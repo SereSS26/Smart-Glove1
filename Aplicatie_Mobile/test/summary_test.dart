@@ -12,6 +12,7 @@ import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/features/settings/settings_screen.dart';
 import 'package:manusa_app/features/summary/summary_data.dart';
 import 'package:manusa_app/features/summary/topic_bar.dart';
+import 'package:manusa_app/services/voice/voice_measures.dart';
 import 'package:manusa_app/ui/ui.dart';
 
 import 'helpers.dart';
@@ -50,6 +51,26 @@ void main() {
       final two = dosesToDo(planAt(20))!;
       expect(two.title, '2 doze nebifate');
       expect(two.text, startsWith('La 08:00, 14:00.'));
+    });
+
+    test('fără mănușă, vorbește ultimul test făcut cu telefonul', () {
+      TestResultRecord result(TestKind kind, int day, double value) => TestResultRecord(
+        test: kind.id,
+        startedAt: DateTime(2026, 11, day),
+        endedAt: DateTime(2026, 11, day),
+        value: value,
+        metrics: kind.isVoice ? const {'index_version': voiceIndexVersion} : const {},
+      );
+      expect(phoneTestFinding((voice: [], tapping: [])), isNull);
+      final first = phoneTestFinding((voice: [], tapping: [result(TestKind.tappingScreen, 3, 8.14)]))!;
+      expect(first.title, 'Primul tău test');
+      expect(first.text, 'Viteza de tapping este 8,1 atingeri/s. Testele următoare arată dacă se schimbă.');
+      final later = phoneTestFinding((
+        voice: [result(TestKind.voice, 5, 22), result(TestKind.voice, 1, 24)],
+        tapping: [result(TestKind.tappingScreen, 3, 8.14)],
+      ))!;
+      expect(later.title, 'Ultimul test');
+      expect(later.text, 'Indicele vocal este 22 (obișnuit), ca de obicei pentru tine (media recentă: 24).');
     });
 
     test('săptămâna se compară cu cea trecută; sub 5 % nu e o schimbare', () {
@@ -92,7 +113,11 @@ void main() {
   testWidgets('cartonașele de sus schimbă pagina; fila Rezumat, apăsată din nou, se întoarce la toate', (tester) async {
     await pumpApp(tester, prefs: {'authUserId': 'p-ion'}, database: await demo(tester));
     expect(find.byType(SummaryCard), findsNWidgets(4));
-    for (final (name, title) in [('Voce', 'Despre tremorul vocii'), ('Tapping', 'Despre tapping'), ('Tremor', 'Despre indicele de tremor')]) {
+    for (final (name, title) in [
+      ('Voce', 'Despre tremorul vocii'),
+      ('Tapping', 'Despre tapping'),
+      ('Tremor', 'Despre indicele de tremor'),
+    ]) {
       await tester.ensureVisible(topic(name));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(topic(name));
@@ -108,13 +133,27 @@ void main() {
     expect(find.byType(SummaryCard), findsNWidgets(4));
   });
 
+  testWidgets('într-un cont adevărat fără mănușă, tremorul inventat spune peste tot că e simulat', (tester) async {
+    for (final (prefs, auth, invented) in [
+      (const <String, Object>{}, FakeAuth(current: FakeAuth.patient), true),
+      (const {'authUserId': 'p-ion'}, null, false),
+    ]) {
+      await pumpApp(tester, prefs: prefs, auth: auth, database: await tester.runAsync(openTestDatabase));
+      final chip = find.ancestor(of: find.text('Tremor').hitTestable(), matching: find.byType(TopicChip));
+      expect(find.descendant(of: chip, matching: find.textContaining('· simulat')), invented ? findsOneWidget : findsNothing);
+      await tester.tap(chip);
+      await settle(tester);
+      expect(find.textContaining('Date simulate · '), invented ? findsOneWidget : findsNothing);
+    }
+  });
+
   testWidgets('doza de acum se bifează din Rezumat și se poate anula', (tester) async {
     final now = DateTime.now();
     final db = (await tester.runAsync(() async {
       final db = await openTestDatabase();
-      await MedicationRepository(db.raw).save(
-        Medication(name: 'Madopar', times: [hm(now.hour, now.minute)], stock: 30, createdAt: now.subtract(const Duration(days: 2))),
-      );
+      await MedicationRepository(
+        db.raw,
+      ).save(Medication(name: 'Madopar', times: [hm(now.hour, now.minute)], stock: 30, createdAt: now.subtract(const Duration(days: 2))));
       return db;
     }))!;
     Future<double> stock() async => (await tester.runAsync(() => MedicationRepository(db.raw).medications()))!.single.stock;
@@ -143,7 +182,13 @@ void main() {
         final id = await db.startSession(at: at, activity: HandState.action, simulated: true, kind: SessionKind.test);
         await db.addTestResult(
           id,
-          TestResultRecord(test: kind.id, startedAt: at, endedAt: at.add(const Duration(seconds: 15)), value: rate, metrics: const {'taps': 40}),
+          TestResultRecord(
+            test: kind.id,
+            startedAt: at,
+            endedAt: at.add(const Duration(seconds: 15)),
+            value: rate,
+            metrics: const {'taps': 40},
+          ),
         );
         await db.finishSession(id, at: at.add(const Duration(seconds: 15)));
       }

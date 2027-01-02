@@ -6,6 +6,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import '../../app.dart' show showMessage;
 import '../../core/strings.dart';
 import '../../core/fit_words.dart';
+import '../../core/tap_pause.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../data/emergency_contact.dart';
@@ -14,6 +15,7 @@ import '../../data/settings_store.dart';
 import '../../l10n/messages.dart';
 import '../../state/providers.dart';
 import '../../state/reminder_providers.dart';
+import '../../state/sync_providers.dart';
 import '../../ui/ui.dart';
 import '../calibrate/calibrate_screen.dart';
 import '../connect/connect_screen.dart';
@@ -37,6 +39,13 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   static const _steps = 5;
   int _step = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // Cine intră pe un telefon nou își găsește medicamentele din cont la pasul 3 și nu le mai adaugă o dată.
+    ref.read(syncProvider);
+  }
 
   void _next() => _step < _steps - 1 ? setState(() => _step++) : _finish();
   void _back() => setState(() => _step--);
@@ -92,7 +101,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   Widget _later() => TextButton(
     style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
-    onPressed: _next,
+    onPressed: steady(context, _next),
     child: Text(tr('Mai târziu'), style: const TextStyle(fontSize: 18)),
   );
 
@@ -185,10 +194,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
         const SizedBox(height: 6),
         TextButton(
           style: TextButton.styleFrom(minimumSize: const Size.fromHeight(AppSizes.touchTarget)),
-          onPressed: () {
+          onPressed: steady(context, () {
             _use(DataSource.realGlove);
             _next();
-          },
+          }),
           child: Text(tr('Mai târziu'), style: const TextStyle(fontSize: 18)),
         ),
       ] else

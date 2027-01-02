@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:manusa_app/app.dart';
 import 'package:manusa_app/core/contract.dart';
+import 'package:manusa_app/core/format.dart';
+import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/data/demo_seed.dart';
@@ -12,7 +15,7 @@ import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-import 'helpers.dart' show loadFonts;
+import 'helpers.dart';
 
 SampleRecord _s(DateTime at, int index) => SampleRecord(
   at: at,
@@ -84,6 +87,25 @@ void main() {
       expect(st.deltaPercent, isNull);
     });
 
+    test('graficul zilei începe la 6, iar după o măsurătoare sau o doză de noapte, la ora ei', () {
+      List<StatBar> bars(List<SampleRecord> samples, [Set<int> doses = const {}]) => computeStats(
+        period: Period.day,
+        range: rangeFor(Period.day, 0, now),
+        samples: samples,
+        previous: const [],
+        sessions: const [],
+        threshold: 60,
+        now: now,
+        doseHours: doses,
+      ).bars;
+      expect(bars([_s(DateTime(2026, 11, 21, 9), 40)]), hasLength(18));
+      final night = bars([_s(DateTime(2026, 11, 21, 0, 20), 30), _s(DateTime(2026, 11, 21, 9), 40)]);
+      expect(night, hasLength(24));
+      expect((night.first.detail, night.first.value), ('0:00', 30));
+      final dose = bars([_s(DateTime(2026, 11, 21, 9), 40)], {5});
+      expect((dose.first.detail, dose.first.dose), ('5:00', true));
+    });
+
     test('dimineața față de seară', () {
       final s = [
         for (var i = 0; i < 10; i++) _s(DateTime(2026, 11, 20, 9, i), 40),
@@ -91,6 +113,55 @@ void main() {
       ];
       expect(morningEveningInsight(s)?.text, 'Seara, tremorul e cu 25 % mai mare decât dimineața.');
     });
+  });
+
+  test('tapping-ul din Istoric e al perioadei alese: cu mănușa sau pe ecran, care a fost ultimul', () async {
+    SharedPreferences.setMockInitialValues({'source': 'ble'});
+    final db = await openTestDatabase();
+    final container = ProviderContainer(
+      overrides: [prefsProvider.overrideWithValue(await SharedPreferences.getInstance()), databaseProvider.overrideWithValue(db)],
+    );
+    addTearDown(container.dispose);
+    final today = DateTime.now();
+    Future<void> tapping(TestKind kind, int daysAgo, double rate, {int minute = 0}) async {
+      final at = DateTime(today.year, today.month, today.day - daysAgo, 0, minute);
+      final id = await db.startSession(at: at, activity: kind.state, simulated: false, kind: SessionKind.test);
+      await db.addTestResult(id, TestResultRecord(test: kind.id, startedAt: at, endedAt: at, value: rate));
+      await db.finishSession(id, at: at);
+    }
+
+    await tapping(TestKind.tappingGlove, 0, 3.1);
+    await tapping(TestKind.tappingScreen, 1, 5.2);
+    await tapping(TestKind.tappingGlove, 1, 2.9, minute: 5);
+    await tapping(TestKind.tappingScreen, 2, 5.5);
+    Future<double?> shown(int daysAgo) async {
+      final day = container.listen(historyDataProvider((Period.day, daysAgo)).future, (_, _) {});
+      final data = await day.read();
+      day.close();
+      return data.tapping;
+    }
+
+    expect([await shown(0), await shown(1), await shown(2), await shown(3)], [3.1, 2.9, 5.5, null]);
+  });
+
+  testWidgets('„Toate sesiunile” din Explorează le arată și pe cele din lunile trecute', (tester) async {
+    await loadFonts();
+    final db = (await tester.runAsync(openTestDatabase))!;
+    await tester.runAsync(() => fillDemoHistory(db, days: 70));
+    await pumpApp(tester, prefs: {'authUserId': 'p-ion'}, database: db);
+    await tester.tap(find.byKey(const ValueKey('fila ${Tabs.browse}')));
+    await settle(tester);
+    await tapText(tester, 'Toate sesiunile');
+    final sessions = (await tester.runAsync(() => db.sessions(simulated: true, limit: 1000)))!;
+    final oldest = Fmt.weekdayDate(sessions.last.startedAt, year: sessions.last.startedAt.year != DateTime.now().year);
+    final label = '${oldest[0].toUpperCase()}${oldest.substring(1)}';
+    await tester.scrollUntilVisible(
+      find.text(label),
+      1500,
+      scrollable: find.descendant(of: find.byType(SessionsScreen), matching: find.byType(Scrollable)).first,
+      maxScrolls: 200,
+    );
+    expect(find.text(label), findsOneWidget);
   });
 
   testWidgets('Istoricul se desenează pe zi, săptămână și lună, cu 3 luni de date demo', (tester) async {

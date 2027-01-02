@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/cupertino.dart' show CupertinoSliverRefreshControl;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
 
 import '../core/responsive.dart';
 import '../core/theme.dart';
@@ -63,7 +64,14 @@ class _AppPageState extends State<AppPage> {
 
   bool _track(ScrollMetrics metrics, int depth) {
     if (depth != 0 || metrics.axis != Axis.vertical) return false;
-    _scrolled.value = (metrics.pixels, metrics.pixels > _titleHeight - (_toolbar ? 4 : 26));
+    final now = (metrics.pixels, metrics.pixels > _titleHeight - (_toolbar ? 4 : 26));
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      // Lista s-a corectat singură în timpul așezării: bara se redesenează la cadrul următor.
+      scheduler.addPostFrameCallback((_) => mounted ? _scrolled.value = now : null);
+    } else {
+      _scrolled.value = now;
+    }
     return false;
   }
 

@@ -61,9 +61,10 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
   }
 
   Future<void> _addNote() async {
+    final session = ref.read(sessionProvider.notifier);
     final text = await showDialog<String>(context: context, builder: (_) => const _NoteDialog());
     if (text == null || text.trim().isEmpty) return;
-    await ref.read(sessionProvider.notifier).addNote(text);
+    await session.addNote(text);
     showMessage(tr(S.noteSaved));
   }
 

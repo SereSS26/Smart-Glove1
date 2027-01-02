@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/auth/doctor_verification.dart';
 import 'package:manusa_app/data/prescription_parser.dart';
+import 'package:manusa_app/features/assistant/assistant_screen.dart';
 import 'package:manusa_app/features/auth/login_screen.dart';
 import 'package:manusa_app/features/auth/register_screen.dart';
 import 'package:manusa_app/features/auth/reset_password_screen.dart';
@@ -12,6 +13,7 @@ import 'package:manusa_app/features/medications/import_text_screen.dart';
 import 'package:manusa_app/features/medications/review_medications_screen.dart';
 import 'package:manusa_app/features/reminders/medication_form.dart';
 import 'package:manusa_app/features/reminders/reminder_edit_screen.dart';
+import 'package:manusa_app/features/reminders/time_dialog.dart';
 import 'package:manusa_app/features/settings/delete_account_screen.dart';
 import 'package:manusa_app/features/settings/emergency_contact_screen.dart';
 import 'package:manusa_app/state/providers.dart';
@@ -92,6 +94,78 @@ void main() {
       overrides: [doctorVerificationProvider.overrideWithValue(_Verification())],
     );
     await checkFields(tester, 'verificarea medicului');
+  });
+
+  testWidgets('asistentul: cât se scrie, câmpul stă deasupra tastaturii, oricât de puțin loc ar rămâne', (tester) async {
+    for (final (size, text, keyboard) in const [
+      (Size(360, 740), 1.35, 320.0),
+      (Size(874, 402), 1.0, 210.0),
+      (Size(320, 568), 2.0, 250.0),
+      (Size(568, 320), 2.0, 180.0),
+    ]) {
+      final reason = '${size.width.round()}x${size.height.round()}, text $text';
+      await pumpApp(
+        tester,
+        auth: FakeAuth(current: FakeAuth.patient),
+        size: size,
+        textScale: text,
+      );
+      unawaited(
+        tester.state<NavigatorState>(find.byType(Navigator).first).push(MaterialPageRoute<void>(builder: (_) => const AssistantScreen())),
+      );
+      await settle(tester);
+      await tester.tap(find.text('Scriu'));
+      await settle(tester, times: 4);
+      expect(tester.takeException(), isNull, reason: reason);
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await settle(tester, times: 4);
+      expect(tester.takeException(), isNull, reason: '$reason, cu tastatura');
+      final field = tester.getRect(find.byType(TextField));
+      expect(field.top >= 0 && field.bottom <= size.height - keyboard, isTrue, reason: '$reason: $field');
+      tester.view.viewInsets = FakeViewPadding.zero;
+      await settle(tester, times: 4);
+      expect(find.text('Ajutor').hitTestable(), findsOneWidget, reason: reason);
+    }
+  });
+
+  testWidgets('ora dozei: câmpurile și „Gata” încap deasupra tastaturii, iar o oră greșită nu se salvează', (tester) async {
+    for (final (size, text, keyboard) in const [
+      (Size(360, 740), 1.35, 320.0),
+      (Size(874, 402), 1.35, 210.0),
+      (Size(320, 568), 2.0, 250.0),
+    ]) {
+      final reason = '${size.width.round()}x${size.height.round()}, text $text';
+      await pumpApp(
+        tester,
+        auth: FakeAuth(current: FakeAuth.patient),
+        size: size,
+        textScale: text,
+      );
+      String? chosen;
+      unawaited(pickTime(tester.element(find.byType(Navigator).first), '08:00').then((time) => chosen = time));
+      tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
+      await settle(tester, times: 4);
+      final hour = find.byType(TextField).first, minute = find.byType(TextField).last, done = find.text('Gata');
+
+      // După două cifre, cursorul trece singur la minute.
+      await tester.enterText(hour, '25');
+      await settle(tester, times: 2);
+      expect(tester.widget<TextField>(minute).focusNode!.hasFocus, isTrue, reason: reason);
+      expect(tester.getRect(done).bottom, lessThanOrEqualTo(size.height - keyboard), reason: reason);
+      await tester.tap(done);
+      await settle(tester, times: 4);
+      expect(tester.takeException(), isNull, reason: reason);
+      expect(find.text('Scrie o oră între 00:00 și 23:59.'), findsOneWidget, reason: reason);
+
+      // Și cifrele arabe sunt cifre.
+      await tester.enterText(hour, '٧');
+      await tester.enterText(minute, '٣٠');
+      await settle(tester, times: 2);
+      await tester.tap(done);
+      await settle(tester, times: 4);
+      expect(chosen, '07:30', reason: reason);
+      tester.view.viewInsets = FakeViewPadding.zero;
+    }
   });
 
   testWidgets('pacientul și medicul: medicamente, remindere, contact, cod, ștergerea contului', (tester) async {

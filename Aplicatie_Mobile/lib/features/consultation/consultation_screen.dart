@@ -99,7 +99,8 @@ class _LastVisitRow extends ConsumerWidget {
 
   Future<void> _choose(BuildContext context, WidgetRef ref) async {
     final now = DateTime.now(), today = DateTime(now.year, now.month, now.day);
-    final last = ref.read(lastVisitProvider);
+    // Cât e deschis calendarul, rândul se poate reface (de exemplu când se încarcă restul paginii).
+    final visit = ref.read(lastVisitProvider.notifier), last = ref.read(lastVisitProvider);
     final earliest = DateTime(today.year - 1, today.month, today.day);
     final day = await showDatePicker(
       context: context,
@@ -110,7 +111,7 @@ class _LastVisitRow extends ConsumerWidget {
       cancelText: tr('Renunță'),
       confirmText: tr('Gata'),
     );
-    if (day != null) await ref.read(lastVisitProvider.notifier).set(day);
+    if (day != null) await visit.set(day);
   }
 
   @override
@@ -419,7 +420,7 @@ class _EpisodesCard extends StatelessWidget {
               icon: Symbols.warning_rounded,
               color: AppColors.warningFg,
             ),
-          if (more > 0) _Bullet(tr('și încă {0} sesiuni cu alerte', [more]), icon: Symbols.more_horiz_rounded, color: AppColors.textMuted),
+          if (more > 0) _Bullet(moreAlerts(more), icon: Symbols.more_horiz_rounded, color: AppColors.textMuted),
         ],
       ),
     );

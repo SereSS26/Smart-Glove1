@@ -2,6 +2,9 @@ import 'dart:math';
 
 import '../l10n/messages.dart';
 
+/// „o atingere”, „58 atingeri”
+String tapCount(num taps) => taps == 1 ? tr('o atingere') : tr('{0} atingeri', [taps]);
+
 /// Rezultatul unui test de tapping.
 class TappingResult {
   const TappingResult({required this.taps, required this.rate, required this.amplitude, required this.regularity, required this.fatigue});

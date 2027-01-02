@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+import 'dart:ui' show CheckedState, Tristate;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -18,6 +19,7 @@ import 'package:manusa_app/core/tests.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
+import 'package:manusa_app/data/sync/remote_store.dart';
 import 'package:manusa_app/features/settings/account_widgets.dart';
 import 'package:manusa_app/l10n/messages.dart';
 import 'package:manusa_app/services/assistant/speech_input.dart';
@@ -32,7 +34,10 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 /// Fonturile aplicației, ca textul să aibă lățimea reală și depășirile să se vadă în teste.
 Future<void> loadFonts() async {
-  for (final (family, weights) in [('Inter', ['Regular', 'Medium', 'SemiBold', 'Bold']), ('InterDisplay', ['SemiBold', 'Bold'])]) {
+  for (final (family, weights) in [
+    ('Inter', ['Regular', 'Medium', 'SemiBold', 'Bold']),
+    ('InterDisplay', ['SemiBold', 'Bold']),
+  ]) {
     final loader = FontLoader(family);
     for (final weight in weights) {
       loader.addFont(rootBundle.load('assets/fonts/$family-$weight.ttf'));
@@ -138,6 +143,64 @@ Future<AppDatabase> pumpApp(
   return db;
 }
 
+/// Serverul, în memorie: rândurile sunt ținute după cheie, ca un upsert real. Merge cu mai multe telefoane deodată.
+class FakeRemoteStore implements RemoteStore {
+  final tables = <String, Map<String, Map<String, Object?>>>{};
+  final deletes = <(String, Map<String, Object>)>[];
+  final fetched = <(String, DateTime? since)>[];
+  int threshold = 60;
+  int upserts = 0;
+
+  /// Rulează în timpul unui upsert (ex. o schimbare făcută de utilizator chiar atunci).
+  Future<void> Function(String table)? during;
+  String? failOn;
+
+  @override
+  Future<void> upsert(String table, List<Map<String, Object?>> rows, {required String onConflict}) async {
+    if (failOn == table) throw const SocketException('fără internet');
+    upserts++;
+    await during?.call(table);
+    final keys = onConflict.split(',');
+    final t = tables.putIfAbsent(table, () => {});
+    for (final r in rows) {
+      t[keys.map((k) => r[k]).join('|')] = r;
+    }
+  }
+
+  @override
+  Future<void> delete(String table, Map<String, Object> match) async {
+    deletes.add((table, match));
+    tables[table]?.removeWhere((_, row) => match.entries.every((e) => row[e.key] == e.value));
+  }
+
+  @override
+  Future<List<Map<String, Object?>>> fetch(
+    String table, {
+    required String userId,
+    (String, DateTime)? since,
+    (String, List<String>)? among,
+  }) async {
+    if (failOn == table) throw const SocketException('fără internet');
+    fetched.add((table, since?.$2));
+    await during?.call('fetch $table');
+    return [
+      for (final r in rows(table))
+        if (r['user_id'] == userId &&
+            (since == null || !DateTime.parse(r[since.$1]! as String).isBefore(since.$2)) &&
+            (among == null || among.$2.contains(r[among.$1])))
+          r,
+    ];
+  }
+
+  @override
+  Future<Map<String, Object?>> profile(String userId) async => {'threshold': threshold};
+
+  @override
+  Future<void> updateProfile(String userId, Map<String, Object?> values) async => threshold = values['threshold']! as int;
+
+  List<Map<String, Object?>> rows(String table) => (tables[table] ?? {}).values.toList();
+}
+
 /// Un cont de pe server, fără server: ține minte ce i s-a cerut.
 class FakeAuth extends AuthRepository {
   FakeAuth({this.current, this.failure});
@@ -147,7 +210,7 @@ class FakeAuth extends AuthRepository {
     name: 'Ana Radu',
     email: 'ana@exemplu.ro',
     role: UserRole.patient,
-    details: '61 ani',
+    details: '61 de ani',
     code: 'H4M-8TW',
   );
   static const doctor = AppUser(id: 'u-doc', name: 'Mihai Stan', email: 'mihai@exemplu.ro', role: UserRole.doctor, details: 'Neurologie');
@@ -503,11 +566,65 @@ bool _untranslated(String text) {
   return !known.contains(text) && tr(text) != text || text.contains(RegExp('[ășțĂȘȚ]'));
 }
 
+bool _isInside(SemanticsNode node, SemanticsNode outer) {
+  for (var n = node.parent; n != null; n = n.parent) {
+    if (n == outer) return true;
+  }
+  return false;
+}
+
+/// Ce se poate apăsa cu degetul trebuie să se poată apăsa și din cititorul de ecran, și să fie anunțat ca buton.
+Iterable<String> _readerProblems(WidgetTester tester) sync* {
+  final nodes = <SemanticsNode>[];
+  void visit(SemanticsNode node) {
+    if (node.isInvisible) return;
+    if (!node.isMergedIntoParent) nodes.add(node);
+    node.visitChildren((child) {
+      visit(child);
+      return true;
+    });
+  }
+
+  visit(tester.binding.renderViews.first.owner!.semanticsOwner!.rootSemanticsNode!);
+  for (final node in nodes) {
+    final data = node.getSemanticsData(), flags = data.flagsCollection;
+    final name = [data.label, data.tooltip, data.value].firstWhere((s) => s.isNotEmpty, orElse: () => '?').replaceAll('\n', ' ');
+    if (data.hasAction(SemanticsAction.tap)) {
+      final choice = flags.isChecked != CheckedState.none || flags.isToggled != Tristate.none;
+      // Secțiunile care se desfac spun singure că se desfac, iar locul din jurul unei foi, că o închide.
+      final known = choice || data.hasAction(SemanticsAction.dismiss) || node.hintOverrides != null;
+      if (!flags.isButton && !flags.isLink && !flags.isTextField && !flags.isSlider && !known) {
+        yield 'se apasă, dar cititorul de ecran nu-l anunță ca buton: „$name”';
+      }
+      // Textul unui rând care nu stă singur se amestecă la citire cu tot ce e în jur.
+      if (flags.isButton &&
+          nodes.any((other) => other != node && _isInside(other, node) && other.getSemanticsData().hasAction(SemanticsAction.tap))) {
+        yield 'pentru cititorul de ecran, butonul cuprinde alte butoane: „$name”';
+      }
+      continue;
+    }
+    if (!flags.isButton || flags.isEnabled == Tristate.isFalse) continue;
+    var rect = node.rect;
+    for (SemanticsNode? n = node; n != null; n = n.parent) {
+      if (n.transform case final t?) rect = MatrixUtils.transformRect(t, rect);
+    }
+    // Acoperit de bara de sus ori ieșit de pe ecran: nu se apasă în niciun fel.
+    final reached = tester
+        .hitTestOnBinding(rect.center)
+        .path
+        .map((e) => e.target)
+        .any((t) => t is RenderSemanticsAnnotations && t.properties.onTap != null || t is RenderSemanticsGestureHandler && t.onTap != null);
+    if (!reached) continue;
+    yield 'buton care nu se poate apăsa cu cititorul de ecran: „$name”';
+  }
+}
+
 /// Derulează ecranul de sus până jos și întoarce problemele întâlnite: depășiri, cuvinte rupte la mijloc pentru
 /// că nu încap pe rând, texte tăiate cu „…” și, în altă limbă decât româna, texte rămase netraduse.
-Future<List<String>> layoutProblems(WidgetTester tester) async {
+Future<List<String>> layoutProblems(WidgetTester tester, {bool reader = false}) async {
   final problems = <String>{};
   void collect(String where) {
+    if (reader) problems.addAll(_readerProblems(tester));
     for (var error = tester.takeException(); error != null; error = tester.takeException()) {
       problems.add('$where: ${'$error'.split('\n').first}');
     }
