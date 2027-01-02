@@ -27,13 +27,17 @@ void main() {
         'sb_publishable_test',
         authOptions: const sb.AuthClientOptions(autoRefreshToken: false),
         httpClient: MockClient((req) async {
+          if (req.url.path.endsWith('/token') && jsonDecode(req.body)['password'] != 'test12345') {
+            final error = {'code': 400, 'error_code': 'invalid_credentials', 'msg': 'Invalid login credentials'};
+            return http.Response(jsonEncode(error), 400, request: req, headers: {'content-type': 'application/json'});
+          }
           final data = req.url.path.endsWith('/token')
               ? {
                   'access_token': 'eyJhbGciOiJIUzI1NiJ9.$payload.test',
                   'refresh_token': 'test-refresh',
                   'token_type': 'bearer',
                   'expires_in': 3600,
-                  'user': {'id': userId, 'aud': 'authenticated', 'created_at': '2026-01-01T00:00:00Z'},
+                  'user': {'id': userId, 'aud': 'authenticated', 'email': 'test@example.com', 'created_at': '2026-01-01T00:00:00Z'},
                 }
               : req.url.path.endsWith('/profiles')
               ? profile
@@ -57,6 +61,15 @@ void main() {
       expect(secure.read('auth.profile'), isNull);
       expect(prefs.getBool('auth.remember'), isNull);
       expect(auth.restore(), isNull);
+    });
+
+    test('la ștergerea contului, o parolă greșită nu șterge nimic și mesajul vorbește doar despre parolă', () async {
+      final (auth, _, _) = await authenticated();
+      await expectLater(
+        auth.deleteAccount('altceva'),
+        throwsA(isA<AuthException>().having((e) => e.message, 'mesaj', 'Parola nu e bună. Încearcă din nou.')),
+      );
+      expect(auth.restore()?.id, userId, reason: 'contul rămâne deschis');
     });
 
     for (final invalid in ['{invalid', '[]', '{"id":42}']) {
@@ -152,7 +165,7 @@ void main() {
         'diagnosis': 'boala Parkinson',
         'patient_code': 'K7P-3QX',
       });
-      expect((u.role, u.details, u.code, u.shortName), (UserRole.patient, '68 ani · boala Parkinson', 'K7P-3QX', 'Ion'));
+      expect((u.role, u.details, u.code, u.shortName), (UserRole.patient, '68 de ani · boala Parkinson', 'K7P-3QX', 'Ion'));
     });
 
     test('medicul: specialitatea, fără cod', () {
@@ -169,7 +182,7 @@ void main() {
 
     test('pacientul fără vârstă: detaliile nu arată „0 ani”', () {
       expect(patientFromServer({'id': 'x', 'full_name': 'Ana', 'age': null, 'diagnosis': ''}).details, '');
-      expect(patientFromServer({'id': 'x', 'full_name': 'Ana', 'age': 70, 'diagnosis': ''}).nameAndAge, 'Ana, 70 ani');
+      expect(patientFromServer({'id': 'x', 'full_name': 'Ana', 'age': 70, 'diagnosis': ''}).nameAndAge, 'Ana, 70 de ani');
     });
   });
 
@@ -363,7 +376,7 @@ void main() {
 
     test('medicul primește doar câmpurile de care are nevoie: lista vine din funcția serverului, nu din profiluri', () async {
       final patients = await clinicWith().patients();
-      expect(patients.single.nameAndAge, 'Ion Popescu, 68 ani');
+      expect(patients.single.nameAndAge, 'Ion Popescu, 68 de ani');
       expect(requests.map((u) => u.path), ['/rest/v1/rpc/linked_patients']);
     });
 

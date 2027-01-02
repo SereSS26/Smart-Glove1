@@ -181,7 +181,7 @@ class NotificationService {
     final keep = {for (final n in notes) n.id};
     for (final r in pending) {
       // Amânările (40000+) rămân până sună.
-      if (r.id >= 1000 && r.id < 40000 && !keep.contains(r.id)) await _plugin.cancel(id: r.id);
+      if (r.id >= 1000 && (r.id < 40000 || r.id >= earlyDoseNotes) && !keep.contains(r.id)) await _plugin.cancel(id: r.id);
     }
     final mode = await canScheduleExact() ? AndroidScheduleMode.exactAllowWhileIdle : AndroidScheduleMode.inexactAllowWhileIdle;
     for (final n in notes) {
@@ -353,7 +353,8 @@ Future<void> onBackgroundNotification(NotificationResponse r) async {
   if (tap is! DoseTap || tap.action == null) return;
   try {
     DartPluginRegistrant.ensureInitialized();
-    final db = await openDatabase(p.join(await getDatabasesPath(), 'manusa.db'));
+    // O legătură separată: pe Android, închiderea celei comune ar închide baza și pentru aplicația care merge.
+    final db = await openDatabase(p.join(await getDatabasesPath(), 'manusa.db'), singleInstance: false);
     final service = NotificationService();
     await service.init();
     final rows = await db.query('medications', columns: ['user_id'], where: 'id = ?', whereArgs: [tap.medId]);

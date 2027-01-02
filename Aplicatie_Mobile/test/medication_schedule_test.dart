@@ -90,6 +90,116 @@ void main() {
     expect((await repo.medication(med.id!))!.stock, 10);
     await db.close();
   });
+  group('alte ore pentru același medicament', () {
+    final created = DateTime(2026, 12, 1), yesterday = DateTime(2026, 12, 19);
+    DateTime on(int day, int hour, [int minute = 0]) => DateTime(2026, 12, day, hour, minute);
+
+    /// Un medicament luat la 08:00 și 20:00 de la 1 decembrie, în afară de seara de 5 și dimineața de 6.
+    Future<(MedicationRepository, Medication)> taken(List<String> times) async {
+      final db = await AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi);
+      addTearDown(db.close);
+      final repo = MedicationRepository(db.raw);
+      final med = await repo.save(Medication(name: 'Madopar', dose: 1, stock: 100, times: times, createdAt: created));
+      for (var d = created; !d.isAfter(yesterday); d = DateTime(d.year, d.month, d.day + 1)) {
+        for (final t in times) {
+          final at = atTime(d, t);
+          if (at == on(6, 8)) {
+            await repo.skip(med.id!, at);
+          } else if (at != on(5, 20)) {
+            await repo.markTaken(med.id!, at, at: at.add(const Duration(minutes: 5)));
+          }
+        }
+      }
+      return (repo, med);
+    }
+
+    Future<List<(DateTime, bool)>> past(MedicationRepository repo, DateTime now) async => [
+      for (final d in pastDoses(
+        meds: await repo.medications(),
+        intakes: await repo.intakesBetween(created, DateTime(2027)),
+        from: created,
+        to: DateTime(2027),
+        now: now,
+      ))
+        (d.at, d.taken),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
+
+    Future<List<(String, PlanStatus)>> plan(MedicationRepository repo, DateTime now) async => [
+      for (final e in dayPlan(
+        meds: await repo.medications(),
+        reminders: const [],
+        intakes: await repo.intakesBetween(dayOf(now), dayOf(now).add(const Duration(days: 1))),
+        testDone: false,
+        day: dayOf(now),
+        now: now,
+      ))
+        (e.time, e.status),
+    ];
+
+    test('zilele trecute rămân cum au fost, și ce s-a luat, și ce nu', () async {
+      final (repo, med) = await taken(['08:00', '20:00']);
+      final now = on(20, 13);
+      await repo.markTaken(med.id!, on(20, 8), at: on(20, 8, 5));
+      final before = await past(repo, now);
+      expect(before, hasLength(39));
+      expect(before.where((d) => !d.$2).map((d) => d.$1), [on(5, 20), on(6, 8)]);
+
+      await repo.save(med.copyWith(times: ['09:00', '21:00']), now: now);
+      expect(await past(repo, now), before);
+      expect(await plan(repo, now), [('08:00', PlanStatus.done), ('21:00', PlanStatus.upcoming)]);
+      // De a doua zi se numără după orele noi.
+      expect((await past(repo, on(21, 22))).skip(39), [(on(20, 21), false), (on(21, 9), false), (on(21, 21), false)]);
+
+      // Încă o schimbare în aceeași zi nu strică nimic.
+      await repo.save((await repo.medication(med.id!))!.copyWith(times: ['21:30']), now: now.add(const Duration(minutes: 5)));
+      expect(await past(repo, now), before);
+    });
+
+    test('o doză adăugată în program nu apare nebifată în zilele de dinainte', () async {
+      final (repo, med) = await taken(['08:00']);
+      await repo.save(med.copyWith(times: ['08:00', '20:00']), now: on(20, 7));
+      final doses = await past(repo, on(20, 7));
+      expect(doses, hasLength(19));
+      expect(doses.where((d) => !d.$2), hasLength(1));
+    });
+
+    test('doza luată deja azi trece la ora nouă: nu se cere încă o dată, iar anularea pune stocul la loc', () async {
+      final (repo, med) = await taken(['08:00', '20:00']);
+      await repo.markTaken(med.id!, on(20, 8), at: on(20, 8, 5));
+      final stock = (await repo.medication(med.id!))!.stock;
+      await repo.save((await repo.medication(med.id!))!.copyWith(times: ['08:30', '20:00']), now: on(20, 8, 10));
+      expect(await plan(repo, on(20, 8, 31)), [('08:30', PlanStatus.done), ('20:00', PlanStatus.upcoming)]);
+      await repo.undo(med.id!, on(20, 8, 30));
+      expect((await repo.medication(med.id!))!.stock, stock + 1);
+      expect((await plan(repo, on(20, 8, 31))).first, ('08:30', PlanStatus.due));
+    });
+
+    test('doza încă neluată se ia la ora nouă; cea de prânz nu ține loc de cea de seară', () async {
+      final (repo, med) = await taken(['08:00', '20:00']);
+      await repo.snooze(med.id!, on(20, 8), on(20, 8, 20));
+      await repo.save(med.copyWith(times: ['11:00', '20:00']), now: on(20, 8, 10));
+      expect(await plan(repo, on(20, 10, 45)), [('11:00', PlanStatus.due), ('20:00', PlanStatus.upcoming)]);
+
+      await repo.markTaken(med.id!, on(20, 11), at: on(20, 11));
+      await repo.save((await repo.medication(med.id!))!.copyWith(times: ['19:00']), now: on(20, 12));
+      expect(await plan(repo, on(20, 12)), [('11:00', PlanStatus.done), ('19:00', PlanStatus.upcoming)]);
+    });
+
+    test('doza nebifată de azi, de la ora veche, se poate bifa și mai târziu', () async {
+      final (repo, med) = await taken(['08:00', '14:00']);
+      await repo.save(med.copyWith(times: ['08:30', '14:30']), now: on(20, 13));
+      expect(await plan(repo, on(20, 13)), [('08:00', PlanStatus.missed), ('14:30', PlanStatus.upcoming)]);
+      await repo.markTaken(med.id!, on(20, 8));
+      expect((await plan(repo, on(20, 13))).first, ('08:00', PlanStatus.done));
+    });
+
+    test('alt nume sau altă doză nu schimbă programul', () async {
+      final (repo, med) = await taken(['08:00', '20:00']);
+      final saved = await repo.save(med.copyWith(name: 'Madopar HBS', dose: 2), now: on(20, 13));
+      expect(saved.createdAt, created);
+      expect((await past(repo, on(20, 13))).where((d) => !d.$2), hasLength(3), reason: 'și dimineața de azi');
+    });
+  });
   test('eșecul notificărilor nu repetă salvarea; retry reprogramează orele existente', () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();

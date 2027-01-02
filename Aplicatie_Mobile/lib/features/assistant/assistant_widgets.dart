@@ -222,12 +222,16 @@ class AssistantControls extends StatelessWidget {
     required this.onHelp,
     required this.typing,
     required this.onSend,
+    this.buttons = true,
   });
 
   final bool listening;
   final bool speaking;
   final double level;
   final VoidCallback onMic, onType, onHelp, onSend;
+
+  /// Microfonul și butoanele de lângă el; fără ele rămâne doar câmpul de scris.
+  final bool buttons;
 
   /// Câmpul de scris, când e deschis.
   final TextEditingController? typing;
@@ -272,26 +276,27 @@ class AssistantControls extends StatelessWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
+              if (buttons) const SizedBox(height: 10),
             ],
-            // Ca la bara de file: textul mare rămâne pentru răspuns, nu pentru etichetele butoanelor de jos.
-            MediaQuery.withClampedTextScaling(
-              maxScaleFactor: 1.35,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _SideButton(icon: Symbols.keyboard_rounded, label: tr('Scriu'), onTap: onType),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: _MicButton(listening: listening, speaking: speaking, level: level, onTap: onMic),
-                  ),
-                  Expanded(
-                    child: _SideButton(icon: Symbols.sos_rounded, label: tr('Ajutor'), color: AppColors.badFg, onTap: onHelp),
-                  ),
-                ],
+            if (buttons)
+              // Ca la bara de file: textul mare rămâne pentru răspuns, nu pentru etichetele butoanelor de jos.
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.35,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _SideButton(icon: Symbols.keyboard_rounded, label: tr('Scriu'), onTap: onType),
+                    ),
+                    Expanded(
+                      flex: 2,
+                      child: _MicButton(listening: listening, speaking: speaking, level: level, onTap: onMic),
+                    ),
+                    Expanded(
+                      child: _SideButton(icon: Symbols.sos_rounded, label: tr('Ajutor'), color: AppColors.badFg, onTap: onHelp),
+                    ),
+                  ],
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -308,7 +313,7 @@ class _SideButton extends StatelessWidget {
   final Color? color;
 
   @override
-  Widget build(BuildContext context) => InkWell(
+  Widget build(BuildContext context) => Pressable(
     borderRadius: BorderRadius.circular(18),
     onTap: onTap,
     child: ConstrainedBox(

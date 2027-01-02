@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 
 import '../core/backend.dart';
+import '../core/format.dart';
 import '../data/care_team.dart';
 import '../data/clinic_repository.dart';
 import '../data/db/models.dart';
@@ -49,7 +50,9 @@ final patientSummariesProvider = FutureProvider.autoDispose<List<PatientSummary>
   final clinic = ref.watch(clinicProvider);
   final now = DateTime.now();
   final out = await clinic.summaries(now: now);
-  return out..sort((a, b) => a.priority != b.priority ? a.priority.compareTo(b.priority) : a.patient.name.compareTo(b.patient.name));
+  return out..sort(
+    (a, b) => a.priority != b.priority ? a.priority.compareTo(b.priority) : Fmt.plain(a.patient.name).compareTo(Fmt.plain(b.patient.name)),
+  );
 });
 
 /// Ce vede medicul la un pacient pe ultimele [days] zile.

@@ -128,7 +128,7 @@ class _TopicBarState extends ConsumerState<TopicBar> {
   }
 }
 
-/// Tremorul de acum sau, fără mănușă, media săptămânii.
+/// Tremorul de acum sau, fără mănușă, media săptămânii. Într-un cont adevărat, un tremor inventat se spune că e inventat.
 class _TremorChip extends ConsumerWidget {
   const _TremorChip({required this.selected, required this.onTap});
 
@@ -140,10 +140,11 @@ class _TremorChip extends ConsumerWidget {
     final tr = translationsOf(context);
     final now = ref.watch(liveProvider.select((live) => live.stale ? null : live.packet?.tremorIndex));
     final index = now ?? ref.watch(historyDataProvider((Period.week, 0))).value?.stats.mean?.round();
+    final invented = now != null && !ref.watch(gloveCountsProvider);
     return TopicChip(
       leading: Icon(Symbols.back_hand_rounded, size: 29, fill: 1, color: AppColors.healthRed),
       title: tr(S.tremor),
-      value: index == null ? '—' : '$index · ${Severity.fromIndex(index).label}',
+      value: index == null ? '—' : '$index · ${invented ? tr('simulat') : Severity.fromIndex(index).label}',
       selected: selected,
       onTap: onTap,
     );

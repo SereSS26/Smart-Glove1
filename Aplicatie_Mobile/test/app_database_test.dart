@@ -82,6 +82,23 @@ void main() {
     expect(record.sessions, hasLength(2));
   });
 
+  test('o înregistrare întreruptă se păstrează până la ultima secundă; cea fără date se șterge', () async {
+    final t0 = DateTime(2026, 11, 19, 9);
+    final cut = await db.startSession(at: t0, activity: HandState.rest, simulated: false);
+    await db.addSamples(cut, [for (var i = 0; i < 20; i++) sample(t0.add(Duration(seconds: i)), 5, 40, HandState.rest)]);
+    await db.startSession(at: t0, activity: HandState.rest, simulated: false);
+    final done = await db.startSession(at: t0, activity: HandState.rest, simulated: false);
+    await db.finishSession(done, at: t0.add(const Duration(minutes: 1)));
+
+    await db.closeUnfinished();
+    final sessions = {for (final s in await db.sessions(simulated: false)) s.id: s};
+    expect(sessions.keys.toSet(), {cut, done});
+    expect(sessions[cut]!.duration, const Duration(seconds: 19));
+    expect(sessions[cut]!.avgIndex, 40);
+    expect(sessions[done]!.duration, const Duration(minutes: 1));
+    expect(await db.raw.query('sessions', where: 'ended_at IS NULL'), isEmpty);
+  });
+
   test('ștergerea unei sesiuni șterge și eșantioanele', () async {
     final t0 = DateTime(2026, 11, 19, 9);
     final id = await db.startSession(at: t0, activity: HandState.rest, simulated: false);
@@ -105,6 +122,14 @@ void main() {
     expect((await db.doctorQuestions()).single.id, other.id);
   });
 
+  /// Baza, cum era înainte de versiunea 6.
+  Future<void> asVersion5(AppDatabase db) async {
+    await db.raw.execute('ALTER TABLE sessions DROP COLUMN from_account');
+    await db.raw.execute('ALTER TABLE medications DROP COLUMN uploaded');
+    await db.raw.execute('DROP TABLE sync_state');
+    await db.raw.execute('PRAGMA user_version = 5');
+  }
+
   test('o bază din versiunea trecută primește întrebările și își păstrează datele', () async {
     final folder = Directory.systemTemp.createTempSync('manusa_db');
     addTearDown(() => folder.deleteSync(recursive: true));
@@ -112,6 +137,7 @@ void main() {
     final old = await AppDatabase.open(path, factory: databaseFactoryFfi);
     final id = await old.startSession(at: DateTime(2026, 12, 1), activity: HandState.rest, simulated: false);
     await old.finishSession(id, at: DateTime(2026, 12, 1, 0, 5));
+    await asVersion5(old);
     await old.raw.execute('DROP TABLE doctor_questions');
     await old.raw.execute('PRAGMA user_version = 4');
     await old.close();
@@ -122,5 +148,59 @@ void main() {
     expect(await now.doctorQuestions(), isEmpty);
     await now.saveDoctorQuestion(DoctorQuestion(text: 'Întrebare', createdAt: DateTime(2026, 12, 20)));
     expect(await now.doctorQuestions(), hasLength(1));
+  });
+
+  test('tapping-ul pe ecran făcut într-un cont adevărat nu mai e trecut la simulate', () async {
+    final folder = Directory.systemTemp.createTempSync('manusa_db');
+    addTearDown(() => folder.deleteSync(recursive: true));
+    final path = '${folder.path}/vechi.db';
+    final t0 = DateTime(2026, 12, 1);
+    final old = await AppDatabase.open(path, factory: databaseFactoryFfi);
+    Future<int> test(TestKind kind, String user) async {
+      final id = await old.startSession(at: t0, activity: kind.state, simulated: true, kind: SessionKind.test, userId: user);
+      await old.addTestResult(id, TestResultRecord(test: kind.id, startedAt: t0, endedAt: t0, value: 4));
+      // Ce trimitea mănușa simulată în timpul testului.
+      await old.addSamples(id, [
+        SampleRecord(at: t0, frequency: 5, rms: 1, index: 27, state: HandState.action, fingers: const [10, 20, null, null, null]),
+      ]);
+      await old.finishSession(id, at: t0);
+      return id;
+    }
+
+    final screen = await test(TestKind.tappingScreen, 'u-ana');
+    final glove = await test(TestKind.tappingGlove, 'u-ana');
+    final demo = await test(TestKind.tappingScreen, AppDatabase.localPatient);
+    await old.raw.execute('UPDATE sessions SET dirty = 0');
+    await old.raw.execute('UPDATE test_results SET dirty = 0');
+    await asVersion5(old);
+    await old.close();
+
+    final now = await AppDatabase.open(path, factory: databaseFactoryFfi);
+    addTearDown(now.close);
+    final sessions = {for (final row in await now.raw.query('sessions')) row['id']: row};
+    expect(
+      [
+        for (final id in [screen, glove, demo]) sessions[id]!['simulated'],
+      ],
+      [0, 1, 1],
+    );
+    expect(sessions[screen]!['dirty'], greaterThan(0), reason: 'urcă din nou în cont, cu eticheta bună');
+    expect(
+      [
+        for (final id in [screen, glove, demo]) sessions[id]!['avg_index'],
+      ],
+      [0, 27, 27],
+    );
+    expect({for (final row in await now.raw.query('samples')) row['session_id']}, {glove, demo});
+    expect((await now.raw.query('test_results', where: 'dirty > 0')).single['session_id'], screen);
+  });
+
+  test('numerele din cod sunt aceleași și în browser, unde deplasarea pe biți are doar 32', () {
+    final wrong = [
+      for (final file in Directory('lib').listSync(recursive: true).whereType<File>().where((f) => f.path.endsWith('.dart')))
+        for (final shift in RegExp(r'<<\s*(\d+)').allMatches(file.readAsStringSync()))
+          if (int.parse(shift[1]!) > 30) '${file.path}: ${shift[0]}',
+    ];
+    expect(wrong, isEmpty);
   });
 }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../l10n/messages.dart';
 import 'adaptive_row.dart';
 import 'fit_words.dart';
+import 'tap_pause.dart';
 import 'theme.dart';
 
 /// Ecran care umple înălțimea disponibilă, dar devine derulabil când conținutul e mai înalt (telefon mic sau text mărit).
@@ -48,7 +49,7 @@ class AppCard extends StatelessWidget {
         data: Theme.of(context).inputDecorationTheme.copyWith(fillColor: AppColors.field),
         child: onTap == null
             ? Padding(padding: padding, child: child)
-            : InkWell(
+            : Pressable(
                 onTap: onTap,
                 child: Padding(padding: padding, child: child),
               ),
@@ -60,6 +61,24 @@ class AppCard extends StatelessWidget {
       child: card,
     );
   }
+}
+
+/// Un rând sau un cartonaș întreg care se apasă. Cititorul de ecran îl anunță ca buton, cu tot textul lui și numai cu al lui.
+class Pressable extends StatelessWidget {
+  const Pressable({super.key, required this.onTap, required this.child, this.borderRadius, this.customBorder});
+
+  /// Null = doar se citește.
+  final VoidCallback? onTap;
+  final Widget child;
+  final BorderRadius? borderRadius;
+  final ShapeBorder? customBorder;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: onTap != null,
+    button: onTap == null ? null : true,
+    child: InkWell(onTap: onTap, borderRadius: borderRadius, customBorder: customBorder, child: child),
+  );
 }
 
 /// Culoarea cartonașelor dintr-un loc. Foile de jos o schimbă: pe tema întunecată, cartonașele lor sunt mai deschise.
@@ -364,7 +383,7 @@ class OutlineBigButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final enabled = onPressed != null;
     return OutlinedButton(
-      onPressed: onPressed,
+      onPressed: steady(context, onPressed),
       style: OutlinedButton.styleFrom(
         minimumSize: const Size.fromHeight(AppSizes.buttonHeight),
         padding: const EdgeInsetsDirectional.fromSTEB(18, 9, 18, 9),
@@ -434,7 +453,7 @@ class StatusPill extends StatelessWidget {
     return Material(
       color: color ?? AppColors.surface,
       shape: const StadiumBorder(),
-      child: InkWell(
+      child: Pressable(
         customBorder: const StadiumBorder(),
         onTap: onTap,
         child: ConstrainedBox(

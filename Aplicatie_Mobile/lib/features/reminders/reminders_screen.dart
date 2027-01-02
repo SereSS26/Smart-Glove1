@@ -187,7 +187,7 @@ Future<void> showBuySheet(BuildContext context, WidgetRef ref, Medication m) {
     (_) => StatefulBuilder(
       builder: (c, set) => AppSheet(
         title: tr('Ai cumpărat {0}', [m.title]),
-        subtitle: tr('Acum ai {0} {1}.', [Fmt.stock(m.stock), m.form.plural]),
+        subtitle: tr('Acum ai {0} {1}.', [Fmt.stock(m.stock), m.stock == 1 ? m.form.label : m.form.plural]),
         children: [
           AppCard(
             child: Column(
@@ -290,7 +290,7 @@ class _MedCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          InkWell(
+          Pressable(
             onTap: onOpen,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(AppSizes.radius)),
             child: Padding(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../l10n/messages.dart';
+import '../../core/strings.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../ui/chart_touch.dart';
@@ -204,12 +205,20 @@ class _BarPainter extends CustomPainter {
   bool shouldRepaint(_BarPainter old) => old.bars != bars || old.threshold != threshold || old.ground != ground;
 }
 
+String alertCount(int alerts) => switch (alerts) {
+  0 => tr('fără alerte'),
+  1 => tr('1 alertă'),
+  _ => tr('{0} alerte', [alerts]),
+};
+
 /// Graficul unei sesiuni: indicele în timp, pragul și punctele de alertă.
 class SessionChart extends StatelessWidget {
-  const SessionChart({super.key, required this.values, required this.alertPositions, required this.threshold});
+  const SessionChart({super.key, required this.values, required this.times, required this.alertPositions, required this.threshold});
 
-  /// Indicele pe secunde.
   final List<double> values;
+
+  /// Cât a trecut de la început, la fiecare valoare: una pe secundă sau, la o sesiune de pe alt telefon, una pe minut.
+  final List<Duration> times;
 
   /// Poziția alertelor, ca fracție 0–1 din durată.
   final List<double> alertPositions;
@@ -222,13 +231,17 @@ class SessionChart extends StatelessWidget {
     // Cel mult câte o valoare la doi pixeli are rost să fie aleasă cu degetul.
     final step = (values.length / 150).ceil().clamp(1, 1 << 30);
     return ChartTouch(
-      semanticsLabel: tr('Indicele de tremor pe durata sesiunii, cu {0} alerte', [alertPositions.length]),
+      semanticsLabel: '${tr(S.indexOverTime)}, ${alertCount(alertPositions.length)}',
       height: 130,
       color: AppColors.healthRed,
       painter: painter,
       points: (size) => [
         for (var i = 0; i < values.length; i += step)
-          ChartPoint(painter.point(i, size), '${values[i].round()}', '${i ~/ 60}:${'${i % 60}'.padLeft(2, '0')}'),
+          ChartPoint(
+            painter.point(i, size),
+            '${values[i].round()}',
+            '${times[i].inMinutes}:${'${times[i].inSeconds % 60}'.padLeft(2, '0')}',
+          ),
       ],
     );
   }
@@ -257,10 +270,14 @@ class _SessionPainter extends CustomPainter {
         ..color = AppColors.borderStrong
         ..strokeWidth = 0.8,
     );
-    if (values.length >= 2) {
+    if (values.isNotEmpty) {
       // Cel mult ~200 de puncte, ca graficul să rămână lizibil și pentru sesiuni lungi.
       final step = (values.length / 200).ceil();
-      final pts = <Offset>[for (var i = 0; i < values.length; i += step) point(i, size)];
+      final pts = <Offset>[
+        for (var i = 0; i < values.length; i += step) point(i, size),
+        // O singură medie ține cât toată sesiunea.
+        if (values.length == 1) Offset(size.width, _y(values.single, size)),
+      ];
       final line = Path()..addPolygon(pts, false);
       final area = Path.from(line)
         ..lineTo(pts.last.dx, bottom)

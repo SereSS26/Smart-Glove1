@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 import '../l10n/messages.dart';
 import '../auth/supabase_auth.dart';
 import '../core/backend.dart';
+import '../core/contract.dart';
 import '../core/format.dart';
 import '../data/sync/remote_store.dart';
 import '../data/sync/sync_service.dart';
@@ -44,27 +45,31 @@ class SyncStatus {
   }
 }
 
-/// Urcă datele pacientului pe server: la deschidere, la revenirea în aplicație,
-/// la 5 secunde după o sesiune sau o schimbare de medicamente, și la cerere.
+/// Serverul contului; null când aplicația n-are server (de exemplu în teste).
+final remoteStoreProvider = Provider<RemoteStore?>((_) => Backend.enabled ? SupabaseRemoteStore(Supabase.instance.client) : null);
+
+/// Ține datele pacientului la fel pe telefon și în cont. La deschidere, la revenirea în aplicație și la cerere: urcă ce e
+/// nou aici și aduce ce lipsește. La 5 secunde după o sesiune sau o schimbare de medicamente: doar urcă.
 class SyncController extends Notifier<SyncStatus> {
   Timer? _debounce;
-  int? _sentThreshold;
   int _generation = 0;
   bool _resyncQueued = false;
+
+  /// La următoarea sincronizare se aduc și datele din cont.
+  bool _bring = true;
 
   @override
   SyncStatus build() {
     final user = ref.watch(authProvider);
     // O operație începută în alt cont nu actualizează starea contului nou.
     _generation++;
-    _sentThreshold = null;
     _resyncQueued = false;
     _debounce?.cancel();
     ref.onDispose(() {
       _generation++;
       _debounce?.cancel();
     });
-    if (!Backend.enabled || user == null || !user.isPatient || user.isDemo) return const SyncStatus();
+    if (ref.watch(remoteStoreProvider) == null || user == null || !user.isPatient || user.isDemo) return const SyncStatus();
     ref.listen(historyProvider, (_, _) => schedule());
     ref.listen(medsVersionProvider, (_, _) => schedule());
     ref.listen(motorStateProvider, (_, _) => schedule());
@@ -76,37 +81,67 @@ class SyncController extends Notifier<SyncStatus> {
   void schedule([Duration after = const Duration(seconds: 5)]) {
     if (!state.enabled) return;
     _debounce?.cancel();
-    _debounce = Timer(after, syncNow);
+    _debounce = Timer(after, _sync);
   }
 
-  Future<void> syncNow() async {
-    final user = ref.read(authProvider);
-    if (!state.enabled || user == null) return;
+  Future<void> syncNow() {
+    _bring = true;
+    return _sync();
+  }
+
+  Future<void> _sync() async {
+    final user = ref.read(authProvider), remote = ref.read(remoteStoreProvider);
+    if (!state.enabled || user == null || remote == null) return;
     if (state.running) {
       _resyncQueued = true;
       return;
     }
-    final generation = _generation;
-    _resyncQueued = false;
+    final generation = _generation, bring = _bring;
+    bool left() => generation != _generation || !ref.mounted;
+    _resyncQueued = _bring = false;
     state = state.copyWith(running: true);
-    final service = SyncService(ref.read(databaseProvider).raw, SupabaseRemoteStore(Supabase.instance.client), userId: user.id);
+    final service = SyncService(ref.read(databaseProvider).raw, remote, userId: user.id);
     try {
-      final threshold = ref.read(settingsProvider).alertThreshold;
-      await service.push(threshold: threshold == _sentThreshold ? null : threshold);
+      final sent = await service.push();
+      if (left()) return;
+      await _syncThreshold(service, left);
+      final added = bring ? await service.pull(stop: left) : 0;
       final pending = await service.pending();
-      if (generation != _generation || !ref.mounted) return;
-      _sentThreshold = threshold;
+      if (left()) return;
+      if (sent.medicationsHere + added > 0) _showNew();
       state = state.copyWith(running: false, lastSync: DateTime.now(), pending: pending, clearError: true);
       if (_resyncQueued) {
         _resyncQueued = false;
         schedule(const Duration(seconds: 1));
       }
     } catch (e) {
-      if (generation != _generation || !ref.mounted) return;
+      if (left()) return;
       final pending = await service.pending();
-      if (generation != _generation || !ref.mounted) return;
+      if (left()) return;
+      if (bring) {
+        // O parte a ajuns deja pe telefon; restul vine data viitoare.
+        _bring = true;
+        _showNew();
+      }
       state = state.copyWith(running: false, pending: pending, error: authMessage(e));
     }
+  }
+
+  Future<void> _syncThreshold(SyncService service, bool Function() left) async {
+    final here = ref.read(settingsProvider).alertThreshold;
+    final value = await service.syncThreshold(here);
+    // Schimbat de om chiar acum: urcă la sincronizarea următoare.
+    if (left() || value == here || ref.read(settingsProvider).alertThreshold != here) return;
+    ref.read(settingsProvider.notifier).update((s) => s.copyWith(alertThreshold: value));
+    await ref.read(gloveSourceProvider).send(ControlCommand.alertThreshold, value);
+  }
+
+  /// Ce a venit din cont apare pe ecrane și sună la orele lui.
+  void _showNew() {
+    ref.invalidate(historyProvider);
+    unawaited(ref.read(motorStateProvider.notifier).reload());
+    final reminders = ref.read(remindersActionsProvider)..refresh();
+    unawaited(reminders.reschedule());
   }
 }
 

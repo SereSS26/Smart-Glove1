@@ -19,6 +19,8 @@ import 'package:manusa_app/features/assistant/assistant_widgets.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:manusa_app/l10n/language_picker.dart';
 import 'package:manusa_app/l10n/messages.dart';
+import 'package:manusa_app/services/period_days.dart';
+import 'package:manusa_app/services/tapping.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,6 +41,29 @@ void main() {
         expect(slots(entry.value), slots(entry.key), reason: '$code / ${entry.key}');
       }
     }
+  });
+
+  test('în română, de la 20 în sus numărul cere „de”; unul singur se scrie la singular', () async {
+    String days(Object? n) => tr('{0} zile', [n]);
+    expect(
+      [
+        for (final n in [2, 19, 20, 27, 100, 101, 119, 120]) days(n),
+      ],
+      [
+        '2 zile', '19 zile', '20 de zile', '27 de zile', '100 de zile', '101 zile', '119 zile', '120 de zile', //
+      ],
+    );
+    expect(tr('{0} bucăți', ['27,5']), '27,5 bucăți');
+    expect(tr('{0}, {1} ani', ['Ion', 68]), 'Ion, 68 de ani');
+    expect(tr('Luate: {0} din {1}', [20, 30]), 'Luate: 20 din 30');
+    expect([tapCount(1), tapCount(7), tapCount(58)], ['o atingere', '7 atingeri', '58 de atingeri']);
+    expect([moreAlerts(1), moreAlerts(3)], ['și încă o sesiune cu alerte', 'și încă 3 sesiuni cu alerte']);
+    addTearDown(() => UiMessages.load('ro'));
+    await UiMessages.load('en');
+    expect(days(27), '27 days');
+    await UiMessages.load('hu');
+    final two = Medication(name: 'Madopar', dose: 2, createdAt: DateTime(2026));
+    expect(two.doseLong, '2 tabletta', reason: 'în maghiară, după număr stă singularul');
   });
 
   test('fiecare text din cod are traducere în toate limbile', () {

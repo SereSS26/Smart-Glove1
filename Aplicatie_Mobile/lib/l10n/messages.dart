@@ -57,13 +57,26 @@ abstract final class UiMessages {
 /// Pune punctul la capătul unei propoziții; în chineză și japoneză, pe al lor.
 String sentence(String text) => '$text${const {'zh', 'ja'}.contains(UiMessages.language) ? '。' : '.'}';
 
-final _argument = RegExp(r'\{(\d+)\}');
+/// Un argument și, în textele românești, cuvântul pe care îl numără.
+final _argument = RegExp(
+  r'\{(\d+)\}( (?:zile|ani|ore|secunde|ori|atingeri|teste|sesiuni|alerte|episoade|doze|medicamente|produse|puncte|bucăți|cutii|elemente)'
+  r'(?![a-zăâîșț]))?',
+);
 
 String tr(String message, [List<Object?> args = const []]) {
   final template = UiMessages._catalog[message] ?? message;
   if (args.isEmpty) return template;
-  return template.replaceAllMapped(_argument, (match) => '${args[int.parse(match[1]!)]}');
+  return template.replaceAllMapped(_argument, (match) {
+    final value = '${args[int.parse(match[1]!)]}', counted = match[2] ?? '';
+    return '$value${counted.isNotEmpty && _takesDe(value) ? ' de' : ''}$counted';
+  });
 }
+
+/// În română, de la 20 în sus numărul cere „de”: „19 zile”, „20 de zile”, „101 zile”.
+bool _takesDe(String number) => switch (int.tryParse(number)) {
+  final n? => n >= 20 && (n % 100 == 0 || n % 100 >= 20),
+  null => false,
+};
 
 /// Un nume cu litere latine (o persoană, un medicament) urmat de un număr. În arabă, semnul invizibil de la capăt
 /// ține numărul lângă cuvântul de după el; altfel „1 comprimat” s-ar rupe de o parte și de alta a numelui.

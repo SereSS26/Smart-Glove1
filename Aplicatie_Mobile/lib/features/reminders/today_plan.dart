@@ -8,6 +8,7 @@ import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/glove_source.dart';
 import '../../core/leave_guard.dart';
+import '../../core/tap_pause.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -70,18 +71,38 @@ class TodayPlan extends ConsumerWidget {
     final actions = ref.read(remindersActionsProvider);
 
     Future<void> snooze(PlanEntry e) async {
-      await actions.snooze(e.med!, e.at);
-      showMessage(tr('Îți amintim din nou peste 10 minute.'));
+      final rings = ref.read(notificationsProvider).ready;
+      final until = await actions.snooze(e.med!, e.at);
+      showMessage(
+        rings
+            ? tr('Îți amintim din nou peste 10 minute.')
+            // În browser nu sună nimic: se spune doar ce s-a notat.
+            : tr('Am notat: {0}.', [
+                '${latin(e.med!.title)}, ${tr('amânat până la {0}', [Fmt.time(until)])}',
+              ]),
+      );
     }
 
-    Future<void> undo(PlanEntry e) async {
-      final ok = await confirmDialog(
-        context,
-        title: tr('Anulezi bifa?'),
-        body: tr('{0} de la {1} redevine nebifat, iar doza se pune înapoi în stoc.', [e.med!.title, e.time]),
-        confirmLabel: tr('Da, anulează'),
-        cancelLabel: tr('Nu'),
+    Future<void> skip(PlanEntry e) async {
+      await actions.skip(e.med!, e.at);
+      showMessage(
+        tr('Am notat: {0}.', ['${latin(e.med!.title)}, ${tr('sărit')}']),
+        actionLabel: tr('Anulează'),
+        onAction: () => actions.undo(e.med!, e.at),
       );
+    }
+
+    /// La o doză luată se întreabă, pentru că se schimbă și stocul; una sărită redevine nebifată imediat.
+    Future<void> undo(PlanEntry e) async {
+      final ok =
+          e.status == PlanStatus.skipped ||
+          await confirmDialog(
+            context,
+            title: tr('Anulezi bifa?'),
+            body: tr('{0} de la {1} redevine nebifat, iar doza se pune înapoi în stoc.', [e.med!.title, e.time]),
+            confirmLabel: tr('Da, anulează'),
+            cancelLabel: tr('Nu'),
+          );
       if (ok) await actions.undo(e.med!, e.at);
     }
 
@@ -108,7 +129,7 @@ class TodayPlan extends ConsumerWidget {
                     entry: e,
                     onTaken: () => takeDose(ref, e),
                     onSnooze: () => snooze(e),
-                    onSkip: () => actions.skip(e.med!, e.at),
+                    onSkip: () => skip(e),
                     onUndo: () => undo(e),
                     onTest: startTest,
                   ),
@@ -247,10 +268,10 @@ class _PlanRow extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (m != null && e.status == PlanStatus.done)
+        if (m != null && e.finished)
           Semantics(
             hint: tr('apasă ca să anulezi bifa'),
-            child: InkWell(onTap: onUndo, child: row),
+            child: Pressable(onTap: onUndo, child: row),
           )
         else
           row,
@@ -263,12 +284,12 @@ class _PlanRow extends StatelessWidget {
                     runSpacing: 4,
                     children: [
                       OutlinedButton(
-                        onPressed: onTaken,
+                        onPressed: steady(context, onTaken),
                         style: OutlinedButton.styleFrom(minimumSize: const Size(48, 48)),
                         child: Text(tr('Am luat totuși')),
                       ),
                       TextButton(
-                        onPressed: onSkip,
+                        onPressed: steady(context, onSkip),
                         style: TextButton.styleFrom(minimumSize: const Size(48, 48)),
                         child: Text(tr('Sar peste')),
                       ),
@@ -280,7 +301,7 @@ class _PlanRow extends StatelessWidget {
                       GradientButton(label: tr('Am luat'), icon: Symbols.check_rounded, height: 56, onPressed: onTaken),
                       if (e.status == PlanStatus.due)
                         TextButton(
-                          onPressed: onSnooze,
+                          onPressed: steady(context, onSnooze),
                           style: TextButton.styleFrom(minimumSize: const Size.fromHeight(48)),
                           child: Text(tr('Amână 10 min')),
                         ),
@@ -400,8 +421,8 @@ class MotorStateCard extends ConsumerWidget {
                           color: selected ? opt.$3 : AppColors.fill,
                           shape: smooth(18, side: selected ? BorderSide(color: motorStateColor(opt.$1), width: 2) : BorderSide.none),
                           clipBehavior: Clip.antiAlias,
-                          child: InkWell(
-                            onTap: () => log(opt.$1),
+                          child: Pressable(
+                            onTap: steady(context, () => log(opt.$1)),
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minHeight: 74),
                               child: Padding(

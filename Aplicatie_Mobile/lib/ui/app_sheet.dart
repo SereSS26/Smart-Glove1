@@ -11,7 +11,7 @@ import 'gradient_button.dart';
 
 /// Deschide o foaie de jos. Se închide din butonul ei rotund, trasă în jos sau atingând în afara ei.
 Future<T?> showAppSheet<T>(BuildContext context, WidgetBuilder builder) =>
-    showModalBottomSheet<T>(context: context, useSafeArea: true, isScrollControlled: true, builder: builder);
+    showModalBottomSheet<T>(context: context, useSafeArea: true, isScrollControlled: true, barrierLabel: tr('Închide'), builder: builder);
 
 /// Conținutul unei foi de jos: titlul și butonul de închidere rămân pe loc, iar restul se derulează până la marginea ecranului.
 class AppSheet extends StatelessWidget {

@@ -5,8 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../../core/format.dart';
-import '../../core/glove_source.dart';
-import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../data/db/models.dart';
 import '../../l10n/messages.dart';
@@ -83,7 +81,7 @@ class TappingPage extends ConsumerWidget {
     final results = ref.watch(recentTestsProvider).value?.tapping;
     if (results == null) return const SkeletonCard(lines: 5);
     final last = results.firstOrNull, usual = earlierAverage(results);
-    final connected = ref.watch(connectionProvider) == GloveConnection.connected;
+    final test = ref.watch(tappingTestProvider);
     final change = last == null || usual == null || usual == 0 ? null : ((last.value - usual) / usual * 100).round();
     final best = results.isEmpty ? null : results.map((r) => r.value).reduce(math.max);
     return _TestPage(
@@ -126,8 +124,8 @@ class TappingPage extends ConsumerWidget {
           if (last.metrics['taps'] case final taps?) Metric(title: tr('Atingeri'), color: AppColors.healthTealFg, value: '$taps'),
         ],
       ],
-      action: connected ? tr('Fă testul cu mănușa') : tr('Fă testul pe ecran'),
-      onAction: () => _open(context, TestRunnerScreen(tests: [connected ? TestKind.tappingGlove : TestKind.tappingScreen])),
+      action: test.needsGlove ? tr('Fă testul cu mănușa') : tr('Fă testul pe ecran'),
+      onAction: () => _open(context, TestRunnerScreen(tests: [test])),
       aboutTitle: tr('Despre tapping'),
       about: tr(
         'Cât de repede se ating degetele arată cât de ușor se mișcă mâna. Mai multe atingeri pe secundă înseamnă, de obicei, o mișcare mai ușoară.',

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:material_symbols_icons/symbols.dart';
 
 import '../core/fit_words.dart';
+import '../core/tap_pause.dart';
 import '../core/theme.dart';
 import '../l10n/messages.dart';
 
@@ -63,10 +64,15 @@ class _SearchFieldState extends State<SearchField> {
               child: Icon(Symbols.search_rounded, size: 24, color: AppColors.text),
             ),
             suffixIcon: _text.text.isNotEmpty
-                ? button(Symbols.cancel_rounded, tr('Șterge textul'), () {
-                    _text.clear();
-                    _changed();
-                  })
+                // În locul lui apare microfonul: a doua atingere a unei mâini care tremură nu-l pornește.
+                ? button(
+                    Symbols.cancel_rounded,
+                    tr('Șterge textul'),
+                    steady(context, () {
+                      _text.clear();
+                      _changed();
+                    })!,
+                  )
                 : widget.onMicrophone == null
                 ? null
                 : button(Symbols.mic_rounded, tr('Vorbește cu asistentul'), widget.onMicrophone!),

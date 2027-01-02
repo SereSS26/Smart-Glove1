@@ -6,16 +6,29 @@ import 'package:flutter_reactive_ble/flutter_reactive_ble.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
+import 'package:manusa_app/core/glove_source.dart';
 import 'package:manusa_app/core/live_packet.dart';
+import 'package:manusa_app/core/tests.dart';
+import 'package:manusa_app/core/widgets.dart';
+import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/emergency_contact.dart';
+import 'package:manusa_app/data/medication_repository.dart';
+import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/data/safety_event.dart';
 import 'package:manusa_app/data/simulated_glove.dart';
 import 'package:manusa_app/features/calibrate/calibrate_screen.dart';
 import 'package:manusa_app/features/connect/connect_screen.dart';
+import 'package:manusa_app/features/reminders/reminders_screen.dart';
+import 'package:manusa_app/features/report_preview_screen.dart';
 import 'package:manusa_app/features/settings/emergency_contact_screen.dart';
+import 'package:manusa_app/features/tests/test_picker_screen.dart';
+import 'package:manusa_app/features/tests/test_runner_screen.dart';
 import 'package:manusa_app/services/phone_settings.dart';
+import 'package:manusa_app/services/report_service.dart';
 import 'package:manusa_app/state/providers.dart';
+import 'package:manusa_app/state/reminder_providers.dart';
 import 'package:manusa_app/ui/ui.dart';
+import 'package:printing/printing.dart';
 
 import 'helpers.dart';
 
@@ -26,6 +39,25 @@ class _StubbornGlove extends SimulatedGlove {
 
   @override
   Future<bool> send(ControlCommand command, [int value = 0]) async => !deaf;
+}
+
+/// Ora 12, într-o zi anume.
+class _Noon extends Clock {
+  @override
+  DateTime build() => DateTime(2026, 11, 21, 12);
+}
+
+class _Report implements PrintableReport {
+  @override
+  String get title => 'Raport';
+  @override
+  String get subtitle => 'Ion Popescu · 16 – 22 noiembrie';
+  @override
+  bool get hasCsv => true;
+  @override
+  Future<Uint8List> build() async => Uint8List(0);
+  @override
+  Future<void> share({required bool pdf}) async {}
 }
 
 void main() {
@@ -79,6 +111,108 @@ void main() {
     expect(container(tester).read(settingsProvider).onboardingDone, isTrue);
   });
 
+  testWidgets('o doză sărită din greșeală se pune la loc; în browser, amânarea nu promite o notificare', (tester) async {
+    final db = (await tester.runAsync(openTestDatabase))!;
+    await tester.runAsync(
+      () =>
+          MedicationRepository(db.raw)
+              .save(Medication(name: 'Madopar', strength: '250 mg', times: const ['09:00', '12:00'], createdAt: DateTime(2026, 11, 1))),
+    );
+    await pumpApp(tester, database: db, prefs: {'authUserId': 'p-ion'}, overrides: [clockProvider.overrideWith(() => _Noon())]);
+    await open(tester, const RemindersScreen());
+    Future<void> skip() async {
+      await tapText(tester, 'Sar peste');
+      expect(find.text('sărit'), findsOneWidget);
+      expect(find.text('Am notat: Madopar 250 mg, sărit.'), findsOneWidget);
+    }
+
+    await skip();
+    await tester.tap(find.text('Anulează'));
+    await settle(tester);
+    expect(find.text('nebifat'), findsOneWidget);
+    await skip();
+    await tester.pump(const Duration(seconds: 6)); // Mesajul a dispărut: se atinge chiar rândul.
+    await tapText(tester, 'sărit');
+    expect(find.text('nebifat'), findsOneWidget);
+
+    await tapText(tester, 'Amână 10 min');
+    expect(find.textContaining('Am notat: Madopar 250 mg, amânat până la'), findsOneWidget);
+  });
+
+  testWidgets('cu mănușa simulată, contul adevărat primește tapping-ul pe ecran; exemplul, pe cel cu mănușa', (tester) async {
+    for (final (prefs, auth, kind) in [
+      (const <String, Object>{}, FakeAuth(current: FakeAuth.patient), TestKind.tappingScreen),
+      (const {'authUserId': 'p-ion'}, null, TestKind.tappingGlove),
+    ]) {
+      await pumpApp(tester, prefs: prefs, auth: auth, database: await tester.runAsync(openTestDatabase));
+      final app = container(tester);
+      expect(app.read(connectionProvider), GloveConnection.connected);
+      expect(app.read(tappingTestProvider), kind);
+    }
+  });
+
+  testWidgets('tapping-ul pe ecran, într-un cont adevărat fără mănușă, e o măsurătoare adevărată și intră în raport', (tester) async {
+    final db = (await tester.runAsync(openTestDatabase))!;
+    await pumpApp(
+      tester,
+      database: db,
+      auth: FakeAuth(current: FakeAuth.patient),
+    );
+    expect(container(tester).read(settingsProvider).demoMode, isTrue, reason: 'în browser, mănușa e simulată');
+    await open(tester, const TestRunnerScreen(tests: [TestKind.tappingScreen]));
+    await tapText(tester, 'Încep');
+    await tester.pump(const Duration(seconds: 4));
+    for (var i = 0; i < 10; i++) {
+      await tester.tap(find.bySemanticsLabel(i.isEven ? 'Cercul din stânga' : 'Cercul din dreapta'));
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+    await tester.pump(const Duration(seconds: 20));
+    await settle(tester);
+    await tapText(tester, 'Vezi rezultatul');
+    await tapText(tester, 'Salvează');
+
+    final session = (await tester.runAsync(() => db.sessions(simulated: false)))!.single;
+    expect((session.test, session.simulated), (TestKind.tappingScreen, false));
+    expect(
+      (await tester.runAsync(() => db.samples(session.id)))!,
+      isEmpty,
+      reason: 'datele mănușii simulate nu intră într-un test adevărat',
+    );
+    expect((session.avgIndex, session.avgFrequency), (0, null));
+    expect(find.textContaining('mod demonstrativ'), findsNothing);
+    final record = (await tester.runAsync(
+      () => localRecord(
+        db,
+        patient: ClinicPatient(id: FakeAuth.patient.id, name: 'Ana', age: 0, diagnosis: ''),
+        from: DateTime.now().subtract(const Duration(days: 1)),
+        to: DateTime.now().add(const Duration(days: 1)),
+        simulated: true,
+      ),
+    ))!;
+    expect((record.tapping.length, record.samples.length), (1, 0), reason: 'medicul vede testul, nu un tremor inventat');
+    expect(record.simulated, isFalse);
+  });
+
+  testWidgets('pagina PDF lasă loc documentului și cu telefonul culcat, și cu text foarte mare', (tester) async {
+    await pumpApp(tester, prefs: {'authUserId': 'p-ion'});
+    await open(tester, ReportPreviewScreen(report: _Report()));
+    for (final (size, text) in [
+      (const Size(402, 874), 1.0),
+      (const Size(874, 402), 1.0),
+      (const Size(320, 568), 2.0),
+      (const Size(568, 320), 2.0),
+    ]) {
+      setPhone(tester, size: size, textScale: text);
+      await settle(tester);
+      expect(tester.takeException(), isNull, reason: '$size');
+      expect(tester.getSize(find.byType(PdfPreview)).height, greaterThan(size.height * 0.5), reason: '$size');
+      final send = find.widgetWithText(OutlineBigButton, 'Trimite datele ca CSV');
+      await tester.ensureVisible(send);
+      await settle(tester, times: 3);
+      expect(send.hitTestable(), findsOneWidget, reason: '$size');
+    }
+  });
+
   testWidgets('legarea mănușii: caută, alege din listă, acceptă asocierea, primește date', (tester) async {
     final ble = FakeBle();
     await pumpApp(
@@ -116,6 +250,22 @@ void main() {
     }
     expect(find.text('Mănușa e conectată'), findsOneWidget);
     expect(container(tester).read(settingsProvider).lastDeviceId, 'G1');
+  });
+
+  testWidgets('mesajul „Conectează” duce la conectare și după ce pagina cu testele s-a închis', (tester) async {
+    await pumpApp(
+      tester,
+      prefs: {'source': 'ble', 'authUserId': 'p-ion'},
+      overrides: [bleProvider.overrideWithValue(FakeBle()), phoneSettingsProvider.overrideWithValue(const FakePhone(Access.granted))],
+    );
+    await open(tester, const TestPickerScreen());
+    await tapText(tester, 'Tremor în repaus');
+    await back(tester);
+    expect(find.byType(TestPickerScreen), findsNothing);
+    await tester.tap(find.widgetWithText(SnackBarAction, 'Conectează'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ConnectScreen), findsOneWidget);
   });
 
   testWidgets('permisiunea refuzată explică ce lipsește și duce la setări', (tester) async {

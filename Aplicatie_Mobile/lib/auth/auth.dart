@@ -234,7 +234,7 @@ class DemoSession {
     name: 'Ion Popescu',
     email: '',
     role: UserRole.patient,
-    details: '68 ani · Parkinson',
+    details: '68 de ani · Parkinson',
     code: 'K7P-3QX',
     isDemo: true,
   );

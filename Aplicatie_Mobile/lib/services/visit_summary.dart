@@ -61,14 +61,13 @@ class VisitSummary {
   final List<SessionRecord> alerts;
   final List<SafetyEvent> impacts;
 
-  int get days => dayOf(now).difference(since).inHours ~/ 24 + 1;
+  int get days => daysBetween(since, now) + 1;
   int get missedTotal => missed.fold(0, (sum, m) => sum + m.missed);
   int? get adherence => doses == 0 ? null : (100 * (doses - missedTotal) / doses).round();
 
   /// De unde trebuie citite datele: perioada de dinaintea ultimei vizite, la fel de lungă.
   static DateTime loadFrom(DateTime since, DateTime now) {
-    final days = dayOf(now).difference(dayOf(since)).inHours ~/ 24 + 1;
-    return DateTime(since.year, since.month, since.day - days);
+    return DateTime(since.year, since.month, since.day - daysBetween(since, now) - 1);
   }
 
   static VisitSummary of(PatientRecord record, {required DateTime since, required DateTime now}) {
@@ -113,7 +112,11 @@ class VisitSummary {
           if (doses.where((d) => d.med.id == m.id).toList() case final own when own.any((d) => !d.taken))
             (med: m, missed: own.where((d) => !d.taken).length, scheduled: own.length, often: _often(own.where((d) => !d.taken))),
       ],
-      added: record.meds.where((m) => recent(m.createdAt)).toList(),
+      // Cele cu doze notate înainte de vizită erau deja în listă: doar li s-au schimbat orele.
+      added: [
+        for (final m in record.meds)
+          if (recent(m.createdAt) && !record.intakes.any((i) => i.medId == m.id && i.scheduledAt.isBefore(start))) m,
+      ],
       curve: DoseCurve.of(samples: record.samples, intakes: record.intakes, now: now),
       motor: MotorStateSummary.of(record.motorStates, from: start, to: now),
       alerts: alertEpisodes(record.sessions.where((s) => recent(s.startedAt)).toList()),

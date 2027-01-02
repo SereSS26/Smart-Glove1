@@ -119,11 +119,13 @@ class RemindersActions {
     if (!service.ready) return; // fără notificări (ex. în teste) nu e nimic de programat
     try {
       final repo = _repo;
+      final now = DateTime.now();
       final notes = plannedNotes(
         meds: await repo.medications(),
         reminders: await repo.reminders(),
         prefs: _ref.read(reminderPrefsProvider),
-        now: DateTime.now(),
+        now: now,
+        today: await repo.intakesBetween(dayOf(now), DateTime(now.year, now.month, now.day + 1)),
       );
       await service.reschedule(notes);
       _ref.read(reminderScheduleErrorProvider.notifier).set(null);
@@ -153,7 +155,8 @@ class RemindersActions {
     await _after();
   }
 
-  Future<void> snooze(Medication m, DateTime scheduledAt) async {
+  /// Întoarce ora până la care s-a amânat.
+  Future<DateTime> snooze(Medication m, DateTime scheduledAt) async {
     final until = DateTime.now().add(const Duration(minutes: 10));
     await _repo.snooze(m.id!, scheduledAt, until);
     final title = tr('E ora pentru {0}', [m.title]);
@@ -166,6 +169,7 @@ class RemindersActions {
       'body': body,
     });
     _changed();
+    return until;
   }
 
   Future<void> skip(Medication m, DateTime scheduledAt) async {

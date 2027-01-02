@@ -87,19 +87,11 @@ List<DaySummary> summarizeDays(PatientRecord r, {required DateTime from, require
     }
   }
 
-  final taken = {
-    for (final i in r.intakes)
-      if (i.status == IntakeStatus.taken) (i.medId, i.scheduledAt.millisecondsSinceEpoch),
-  };
-  for (final day in days.values) {
-    for (final m in r.meds.where((m) => m.active)) {
-      for (final t in m.times) {
-        final at = atTime(day.day, t);
-        if (at.isBefore(m.createdAt) || at.isAfter(now)) continue;
-        day.dosesDue++;
-        if (taken.contains((m.id, at.millisecondsSinceEpoch))) day.dosesTaken++;
-      }
-    }
+  for (final dose in pastDoses(meds: r.meds, intakes: r.intakes, from: dayOf(from), to: to, now: now)) {
+    final day = days[_key(dose.at)];
+    if (day == null) continue;
+    day.dosesDue++;
+    if (dose.taken) day.dosesTaken++;
   }
 
   void average(List<TestPoint> points, void Function(DaySummary day, double value) set) {
@@ -123,6 +115,9 @@ int _key(DateTime t) => t.year * 10000 + t.month * 100 + t.day;
 /// Sesiunile cu alerte, cele mai noi primele: episoadele care merită discutate la consultație.
 List<SessionRecord> alertEpisodes(List<SessionRecord> sessions) =>
     sessions.where((s) => s.alertCount > 0).toList()..sort((a, b) => b.startedAt.compareTo(a.startedAt));
+
+/// „și încă 3 sesiuni cu alerte”, sub lista celor arătate.
+String moreAlerts(int sessions) => sessions == 1 ? tr('și încă o sesiune cu alerte') : tr('și încă {0} sesiuni cu alerte', [sessions]);
 
 /// „Azi, 20:35: tremor peste prag de 2 ori, vârf 68”, la fel pe ecran și pe hârtie.
 String alertText(SessionRecord s, {required DateTime now}) {

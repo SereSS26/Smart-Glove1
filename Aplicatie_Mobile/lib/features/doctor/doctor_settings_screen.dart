@@ -82,7 +82,7 @@ class DoctorSettingsScreen extends ConsumerWidget {
                   FitWords.text(tr('Perioada implicită'), style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 8),
                   AppSegmented<int>(
-                    options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
+                    options: [Choice(7, tr('7 zile')), Choice(30, tr('30 de zile')), Choice(90, tr('90 de zile'))],
                     selected: prefs.days,
                     onChanged: (v) => notifier.update((p) => p.copyWith(days: v)),
                   ),

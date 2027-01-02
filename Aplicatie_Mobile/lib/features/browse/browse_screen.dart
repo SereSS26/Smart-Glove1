@@ -9,6 +9,7 @@ import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/responsive.dart';
 import '../../core/strings.dart';
+import '../../core/tap_pause.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -55,6 +56,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   void _open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
 
   void _topic(SummaryTopic topic) {
+    pauseTaps(context);
     ref.read(summaryTopicProvider.notifier).open(topic);
     ref.read(patientTabProvider.notifier).go(Tabs.summary);
   }
@@ -98,7 +100,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
     (title: tr(S.about), icon: Symbols.info_rounded, color: AppColors.mutedDot, open: () => _open(const AboutScreen())),
   ];
 
-  void _sessions() => _open(const SessionsScreen(period: Period.month, offset: 0));
+  void _sessions() => _open(const SessionsScreen.all());
 
   Future<void> _logState() => showAppSheet<void>(context, (_) => AppSheet(title: tr('Starea ta'), children: const [MotorStateCard()]));
 
@@ -113,7 +115,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
         final side = AppBreakpoints.page(constraints.maxWidth, maxWidth: 860).left;
         final margin = math.max(side, math.max(safe.left, safe.right) + 12);
         final inset = EdgeInsets.symmetric(horizontal: margin);
-        final words = _plain(_query);
+        final words = Fmt.plain(_query);
         return PageMargin(
           value: margin,
           child: CustomScrollView(
@@ -134,9 +136,11 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: Semantics(
+                        container: true,
                         button: true,
                         label: tr(S.settingsTitle),
                         excludeSemantics: true,
+                        onTap: () => _open(const SettingsScreen()),
                         child: GlassCircleButton(
                           size: 42,
                           onTap: () => _open(const SettingsScreen()),
@@ -181,7 +185,7 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
   }
 
   List<Widget> _found(MessageLookup tr, String words, String typed) {
-    final found = [..._categories(tr), ..._others(tr)].where((place) => words.split(' ').every(_plain(place.title).contains)).toList();
+    final found = [..._categories(tr), ..._others(tr)].where((place) => words.split(' ').every(Fmt.plain(place.title).contains)).toList();
     if (found.isEmpty) {
       return [
         EmptyState(icon: Symbols.search_off_rounded, text: tr('Nu am găsit „{0}”.', [typed])),
@@ -224,17 +228,6 @@ class _BrowseScreenState extends ConsumerState<BrowseScreen> {
       ),
     ];
   }
-}
-
-/// Textul fără majuscule și fără semnele literelor: „mănușă” se găsește și scrisă „manusa”.
-String _plain(String text) {
-  const from = 'ăâîșşțţáàäçéèêëíïóôöőúùûüűñœæ', to = 'aaissttaaaceeeeiioooouuuuunoa';
-  final out = StringBuffer();
-  for (final c in text.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ').characters) {
-    final at = from.indexOf(c);
-    out.write(at < 0 ? c : to[at]);
-  }
-  return out.toString();
 }
 
 /// Ce se notează cel mai des, dintr-o atingere, cu data ultimei notări.
@@ -306,6 +299,7 @@ class _Pinned extends ConsumerWidget {
     final tr = translationsOf(context);
     final week = ref.watch(historyDataProvider((Period.week, 0))).value?.stats;
     final doses = (ref.watch(todayPlanProvider) ?? const <PlanEntry>[]).where((e) => e.isDose).toList();
+    final none = ref.watch(remindersDataProvider).value?.meds.isEmpty ?? true;
     final next = doses.where((e) => e.status == PlanStatus.due || e.status == PlanStatus.upcoming).firstOrNull;
     final mean = week?.mean?.round();
     return CardColumns(
@@ -317,9 +311,14 @@ class _Pinned extends ConsumerWidget {
           tint: Tint.tremor,
           when: tr('Săptămâna asta'),
           value: mean == null ? '—' : '$mean',
-          unit: mean == null ? tr(S.noData) : tr('din 100'),
+          unit: mean == null
+              ? tr(S.noData)
+              : ref.watch(gloveCountsProvider)
+              ? tr('din 100')
+              : '${tr('din 100')} · ${tr('simulat')}',
           drawing: MiniBars(values: [for (final bar in week?.bars ?? const <StatBar>[]) bar.value], color: AppColors.healthRed, height: 46),
           onTap: () {
+            pauseTaps(context);
             ref.read(historyViewProvider.notifier).show(Period.week);
             ref.read(patientTabProvider.notifier).go(Tabs.history);
           },
@@ -330,7 +329,7 @@ class _Pinned extends ConsumerWidget {
           tint: Tint.doses,
           when: next == null ? tr('Azi') : next.time,
           value: doses.isEmpty ? '—' : tr('{0} din {1}', [doses.where((e) => e.status == PlanStatus.done).length, doses.length]),
-          unit: doses.isEmpty ? tr('Niciun medicament încă.') : tr('luate azi'),
+          unit: doses.isNotEmpty ? tr('luate azi') : (none ? tr('Niciun medicament încă.') : tr('Gata pe azi')),
           drawing: doses.isEmpty ? null : DayRing(size: 54, parts: planColors(doses)),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const RemindersScreen())),
         ),

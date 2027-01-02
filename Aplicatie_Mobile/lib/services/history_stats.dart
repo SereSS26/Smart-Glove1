@@ -1,3 +1,5 @@
+import 'dart:math' show min;
+
 import '../l10n/messages.dart';
 import '../core/format.dart';
 import '../data/db/models.dart';
@@ -208,7 +210,8 @@ PeriodStats computeStats({
   final today = _day(now);
   switch (period) {
     case Period.day:
-      for (var h = 6; h <= 23; h++) {
+      // De la 6 dimineața; dacă s-a măsurat sau s-a luat o doză noaptea, de la ora aceea.
+      for (var h = [6, ...aggregate.byHour.keys, ...doseHours].reduce(min); h <= 23; h++) {
         bars.add(
           StatBar(
             h % 3 == 0 ? '$h' : '',

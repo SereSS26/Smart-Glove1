@@ -11,6 +11,7 @@ import '../../core/format.dart';
 import '../../core/live_packet.dart';
 import '../../core/responsive.dart';
 import '../../core/strings.dart';
+import '../../core/tap_pause.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
 import '../../services/history_stats.dart';
@@ -138,7 +139,7 @@ class _Now extends ConsumerWidget {
         if (noGlove)
           const _NoGlove()
         else ...[
-          _Conclusion(packet: live.stale ? null : live.packet, threshold: threshold),
+          _Conclusion(packet: live.stale ? null : live.packet, threshold: threshold, invented: !ref.watch(gloveCountsProvider)),
           const SizedBox(height: 18),
           // Valorile vechi rămân vizibile, dar estompate.
           Opacity(
@@ -168,6 +169,7 @@ class _Figures extends ConsumerWidget {
     final mean = week?.mean?.round(), before = week?.previousMean?.round(), over = week?.overThreshold?.round();
     final fingers = p?.fingers ?? List<int?>.filled(S.fingerNames.length, null);
     void openWeek() {
+      pauseTaps(context);
       ref.read(historyViewProvider.notifier).show(Period.week);
       ref.read(patientTabProvider.notifier).go(Tabs.history);
     }
@@ -261,9 +263,12 @@ class _NoGlove extends StatelessWidget {
 
 /// Concluzia: cât de puternic e tremorul, frecvența lui și dacă trece de pragul ales.
 class _Conclusion extends StatelessWidget {
-  const _Conclusion({required this.packet, required this.threshold});
+  const _Conclusion({required this.packet, required this.threshold, required this.invented});
   final LivePacket? packet;
   final int threshold;
+
+  /// Mănușa simulată într-un cont adevărat: nu e tremorul omului, și asta se vede.
+  final bool invented;
 
   @override
   Widget build(BuildContext context) {
@@ -282,7 +287,7 @@ class _Conclusion extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Headline(headline, detail: detail),
+        Headline(headline, detail: invented ? '${tr('Date simulate')} · $detail' : detail),
         if (p != null) ...[const SizedBox(height: 5), _ThresholdLine(over: p.tremorIndex > threshold, threshold: threshold)],
       ],
     );

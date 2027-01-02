@@ -7,17 +7,20 @@ import '../motor_state.dart';
 import '../safety_event.dart';
 import 'models.dart';
 
-/// Baza de date de pe telefon: baza principală a aplicației. Cu serverul pornit, sesiunile,
-/// testele și medicamentele urcă de aici în contul pacientului (vezi `data/sync/`).
+/// Baza de date de pe telefon: baza principală a aplicației. Cu serverul pornit, sesiunile, testele și medicamentele
+/// urcă de aici în contul pacientului și vin înapoi pe alt telefon (vezi `data/sync/`).
 class AppDatabase {
   AppDatabase._(this._db);
 
   final Database _db;
 
-  static const _version = 5;
+  static const _version = 6;
 
   /// Pacientul modului demonstrativ. Datele lui nu trec niciodată într-un cont adevărat.
   static const localPatient = 'p-ion';
+
+  /// „Până oricând”: ultima dată pe care o știe un browser. Scris ca deplasare pe biți ar fi 0 acolo, unde sunt doar 32.
+  static const _noEnd = 8640000000000000;
 
   /// Testele făcute cu telefonul sunt măsurători adevărate și cât timp mănușa e simulată, așa că apar și lângă datele ei.
   static final _phoneTests = "(${TestKind.phoneIds.map((id) => "'$id'").join(', ')})";
@@ -38,6 +41,7 @@ class AppDatabase {
           if (from < 3) await _upgradeTo3(db);
           if (from < 4) await _upgradeTo4(db);
           if (from < 5) await _upgradeTo5(db);
+          if (from < 6) await _upgradeTo6(db);
         },
         onCreate: (db, _) async {
           await db.execute('''
@@ -73,6 +77,7 @@ class AppDatabase {
           await _upgradeTo3(db);
           await _upgradeTo4(db);
           await _upgradeTo5(db);
+          await _upgradeTo6(db);
         },
       ),
     );
@@ -208,10 +213,21 @@ class AppDatabase {
       )''');
     await db.execute('CREATE INDEX safety_events_user ON safety_events(user_id, at)');
     await db.execute('CREATE INDEX sessions_user ON sessions(user_id, simulated, started_at)');
-    // Până acum, spirala și vocea unui cont adevărat erau marcate simulate dacă mănușa nu era conectată.
+    await _phoneTestsAreReal(db);
+  }
+
+  /// Testele făcute cu telefonul într-un cont adevărat erau marcate simulate dacă mănușa nu era conectată: spirala și vocea
+  /// până la versiunea 4, tapping-ul pe ecran până la versiunea 6.
+  static Future<void> _phoneTestsAreReal(Database db) async {
     const wrong = "SELECT id FROM sessions WHERE simulated = 1 AND kind = 'test' AND user_id <> '$localPatient'";
     final phoneSessions = 'SELECT session_id FROM test_results WHERE test IN $_phoneTests AND session_id IN ($wrong)';
     await db.execute('UPDATE test_results SET dirty = dirty + 1 WHERE session_id IN ($phoneSessions)');
+    // Ce trimitea între timp mănușa simulată nu e o măsurătoare și nu intră într-un test adevărat.
+    await db.execute(
+      'UPDATE sessions SET avg_index = 0, max_index = 0, avg_freq = NULL '
+      'WHERE id IN ($phoneSessions) AND id IN (SELECT session_id FROM samples)',
+    );
+    await db.execute('DELETE FROM samples WHERE session_id IN ($phoneSessions)');
     await db.execute('UPDATE sessions SET simulated = 0 WHERE id IN ($phoneSessions)');
   }
 
@@ -228,9 +244,23 @@ class AppDatabase {
     await db.execute('CREATE INDEX doctor_questions_user ON doctor_questions(user_id, created_at)');
   }
 
+  /// Versiunea 6: datele vin și înapoi din cont.
+  /// - `sessions.from_account`: înregistrată pe alt telefon, deci aici are doar mediile pe minut, câte un eșantion fiecare.
+  /// - `medications.uploaded`: a ajuns în cont cel puțin o dată; dacă nu mai e acolo, a fost șters de pe alt telefon.
+  /// - `sync_state`: când s-a adus ultima dată tot din cont și pragul de alertă știut și de telefon, și de server.
+  static Future<void> _upgradeTo6(Database db) async {
+    await _phoneTestsAreReal(db);
+    await db.execute('ALTER TABLE sessions ADD COLUMN from_account INTEGER NOT NULL DEFAULT 0');
+    await db.execute('ALTER TABLE medications ADD COLUMN uploaded INTEGER NOT NULL DEFAULT 0');
+    await db.execute('UPDATE medications SET uploaded = 1 WHERE dirty = 0');
+    await db.execute('CREATE TABLE sync_state (user_id TEXT PRIMARY KEY, pulled_at INTEGER, threshold INTEGER)');
+  }
+
   /// Șterge de pe telefon tot ce ține de un cont (după ștergerea contului sau la cerere).
   Future<void> deleteUserData(String userId) => _db.transaction((tx) async {
-    for (final table in ['sessions', 'medications', 'reminders', 'motor_states', 'safety_events', 'doctor_questions', 'sync_deletes']) {
+    for (final table in [
+      ...['sessions', 'medications', 'reminders', 'motor_states', 'safety_events', 'doctor_questions', 'sync_deletes', 'sync_state'],
+    ]) {
       await tx.delete(table, where: 'user_id = ?', whereArgs: [userId]);
     }
     // Declanșatoarele de mai sus notează ce s-a șters, ca să se șteargă și pe server; aici nu mai e cazul.
@@ -242,7 +272,7 @@ class AppDatabase {
     final rows = await _db.query(
       'motor_states',
       where: 'user_id = ? AND at >= ? AND at < ?',
-      whereArgs: [userId ?? this.userId, from?.millisecondsSinceEpoch ?? 0, to?.millisecondsSinceEpoch ?? (1 << 52)],
+      whereArgs: [userId ?? this.userId, from?.millisecondsSinceEpoch ?? 0, to?.millisecondsSinceEpoch ?? _noEnd],
       orderBy: 'at DESC',
       limit: limit,
     );
@@ -293,7 +323,7 @@ class AppDatabase {
     final rows = await _db.query(
       'safety_events',
       where: 'user_id = ? AND simulated = ? AND at >= ? AND at < ?',
-      whereArgs: [userId ?? this.userId, simulated ? 1 : 0, from?.millisecondsSinceEpoch ?? 0, to?.millisecondsSinceEpoch ?? (1 << 52)],
+      whereArgs: [userId ?? this.userId, simulated ? 1 : 0, from?.millisecondsSinceEpoch ?? 0, to?.millisecondsSinceEpoch ?? _noEnd],
       orderBy: 'at DESC',
     );
     return [
@@ -328,24 +358,44 @@ class AppDatabase {
 
   /// Rezultatele unui test în timp (cele mai noi primele), pentru comparații și grafice.
   /// [simulated] alege felul datelor de la mănușă; testele adevărate făcute cu telefonul vin oricum.
-  Future<List<TestResultRecord>> resultsOf(String test, {required bool simulated, int limit = 30, String? userId}) async {
+  Future<List<TestResultRecord>> resultsOf(
+    String test, {
+    required bool simulated,
+    int limit = 30,
+    String? userId,
+    DateTime? from,
+    DateTime? to,
+  }) async {
     final rows = await _db.rawQuery(
       '''SELECT r.* FROM test_results r JOIN sessions s ON s.id = r.session_id
          WHERE r.test = ? AND (s.simulated = ? OR (s.simulated = 0 AND r.test IN $_phoneTests)) AND s.user_id = ? AND s.ended_at IS NOT NULL
-         ORDER BY r.started_at DESC LIMIT ?''',
-      [test, simulated ? 1 : 0, userId ?? this.userId, limit],
+         AND r.started_at >= ? AND r.started_at < ? ORDER BY r.started_at DESC LIMIT ?''',
+      [test, simulated ? 1 : 0, userId ?? this.userId, from?.millisecondsSinceEpoch ?? 0, to?.millisecondsSinceEpoch ?? _noEnd, limit],
     );
     return rows.map(TestResultRecord.fromRow).toList();
   }
 
-  /// Eșantioanele unei perioade (pentru sumele pe zi, săptămână, lună).
+  /// Testele de tapping, cele mai noi primele. Cu mănușa și pe ecran se atinge altfel, deci cele două nu se amestecă:
+  /// rămâne felul de test făcut ultima dată.
+  Future<List<TestResultRecord>> tappingResults({required bool simulated, int limit = 30, DateTime? from, DateTime? to}) async {
+    final kinds = [
+      for (final kind in [TestKind.tappingGlove, TestKind.tappingScreen])
+        await resultsOf(kind.id, simulated: simulated, limit: limit, from: from, to: to),
+    ].where((results) => results.isNotEmpty).toList()..sort((a, b) => b.first.startedAt.compareTo(a.first.startedAt));
+    return kinds.firstOrNull ?? const [];
+  }
+
+  /// Eșantioanele unei perioade (pentru sumele pe zi, săptămână, lună), câte unul pe secundă: un minut adus din cont
+  /// cântărește cât secundele lui, ca media unei zile să fie aceeași pe orice telefon.
   Future<List<SampleRecord>> samplesBetween(DateTime from, DateTime to, {required bool simulated, String? userId}) async {
     final rows = await _db.rawQuery(
-      '''SELECT x.* FROM samples x JOIN sessions s ON s.id = x.session_id
+      '''SELECT x.*, CASE WHEN s.from_account = 1
+           THEN MAX(1, (MIN(s.ended_at, (x.t / 60000 + 1) * 60000) - x.t) / 1000) ELSE 1 END AS seconds
+         FROM samples x JOIN sessions s ON s.id = x.session_id
          WHERE s.simulated = ? AND s.user_id = ? AND s.ended_at IS NOT NULL AND x.t >= ? AND x.t < ? ORDER BY x.t''',
       [simulated ? 1 : 0, userId ?? this.userId, from.millisecondsSinceEpoch, to.millisecondsSinceEpoch],
     );
-    return rows.map(SampleRecord.fromRow).toList();
+    return [for (final r in rows) ...List.filled(r['seconds']! as int, SampleRecord.fromRow(r))];
   }
 
   Future<void> addSamples(int sessionId, List<SampleRecord> samples) async {
@@ -456,8 +506,22 @@ class AppDatabase {
 
   Future<void> deleteSession(int id) => _db.delete('sessions', where: 'id = ?', whereArgs: [id]);
 
-  /// Șterge sesiunile rămase deschise (de ex. aplicația a fost închisă în timpul înregistrării).
-  Future<void> deleteUnfinished() => _db.delete('sessions', where: 'ended_at IS NULL');
+  /// Înregistrările rămase deschise, când aplicația sau telefonul s-au închis în timpul lor: ce s-a măsurat se păstrează,
+  /// până la ultima secundă salvată. Cele fără nicio măsurătoare se șterg.
+  Future<void> closeUnfinished() async {
+    final open = await _db.rawQuery(
+      'SELECT s.id, MAX(x.t) AS last FROM sessions s LEFT JOIN samples x ON x.session_id = s.id WHERE s.ended_at IS NULL GROUP BY s.id',
+    );
+    for (final row in open) {
+      final id = row['id']! as int;
+      switch (row['last']) {
+        case final int last:
+          await finishSession(id, at: DateTime.fromMillisecondsSinceEpoch(last));
+        default:
+          await deleteSession(id);
+      }
+    }
+  }
 
   Future<void> close() => _db.close();
 }

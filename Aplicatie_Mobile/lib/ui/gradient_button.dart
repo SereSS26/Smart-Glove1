@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../core/fit_words.dart';
+import '../core/tap_pause.dart';
 import '../core/theme.dart';
 import '../services/feedback.dart';
 
@@ -43,7 +44,7 @@ class _GradientButtonState extends State<GradientButton> {
     if (_repeatGuard?.isActive ?? false) return;
     _repeatGuard = Timer(const Duration(milliseconds: 650), () {});
     Haptics.light();
-    widget.onPressed?.call();
+    steady(context, widget.onPressed)?.call();
   }
 
   @override

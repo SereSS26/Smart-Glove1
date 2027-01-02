@@ -45,13 +45,17 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
     _loadPrevious();
   }
 
+  /// Tapping-ul pe ecran e o măsurătoare adevărată și când mănușa e simulată.
+  late final _simulated = widget.tests.any((t) => t.needsGlove)
+      ? ref.read(settingsProvider).demoMode
+      : ref.read(phoneTestsSimulatedProvider);
+
   Future<void> _loadPrevious() async {
     final db = ref.read(databaseProvider);
-    final simulated = ref.read(settingsProvider).demoMode;
     final out = <TestKind, double>{};
     final avgs = <TestKind, double>{};
     for (final o in widget.outcomes) {
-      final r = await db.resultsOf(o.kind.id, simulated: simulated, limit: 7);
+      final r = await db.resultsOf(o.kind.id, simulated: _simulated, limit: 7);
       if (r.isNotEmpty) {
         out[o.kind] = r.first.value;
         avgs[o.kind] = r.map((e) => e.value).reduce((a, b) => a + b) / r.length;
@@ -74,12 +78,11 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
   Future<void> _save() async {
     setState(() => _saving = true);
     final db = ref.read(databaseProvider);
-    final simulated = ref.read(settingsProvider).demoMode;
     final first = widget.outcomes.first;
     final id = await db.startSession(
       at: first.result.startedAt,
       activity: first.kind.state,
-      simulated: simulated,
+      simulated: _simulated,
       kind: widget.tests.length > 1 ? SessionKind.assessment : SessionKind.test,
     );
     for (final o in widget.outcomes) {
@@ -111,14 +114,13 @@ class _TestResultScreenState extends ConsumerState<TestResultScreen> {
         ? null
         : ((tremorAvg - prevTremorAvg) / prevTremorAvg * 100).round();
     final threshold = ref.watch(settingsProvider.select((s) => s.alertThreshold));
-    final simulated = ref.watch(settingsProvider.select((s) => s.demoMode));
     final motorSummary = MotorStateSummary.of(ref.watch(motorStateProvider), from: DateTime.now().subtract(const Duration(days: 7)));
     final aiReport = AiProgressReportGenerator.generate(
       AiSessionContext(
         threshold: threshold,
         results: [for (final o in widget.outcomes) o.result],
         previousTestAverages: _previousAverages,
-        simulated: simulated,
+        simulated: _simulated,
         tookMeds: _tookMeds,
         feeling: _feeling,
         motorSummary: motorSummary,

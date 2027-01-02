@@ -119,9 +119,11 @@ class CapsuleChart extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               for (final end in [from, to])
-                Text(
-                  end,
-                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                Flexible(
+                  child: Text(
+                    end,
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                  ),
                 ),
             ],
           ),

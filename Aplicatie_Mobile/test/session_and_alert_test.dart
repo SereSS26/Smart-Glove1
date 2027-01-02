@@ -1,26 +1,40 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:manusa_app/auth/auth.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/core/live_packet.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
+import 'package:manusa_app/data/settings_store.dart';
 import 'package:manusa_app/state/providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'helpers.dart';
 
 void main() {
   late AppDatabase db;
   late ProviderContainer container;
 
+  /// Cu mănușa simulată; fără [user], în exemplul fără cont.
+  Future<ProviderContainer> open({AppUser? user}) async {
+    SharedPreferences.setMockInitialValues({'dataSource': 0, 'alertThreshold': 60, if (user == null) 'authUserId': DemoSession.patient.id});
+    return ProviderContainer(
+      overrides: [
+        prefsProvider.overrideWithValue(await SharedPreferences.getInstance()),
+        databaseProvider.overrideWithValue(db),
+        bleProvider.overrideWithValue(FakeBle()),
+        if (user != null) authRepositoryProvider.overrideWithValue(FakeAuth(current: user)),
+      ],
+    );
+  }
+
   setUpAll(sqfliteFfiInit);
 
   setUp(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
-    SharedPreferences.setMockInitialValues({'dataSource': 0, 'alertThreshold': 60});
     db = await AppDatabase.open(inMemoryDatabasePath, factory: databaseFactoryFfi);
-    container = ProviderContainer(
-      overrides: [prefsProvider.overrideWithValue(await SharedPreferences.getInstance()), databaseProvider.overrideWithValue(db)],
-    );
+    container = await open();
   });
 
   tearDown(() async {
@@ -51,6 +65,16 @@ void main() {
     expect(container.read(sessionProvider), isNull);
   });
 
+  test('pornită de două ori la rând, rămâne o singură înregistrare', () async {
+    final session = container.read(sessionProvider.notifier);
+    await Future.wait([session.start(), session.start()]);
+    await session.start();
+    final open = await db.raw.query('sessions');
+    expect(open, hasLength(1));
+    expect(container.read(sessionProvider)!.id, open.single['id']);
+    await session.stop();
+  });
+
   test('alerta după 5 s peste prag: mesaj în aplicație și eveniment în sesiune', () async {
     final alerts = container.read(alertServiceProvider);
     final emitted = <int>[];
@@ -75,6 +99,38 @@ void main() {
 
     final record = await session.stop();
     expect(record!.alertCount, 1);
+    await sub.cancel();
+  });
+
+  test('într-un cont adevărat, mănușa simulată nu dă alarma', () async {
+    container.dispose();
+    container = await open(user: FakeAuth.patient);
+    final alerts = container.read(alertServiceProvider);
+    final emitted = <int>[];
+    final sub = alerts.alerts.listen(emitted.add);
+    void tremor() {
+      LiveState? previous;
+      for (var i = 0; i <= 60; i++) {
+        final next = LiveState(
+          packet: packet(72),
+          receivedAt: DateTime(2026, 11, 19, 9).add(Duration(milliseconds: i * 100)),
+          stale: false,
+        );
+        alerts.onLive(previous, next);
+        previous = next;
+      }
+    }
+
+    tremor();
+    await Future<void>.delayed(Duration.zero);
+    expect(emitted, isEmpty);
+
+    // Cu mănușa adevărată, același tremor dă alarma.
+    container.read(settingsProvider.notifier).update((s) => s.copyWith(source: DataSource.ble));
+    alerts.onLive(null, const LiveState());
+    tremor();
+    await Future<void>.delayed(Duration.zero);
+    expect(emitted, [72]);
     await sub.cancel();
   });
 

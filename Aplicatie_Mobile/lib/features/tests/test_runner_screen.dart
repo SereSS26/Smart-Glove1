@@ -13,6 +13,7 @@ import '../../core/glove_source.dart';
 import '../../core/live_packet.dart';
 import '../../core/format.dart';
 import '../../core/leave_guard.dart';
+import '../../core/tap_pause.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -176,9 +177,10 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
       return;
     }
 
-    // Un eșantion pe secundă, ca la sesiunile obișnuite.
+    // Un eșantion pe secundă, ca la sesiunile obișnuite. Un test pe ecran e al telefonului: ce trimite mănușa între timp,
+    // adevărată sau simulată, nu e o măsurătoare a lui.
     final samples = <SampleRecord>[
-      for (var i = 0; i < packets.length; i += GloveContract.packetsPerSecond)
+      for (var i = 0; kind.needsGlove && i < packets.length; i += GloveContract.packetsPerSecond)
         SampleRecord(
           at: packets[i].$1,
           frequency: packets[i].$2.frequencyHz,
@@ -446,7 +448,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
         return [
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(foregroundColor: AppColors.badFg, minimumSize: const Size.fromHeight(AppSizes.buttonHeight)),
-            onPressed: _stopEarly,
+            onPressed: steady(context, _stopEarly),
             icon: const Icon(Symbols.stop_rounded, fill: 1),
             label: Text(tr('Oprește')),
           ),
@@ -457,7 +459,7 @@ class _TestRunnerScreenState extends ConsumerState<TestRunnerScreen> {
           GradientButton(label: last ? tr('Vezi rezultatul') : tr('Continuă'), icon: Symbols.arrow_forward_rounded, onPressed: _nextStep),
           const SizedBox(height: 6),
           TextButton.icon(
-            onPressed: () => setState(() => _phase = _Phase.intro),
+            onPressed: steady(context, () => setState(() => _phase = _Phase.intro)),
             icon: const Icon(Symbols.replay_rounded),
             label: Text(tr('Refă pasul')),
           ),
@@ -525,7 +527,7 @@ class _StepResult extends StatelessWidget {
         ),
         const SizedBox(height: 12),
         Text(
-          tr('{0} atingeri · {1}', [t.taps, t.rhythmLabel]),
+          '${tapCount(t.taps)} · ${t.rhythmLabel}',
           textAlign: TextAlign.center,
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
         ),

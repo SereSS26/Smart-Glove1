@@ -108,7 +108,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           ),
         label(tr('Perioada')),
         AppSegmented<int>(
-          options: [Choice(7, tr('7 zile')), Choice(30, tr('30 zile')), Choice(90, tr('90 zile'))],
+          options: [Choice(7, tr('7 zile')), Choice(30, tr('30 de zile')), Choice(90, tr('90 de zile'))],
           selected: _days,
           onChanged: (d) => setState(() => _days = d),
         ),

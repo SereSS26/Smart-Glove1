@@ -48,13 +48,15 @@ class DosesPage extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 10),
-        Center(
-          child: Semantics(
-            label: '${tr('Doze luate')}: ${tr('{0} din {1}', [taken, doses.length])}',
-            child: DayRing(size: 236, parts: planColors(doses), value: '$taken/${doses.length}', caption: tr('luate azi')),
+        if (doses.isNotEmpty) ...[
+          Center(
+            child: Semantics(
+              label: '${tr('Doze luate')}: ${tr('{0} din {1}', [taken, doses.length])}',
+              child: DayRing(size: 236, parts: planColors(doses), value: '$taken/${doses.length}', caption: tr('luate azi')),
+            ),
           ),
-        ),
-        const SizedBox(height: 24),
+          const SizedBox(height: 24),
+        ],
         Headline(finding.title, detail: finding.text),
         const SizedBox(height: 18),
         for (final m in data.lowStock) ...[LowStockBanner(med: m, onBuy: () => showBuySheet(context, ref, m)), const SizedBox(height: 10)],

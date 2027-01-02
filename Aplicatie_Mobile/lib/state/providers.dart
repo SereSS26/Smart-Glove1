@@ -14,6 +14,7 @@ import '../core/backend.dart';
 import '../core/contract.dart';
 import '../core/glove_source.dart';
 import '../core/live_packet.dart';
+import '../core/tests.dart';
 import '../data/ble_glove.dart';
 import '../data/db/app_database.dart';
 import '../data/demo_seed.dart';
@@ -161,7 +162,8 @@ class AuthNotifier extends Notifier<AppUser?> {
       await _repo.deleteAccount(password);
     }
     await _clearSession();
-    await ref.read(databaseProvider).deleteUserData(user.id);
+    // Datele demonstrative sunt ale lui Ion, și când le șterge „medicul”.
+    await ref.read(databaseProvider).deleteUserData(user.isDemo ? AppDatabase.localPatient : user.id);
     await ref.read(secureStoreProvider).removeWhere((key) => key.contains(user.id));
     final prefs = ref.read(prefsProvider);
     for (final key in prefs.getKeys().where((key) => key.contains(user.id)).toList()) {
@@ -329,6 +331,15 @@ final phoneTestsSimulatedProvider = Provider<bool>(
   (ref) => ref.watch(settingsProvider.select((s) => s.demoMode)) && ref.watch(authProvider.select((user) => user?.isDemo ?? false)),
 );
 
+/// Datele mănușii spun ceva: vin de la mănușa adevărată sau e exemplul fără cont, unde totul e inventat.
+final gloveCountsProvider = Provider<bool>((ref) => !ref.watch(gloveSourceProvider).isSimulated || ref.watch(phoneTestsSimulatedProvider));
+
+/// Tapping-ul care măsoară ceva adevărat acum: cu mănușa, dacă e legată, altfel pe ecran.
+final tappingTestProvider = Provider<TestKind>((ref) {
+  final connected = ref.watch(connectionProvider) == GloveConnection.connected && !ref.watch(liveProvider.select((live) => live.stale));
+  return connected && ref.watch(gloveCountsProvider) ? TestKind.tappingGlove : TestKind.tappingScreen;
+});
+
 /// Sesiunile încheiate: în modul demonstrativ cele simulate, altfel cele reale, plus testele făcute cu telefonul.
 /// Urmărește și contul curent, ca la schimbarea utilizatorului să nu rămână sesiunile vechi în cache.
 final historyProvider = FutureProvider<List<SessionRecord>>((ref) {
@@ -369,7 +380,12 @@ class SessionNotifier extends Notifier<ActiveSession?> {
     return null;
   }
 
-  Future<void> start() async {
+  Future<void>? _starting;
+
+  /// Pornită de două ori la rând, rămâne aceeași înregistrare.
+  Future<void> start() => _starting ??= _start().whenComplete(() => _starting = null);
+
+  Future<void> _start() async {
     if (state != null) return;
     final now = DateTime.now();
     final simulated = ref.read(settingsProvider).demoMode;
@@ -483,9 +499,11 @@ class AlertService {
     }
     final settings = _ref.read(settingsProvider);
     if (!_monitor.onSample(next.receivedAt!, p.tremorIndex, settings.alertThreshold)) return;
+    _ref.read(sessionProvider.notifier).logAlert(p.tremorIndex);
+    // Într-un cont adevărat, mănușa simulată nu sperie pe nimeni cu un tremor inventat.
+    if (!_ref.read(gloveCountsProvider)) return;
     _events.add(p.tremorIndex);
     _ref.read(notificationsProvider).showAlert(index: p.tremorIndex, threshold: settings.alertThreshold);
-    _ref.read(sessionProvider.notifier).logAlert(p.tremorIndex);
   }
 
   void dispose() => _events.close();

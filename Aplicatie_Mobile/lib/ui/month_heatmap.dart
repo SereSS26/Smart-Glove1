@@ -46,7 +46,7 @@ class MonthHeatmap extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Semantics(
-          label: tr('Calendarul lunii: {0} zile cu date', [withData]),
+          label: withData == 1 ? tr('Calendarul lunii: o zi cu date') : tr('Calendarul lunii: {0} zile cu date', [withData]),
           child: GridView.count(
             crossAxisCount: 7,
             shrinkWrap: true,

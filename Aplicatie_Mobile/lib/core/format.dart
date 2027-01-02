@@ -103,8 +103,9 @@ abstract final class Fmt {
   /// „Noiembrie 2026”
   static String monthYear(DateTime t) => toBeginningOfSentenceCase(DateFormat.yMMMM(UiMessages.language).format(t));
 
-  /// „sâmbătă, 21 noiembrie”
-  static String weekdayDate(DateTime t) => DateFormat.MMMMEEEEd(UiMessages.language).format(t);
+  /// „sâmbătă, 21 noiembrie”; cu [year], și anul.
+  static String weekdayDate(DateTime t, {bool year = false}) =>
+      (year ? DateFormat.yMMMMEEEEd(UiMessages.language) : DateFormat.MMMMEEEEd(UiMessages.language)).format(t);
 
   static DateSymbols get symbols => DateFormat.EEEE(UiMessages.language).dateSymbols;
 
@@ -119,6 +120,17 @@ abstract final class Fmt {
     }
     final labels = narrow ? symbols.NARROWWEEKDAYS : symbols.SHORTWEEKDAYS;
     return [...labels.skip(1), labels.first];
+  }
+
+  /// Textul fără majuscule și fără semnele literelor: „Ștefan” se găsește și scris „stefan”, iar în listă stă la S.
+  static String plain(String text) {
+    const from = 'ăâîșşțţáàäçéèêëíïóôöőúùûüűñœæ', to = 'aaissttaaaceeeeiioooouuuuunoa';
+    final out = StringBuffer();
+    for (final c in text.toLowerCase().trim().replaceAll(RegExp(r'\s+'), ' ').split('')) {
+      final at = from.indexOf(c);
+      out.write(at < 0 ? c : to[at]);
+    }
+    return out.toString();
   }
 
   static String fileStamp(DateTime t) => '${t.year}-${_two(t.month)}-${_two(t.day)}_${_two(t.hour)}-${_two(t.minute)}';

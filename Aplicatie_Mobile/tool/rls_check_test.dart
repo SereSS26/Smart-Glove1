@@ -4,11 +4,19 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/auth/auth.dart';
 import 'package:manusa_app/auth/doctor_verification.dart';
 import 'package:manusa_app/auth/supabase_auth.dart';
+import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/data/care_team.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
+import 'package:manusa_app/data/db/app_database.dart';
+import 'package:manusa_app/data/db/models.dart';
+import 'package:manusa_app/data/medication_repository.dart';
+import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/data/secure_store.dart';
 import 'package:manusa_app/data/supabase_clinic.dart';
+import 'package:manusa_app/data/sync/remote_store.dart';
+import 'package:manusa_app/data/sync/sync_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:supabase/supabase.dart' as sb;
 import 'package:uuid/uuid.dart';
 
@@ -98,6 +106,19 @@ Future<void> _addData(_Person p) async {
   await p.client.from('safety_events').insert({...user, 'recorded_at': now, 'outcome': 'ok'});
 }
 
+/// Un telefon cu baza goală, pe care [p] tocmai a intrat în cont.
+Future<(AppDatabase, SyncService)> _phone(_Person p) async {
+  sqfliteFfiInit();
+  final folder = Directory.systemTemp.createTempSync('manusa_telefon');
+  final db = await AppDatabase.open('${folder.path}/telefon.db', factory: databaseFactoryFfi);
+  addTearDown(() async {
+    await db.close();
+    folder.deleteSync(recursive: true);
+  });
+  db.userId = p.user.id;
+  return (db, SyncService(db.raw, SupabaseRemoteStore(p.client), userId: p.user.id));
+}
+
 /// Ale cui date vede [who], din toate tabelele.
 Future<Set<String>> _seenBy(_Person who) async => {
   for (final table in _patientTables)
@@ -132,6 +153,54 @@ void main() {
     expect(await _seenBy(ion), {ion.user.id});
     expect((await ana.read('profiles')).map((r) => r['id']), [ana.user.id]);
     stdout.writeln('✓ doi pacienți: fiecare vede doar profilul și datele lui');
+
+    // Pe un telefon nou, Ana primește tot ce e în contul ei. Înregistrarea de 20 de ore vine pe pagini.
+    final (oldPhone, oldSync) = await _phone(ana);
+    final (newPhone, newSync) = await _phone(ana);
+    final start = DateTime.now().subtract(const Duration(days: 1)), oldMeds = MedicationRepository(oldPhone.raw, userId: ana.user.id);
+    final long = await oldPhone.startSession(at: start, activity: HandState.rest, simulated: false);
+    await oldPhone.addSamples(long, [
+      for (var i = 0; i < 1200; i++)
+        SampleRecord(
+          at: start.add(Duration(minutes: i)),
+          frequency: 5,
+          rms: 0.1,
+          index: 40,
+          state: HandState.rest,
+          fingers: const [10, 20, null, null, null],
+        ),
+    ]);
+    await oldPhone.finishSession(long, at: start.add(const Duration(hours: 20)));
+    await oldMeds.save(Medication(name: 'Sinemet', times: const ['08:00', '20:00'], dose: 0.5, stock: 29.5, createdAt: start));
+    final sent = await oldSync.push();
+    expect((sent.sessions, sent.minutes, sent.medications, sent.medicationsHere), (1, 1200, 1, 1));
+
+    expect((await newSync.push()).medicationsHere, 2);
+    expect(await newSync.pull(), 5);
+    final counts = {
+      'sessions': 2,
+      'samples': 1201,
+      'test_results': 1,
+      'medications': 2,
+      'intakes': 1,
+      'motor_states': 1,
+      'safety_events': 1,
+    };
+    for (final MapEntry(key: table, value: count) in counts.entries) {
+      expect(await newPhone.raw.query(table), hasLength(count), reason: table);
+    }
+    expect(((await newSync.push()).total, await newSync.pull()), (0, 0));
+
+    // Ce se schimbă pe unul ajunge pe celălalt: un medicament șters și pragul de alertă.
+    final newMeds = MedicationRepository(newPhone.raw, userId: ana.user.id);
+    final sinemet = (await newMeds.medications()).singleWhere((m) => m.name == 'Sinemet');
+    expect((sinemet.times.join(' '), sinemet.dose, sinemet.stock), ('08:00 20:00', 0.5, 29.5));
+    await newMeds.delete(sinemet.id!);
+    await newSync.push();
+    expect((await oldSync.push()).medicationsHere, 1);
+    expect((await oldMeds.medications()).map((m) => m.name), ['Madopar']);
+    expect((await newSync.syncThreshold(60), await newSync.syncThreshold(45), await oldSync.syncThreshold(60)), (60, 45, 45));
+    stdout.writeln('✓ același cont pe două telefoane: cel nou primește tot istoricul, iar schimbările ajung și pe celălalt');
 
     // Fără cont.
     final stranger = _client();

@@ -776,7 +776,7 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
       null => const TestPickerScreen(),
       SpokenTest.voice => const VoiceTestScreen(),
       SpokenTest.spiral => const SpiralTestScreen(),
-      SpokenTest.tapping => TestRunnerScreen(tests: [connected ? TestKind.tappingGlove : TestKind.tappingScreen]),
+      SpokenTest.tapping => TestRunnerScreen(tests: [ref.read(tappingTestProvider)]),
       SpokenTest.tremor => connected ? const TestRunnerScreen(tests: TestKind.assessment) : null,
     };
     if (screen != null) return _open(screen);
@@ -974,69 +974,88 @@ class _AssistantScreenState extends ConsumerState<AssistantScreen> {
     final turn = _turn;
     final listening = _phase == _Phase.listening;
     final largeText = MediaQuery.textScalerOf(context).scale(10) > 15;
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final header = Padding(
+      padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding - 4, 8, AppSizes.pagePadding - 4, 8),
+      child: BackHeader(
+        title: tr('Asistent'),
+        trailing: RoundIconButton(
+          icon: speaks ? Symbols.volume_up_rounded : Symbols.volume_off_rounded,
+          label: speaks ? tr('Oprește vocea asistentului') : tr('Pornește vocea asistentului'),
+          onPressed: () => ref.read(assistantSpeaksProvider.notifier).set(!speaks),
+        ),
+      ),
+    );
+    final talk = [
+      if (turn != null)
+        AssistantReply(
+          message: turn.message,
+          // La „Ești bine?”, 112 se vede fără derulare și cu text foarte mare: indicația rămâne doar rostită.
+          detail: turn.expect == _Expect.help && largeText ? '' : turn.detail,
+          tone: turn.tone,
+          countdown: _left > 0 ? (left: _left, total: _countdownSeconds) : null,
+        )
+      else if (!listening)
+        AssistantReply(message: tr('Cu ce te ajut?'), detail: tr('Apasă microfonul și spune, sau alege de mai jos.')),
+      if (listening) ...[if (turn != null) const SizedBox(height: 10), AssistantHearing(text: _live, answering: turn != null)],
+      // Cât se ascultă răspunsul, butoanele lui rămân la îndemână.
+      if (turn != null && (!listening || turn.expect != _Expect.command))
+        for (final option in turn.options) ...[
+          const SizedBox(height: 10),
+          option.button(() => option.keepsVoice ? option.run() : _tapped(option.run)),
+        ],
+      if (turn == null || turn.list) ...[
+        const SizedBox(height: 16),
+        AssistantExamples(onTap: (example) => _tapped(() => _example(example))),
+      ],
+    ];
     final page = Scaffold(
       body: SafeArea(
         bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 680),
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding - 4, 8, AppSizes.pagePadding - 4, 8),
-                  child: BackHeader(
-                    title: tr('Asistent'),
-                    trailing: RoundIconButton(
-                      icon: speaks ? Symbols.volume_up_rounded : Symbols.volume_off_rounded,
-                      label: speaks ? tr('Oprește vocea asistentului') : tr('Pornește vocea asistentului'),
-                      onPressed: () => ref.read(assistantSpeaksProvider.notifier).set(!speaks),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    controller: _scroll,
-                    padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 4, AppSizes.pagePadding, 20),
-                    children: [
-                      if (turn != null)
-                        AssistantReply(
-                          message: turn.message,
-                          // La „Ești bine?”, 112 se vede fără derulare și cu text foarte mare: indicația rămâne doar rostită.
-                          detail: turn.expect == _Expect.help && largeText ? '' : turn.detail,
-                          tone: turn.tone,
-                          countdown: _left > 0 ? (left: _left, total: _countdownSeconds) : null,
-                        )
-                      else if (!listening)
-                        AssistantReply(message: tr('Cu ce te ajut?'), detail: tr('Apasă microfonul și spune, sau alege de mai jos.')),
-                      if (listening) ...[
-                        if (turn != null) const SizedBox(height: 10),
-                        AssistantHearing(text: _live, answering: turn != null),
-                      ],
-                      // Cât se ascultă răspunsul, butoanele lui rămân la îndemână.
-                      if (turn != null && (!listening || turn.expect != _Expect.command))
-                        for (final option in turn.options) ...[
-                          const SizedBox(height: 10),
-                          option.button(() => option.keepsVoice ? option.run() : _tapped(option.run)),
+            child: LayoutBuilder(
+              builder: (context, room) {
+                // Loc puțin (tastatura, telefonul culcat, text foarte mare): titlul se derulează odată cu răspunsul, iar
+                // cât se scrie rămâne jos doar câmpul.
+                final tight = room.maxHeight < MediaQuery.textScalerOf(context).scale(16) * 26;
+                return Column(
+                  children: [
+                    if (!tight) header,
+                    Expanded(
+                      child: CustomScrollView(
+                        controller: _scroll,
+                        slivers: [
+                          if (tight) SliverToBoxAdapter(child: header),
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(AppSizes.pagePadding, 4, AppSizes.pagePadding, 20),
+                            sliver: SliverList.list(children: talk),
+                          ),
                         ],
-                      if (turn == null || turn.list) ...[
-                        const SizedBox(height: 16),
-                        AssistantExamples(onTap: (example) => _tapped(() => _example(example))),
-                      ],
-                    ],
-                  ),
-                ),
-                AssistantControls(
-                  listening: listening,
-                  // „Apasă ca să răspunzi” numai unde se așteaptă un răspuns.
-                  speaking: _phase == _Phase.speaking && turn?.expect != _Expect.command,
-                  level: _level,
-                  onMic: _micPressed,
-                  onType: _startTyping,
-                  onHelp: () => _tapped(_help),
-                  typing: _typing && !listening ? _typed : null,
-                  onSend: _sendTyped,
-                ),
-              ],
+                      ),
+                    ),
+                    ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: room.maxHeight),
+                      child: SingleChildScrollView(
+                        clipBehavior: Clip.none,
+                        child: AssistantControls(
+                          listening: listening,
+                          // „Apasă ca să răspunzi” numai unde se așteaptă un răspuns.
+                          speaking: _phase == _Phase.speaking && turn?.expect != _Expect.command,
+                          level: _level,
+                          onMic: _micPressed,
+                          onType: _startTyping,
+                          onHelp: () => _tapped(_help),
+                          typing: _typing && !listening ? _typed : null,
+                          onSend: _sendTyped,
+                          buttons: !(tight && keyboard && _typing),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

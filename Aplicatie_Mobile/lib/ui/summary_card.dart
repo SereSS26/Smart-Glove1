@@ -252,65 +252,61 @@ class PinnedCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    button: true,
-    child: AppCard(
-      padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 16),
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AdaptiveRow(
-            side: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
-                  child: FitWords.text(when, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
-                ),
-                const RowChevron(size: 20),
-              ],
-            ),
-            child: Row(
-              children: [
-                Icon(icon, size: 21, fill: 1, color: tint.color),
-                const SizedBox(width: 7),
-                Flexible(
-                  child: FitWords.text(
-                    name,
-                    style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w600, color: tint.fg),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 18),
-          AdaptiveRow(
-            minChildWidth: 130,
-            side: ExcludeSemantics(child: drawing ?? const SizedBox.shrink()),
-            child: FitWords(
-              child: Text.rich(
-                TextSpan(
-                  text: value,
-                  children: [
-                    TextSpan(
-                      text: ' $unit',
-                      style: TextStyle(
-                        fontFamily: UiMessages.fontFamily,
-                        fontSize: 16,
-                        letterSpacing: 0,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textMuted,
-                      ),
-                    ),
-                  ],
-                ),
-                style: AppText.display(30).copyWith(fontFeatures: tabular),
+  Widget build(BuildContext context) => AppCard(
+    padding: const EdgeInsetsDirectional.fromSTEB(18, 14, 14, 16),
+    onTap: onTap,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AdaptiveRow(
+          side: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: FitWords.text(when, style: TextStyle(fontSize: 15, color: AppColors.textMuted)),
               ),
+              const RowChevron(size: 20),
+            ],
+          ),
+          child: Row(
+            children: [
+              Icon(icon, size: 21, fill: 1, color: tint.color),
+              const SizedBox(width: 7),
+              Flexible(
+                child: FitWords.text(
+                  name,
+                  style: TextStyle(fontSize: 17, height: 1.25, fontWeight: FontWeight.w600, color: tint.fg),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 18),
+        AdaptiveRow(
+          minChildWidth: 130,
+          side: ExcludeSemantics(child: drawing ?? const SizedBox.shrink()),
+          child: FitWords(
+            child: Text.rich(
+              TextSpan(
+                text: value,
+                children: [
+                  TextSpan(
+                    text: ' $unit',
+                    style: TextStyle(
+                      fontFamily: UiMessages.fontFamily,
+                      fontSize: 16,
+                      letterSpacing: 0,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+              style: AppText.display(30).copyWith(fontFeatures: tabular),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     ),
   );
 }

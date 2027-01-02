@@ -30,13 +30,13 @@ Cu Supabase vin conturile reale, crearea contului, „Ai uitat parola?”, legar
 | Subiect | Decizie |
 |---|---|
 | Proiectul | Proiect nou **`manusa`**, regiunea eu-west-1, plan gratuit (organizația SereSS26). `app0-artur` și `app1-artur` rămân neatinse. |
-| Sincronizarea | **Întâi pe telefon.** SQLite rămâne baza principală. Sesiunile, testele și medicamentele urcă în fundal când există internet. Fără internet, aplicația merge la fel ca acum. |
+| Sincronizarea | **Întâi pe telefon.** SQLite rămâne baza principală. Sesiunile, testele și medicamentele urcă în fundal când există internet și vin înapoi pe alt telefon, la intrarea în cont. Fără internet, aplicația merge la fel ca acum. |
 | Eșantioanele | Pe server urcă **media pe minut**. Eșantioanele pe secundă rămân pe telefon. Calculele din `services/history_stats.dart` folosesc proporții, deci merg și pe minute. |
 | Conturile demo | `pacient@manusa.ro` și `medic@manusa.ro` devin conturi reale, cu aceleași parole. Cei 4 pacienți fictivi devin și ei conturi, legate de medic. Butoanele „Conturi demo” rămân. |
 | Fără server | Dacă aplicația pornește fără configurația Supabase (de exemplu în teste), folosește `HardcodedAuth` și `DemoClinic`, ca acum. |
 | Rolul de medic | „Creează cont” face doar conturi de **pacient**. Conturile de medic le faci tu, din SQL sau din scriptul cu conturi demo, ca nimeni să nu se poată declara singur medic. |
 | Legarea | Medicul scrie codul pacientului (de exemplu `K7P-3QX`, vizibil în Profilul pacientului). Pacientul vede „Medicul meu” și poate opri accesul oricând. |
-| Ce nu urcă | reminderele, mișcările de stoc, evenimentele din sesiuni și eșantioanele pe secundă. |
+| Ce nu urcă | reminderele, mișcările de stoc, întrebările pentru medic, contactul SOS, evenimentele din sesiuni și eșantioanele pe secundă. Rămân pe telefonul pe care au fost făcute. |
 
 ## Schema din Supabase
 Toate tabelele au RLS pornit. Id-urile sunt `uuid`, generate pe telefon, ca o reîncercare să nu dubleze rânduri.
@@ -84,7 +84,9 @@ Toate tabelele au RLS pornit. Id-urile sunt `uuid`, generate pe telefon, ca o re
   4. ștergerile.
 
   Urcarea se face cu `upsert`, în loturi de 500, apoi rândurile se marchează curate. Dacă pică, se reia data viitoare.
-- Pornește la deschiderea aplicației, la revenirea din fundal, la 5 secunde după orice salvare și cu „Sincronizează acum”.
+- `SyncService.pull()` aduce din cont ce lipsește pe telefon: prima dată tot, apoi ultimele 30 de zile. O sesiune adusă are aici doar mediile pe minut (`sessions.from_account`), iar în mediile zilei fiecare minut cântărește cât secundele lui.
+- Lista de medicamente e la fel pe toate telefoanele contului: unul șters pe un telefon dispare și de pe celelalte. Pragul de alertă ține și el de cont. Ce s-a schimbat pe telefon și n-a urcat încă nu se înlocuiește niciodată.
+- Pornește la deschiderea aplicației, la revenirea din fundal și cu „Sincronizează acum”. La 5 secunde după orice salvare doar urcă.
 - În Setări › Cont apare starea: „Sincronizat acum 2 min” sau „3 sesiuni așteaptă internet”.
 
 **Medicul** (`lib/data/supabase_clinic.dart`, nou)

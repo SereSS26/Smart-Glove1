@@ -9,6 +9,7 @@ import '../../core/fit_words.dart';
 import '../../core/format.dart';
 import '../../core/responsive.dart';
 import '../../core/strings.dart';
+import '../../core/tap_pause.dart';
 import '../../core/tests.dart';
 import '../../core/theme.dart';
 import '../../core/widgets.dart';
@@ -41,17 +42,17 @@ class HistoryData {
   const HistoryData({
     required this.stats,
     required this.sessions,
-    required this.tapping,
     required this.insights,
     required this.simulated,
+    this.tapping,
     this.adherence,
     this.curve,
   });
   final PeriodStats stats;
   final List<SessionRecord> sessions;
 
-  /// Rezultatele tapping-ului cu mănușa, cele mai vechi primele (ultimele 8).
-  final List<double> tapping;
+  /// Ultimul test de tapping din perioadă, în atingeri pe secundă: cu mănușa sau pe ecran, care a fost făcut mai târziu.
+  final double? tapping;
   final List<Insight> insights;
   final int? adherence;
 
@@ -110,12 +111,12 @@ final historyDataProvider = FutureProvider.autoDispose.family<HistoryData, (Peri
     now: now,
     doseHours: dose.doseHours,
   );
-  final taps = (await db.resultsOf(TestKind.tappingGlove.id, simulated: demo, limit: 8)).map((r) => r.value).toList().reversed.toList();
+  final taps = await db.tappingResults(simulated: demo, from: range.start, to: range.end, limit: 1);
   final month = await db.samplesBetween(now.subtract(const Duration(days: 30)), now, simulated: demo);
   return HistoryData(
     stats: stats,
     sessions: sessions.where((s) => range.contains(s.startedAt)).toList(),
-    tapping: taps,
+    tapping: taps.firstOrNull?.value,
     insights: [
       if (dose.curve case final curve? when curve.rise != null) Insight(curve.finding),
       ?morningEveningInsight(month),
@@ -149,10 +150,12 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 /// Istoricul: perioada, media ei cu graficul pe zile, câteva cifre, ce se observă din date și ultimele sesiuni.
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  final _once = OneAtATime();
+
   Future<void> _openRadar(HistoryData d) async {
     final db = ref.read(databaseProvider);
     final demo = ref.read(settingsProvider).demoMode;
-    final taps = await db.resultsOf(TestKind.tappingGlove.id, simulated: demo, limit: 2);
+    final taps = await db.tappingResults(simulated: demo, limit: 2);
     final spirals = await db.resultsOf(TestKind.spiral.id, simulated: demo, limit: 2);
     // Testele vocale vechi foloseau altă scară.
     final voices = (await db.resultsOf(
@@ -258,11 +261,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          RoundIconButton(icon: Symbols.radar_rounded, label: tr('Profil multimodal'), onPressed: d == null ? null : () => _openRadar(d)),
+          RoundIconButton(
+            icon: Symbols.radar_rounded,
+            label: tr('Profil multimodal'),
+            onPressed: d == null ? null : () => _once(() => _openRadar(d)),
+          ),
           RoundIconButton(
             icon: Symbols.ios_share_rounded,
             label: tr('Trimite raportul perioadei'),
-            onPressed: d == null ? null : () => _share(d),
+            onPressed: d == null ? null : () => _once(() => _share(d)),
           ),
         ],
       ),
@@ -292,7 +299,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               stats: d.stats,
               threshold: ref.watch(settingsProvider.select((s) => s.alertThreshold)),
               adherence: d.adherence,
-              tapping: d.tapping.isEmpty ? null : d.tapping.last,
+              tapping: d.tapping,
               onMove: (offset) => show(period, offset),
             ),
             second: Column(
@@ -549,30 +556,26 @@ class _Insights extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(padding: const EdgeInsets.fromLTRB(4, 0, 4, 12), child: SectionLabel(tr('Observații'))),
-        Semantics(
-          container: true,
-          button: true,
-          child: AppCard(
-            glow: AppColors.mod,
-            onTap: () => _open(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                InsightRow(insights.first),
-                const Divider(height: 27),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FitWords.text(
-                        insights.length > 1 ? tr('Toate observațiile ({0})', [insights.length]) : tr('Vezi mai mult'),
-                        style: TextStyle(fontSize: 17, color: AppColors.accentDark),
-                      ),
+        AppCard(
+          glow: AppColors.mod,
+          onTap: () => _open(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InsightRow(insights.first),
+              const Divider(height: 27),
+              Row(
+                children: [
+                  Expanded(
+                    child: FitWords.text(
+                      insights.length > 1 ? tr('Toate observațiile ({0})', [insights.length]) : tr('Vezi mai mult'),
+                      style: TextStyle(fontSize: 17, color: AppColors.accentDark),
                     ),
-                    const RowChevron(),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                  const RowChevron(),
+                ],
+              ),
+            ],
           ),
         ),
       ],
@@ -625,25 +628,30 @@ class _RecentSessions extends StatelessWidget {
   }
 }
 
-/// Toate sesiunile perioadei, grupate pe zile (din „Toate” în Istoric).
+/// Sesiunile grupate pe zile: cele dintr-o perioadă (din Istoric) sau toate (din Explorează).
 class SessionsScreen extends ConsumerWidget {
-  const SessionsScreen({super.key, required this.period, required this.offset});
+  const SessionsScreen({super.key, required Period this.period, required this.offset});
+  const SessionsScreen.all({super.key}) : period = null, offset = 0;
 
-  final Period period;
+  /// null = toate.
+  final Period? period;
   final int offset;
 
   static String _dayLabel(DateTime day) {
     final today = DateUtils.dateOnly(DateTime.now());
     if (day == today) return tr('Azi · {0}', [Fmt.dayMonth(day)]);
-    if (day == today.subtract(const Duration(days: 1))) return tr('Ieri · {0}', [Fmt.dayMonth(day)]);
-    final s = Fmt.weekdayDate(day);
+    if (day == DateTime(today.year, today.month, today.day - 1)) return tr('Ieri · {0}', [Fmt.dayMonth(day)]);
+    final s = Fmt.weekdayDate(day, year: day.year != today.year);
     return s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tr = translationsOf(context);
-    final sessions = ref.watch(historyDataProvider((period, offset))).value?.sessions ?? const <SessionRecord>[];
+    final period = this.period;
+    final sessions =
+        (period == null ? ref.watch(historyProvider).value : ref.watch(historyDataProvider((period, offset))).value?.sessions) ??
+        const <SessionRecord>[];
     // Cele mai noi primele; le grupăm pe zile, păstrând ordinea.
     final days = <DateTime, List<SessionRecord>>{};
     for (final x in sessions) {
@@ -651,11 +659,14 @@ class SessionsScreen extends ConsumerWidget {
     }
     return Scaffold(
       body: AppPage(
-        title: tr(S.sessions),
-        subtitle: rangeFor(period, offset, DateTime.now()).label,
+        title: period == null ? tr('Toate sesiunile') : tr(S.sessions),
+        subtitle: period == null ? null : rangeFor(period, offset, DateTime.now()).label,
         children: [
           if (days.isEmpty)
-            EmptyState(icon: Symbols.insights_rounded, text: tr('Nicio sesiune în această perioadă.'))
+            EmptyState(
+              icon: Symbols.insights_rounded,
+              text: period == null ? tr('Încă nu ai nicio sesiune.') : tr('Nicio sesiune în această perioadă.'),
+            )
           else
             for (final MapEntry(key: day, value: list) in days.entries) ...[
               if (period != Period.day)
@@ -752,7 +763,7 @@ class _SessionRow extends StatelessWidget {
         ],
       ),
     );
-    return InkWell(
+    return Pressable(
       onTap:
           onTap ??
           (readOnly

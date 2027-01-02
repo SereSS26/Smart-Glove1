@@ -31,13 +31,13 @@ class ClinicPatient {
 
   String get initials => name.split(' ').where((w) => w.isNotEmpty).take(2).map((w) => w[0]).join().toUpperCase();
 
-  /// „68 ani · boala Parkinson”; vârsta 0 înseamnă necunoscută.
+  /// „68 de ani · boala Parkinson”; vârsta 0 înseamnă necunoscută.
   String get details => [
     if (age > 0) tr('{0} ani', [age]),
     if (diagnosis.isNotEmpty) tr(diagnosis),
   ].join(' · ');
 
-  /// „Ion Popescu, 68 ani” sau doar numele, dacă vârsta nu e cunoscută.
+  /// „Ion Popescu, 68 de ani” sau doar numele, dacă vârsta nu e cunoscută.
   String get nameAndAge => age > 0 ? tr('{0}, {1} ani', [latin(name), age]) : name;
 }
 
@@ -182,9 +182,7 @@ PatientSummary summarize(PatientRecord r, {required DateTime now}) {
   for (final at in r.samples.map((s) => s.at).followedBy(r.sessions.map((s) => s.startedAt))) {
     if (last == null || at.isAfter(last)) last = at;
   }
-  final silentDays = last == null
-      ? 0
-      : DateTime.utc(today.year, today.month, today.day).difference(DateTime.utc(last.year, last.month, last.day)).inDays;
+  final silentDays = last == null ? 0 : daysBetween(last, today);
   final impact = r.safetyEvents.where((e) => !e.at.isBefore(weekAgo)).firstOrNull;
   return PatientSummary(
     patient: r.patient,
@@ -209,6 +207,10 @@ PatientSummary summarize(PatientRecord r, {required DateTime now}) {
 
 /// Pacientul modului demonstrativ: sesiunile, testele și medicamentele lui Ion Popescu, de pe acest telefon.
 const localPatient = ClinicPatient(id: AppDatabase.localPatient, name: 'Ion Popescu', age: 68, diagnosis: 'boala Parkinson', local: true);
+
+/// Cu mănușa și pe ecran se atinge altfel, deci cele două teste de tapping nu se amestecă: rămâne cel făcut ultima dată.
+List<TestPoint> latestTapping({required List<TestPoint> glove, required List<TestPoint> screen}) =>
+    glove.isEmpty || (screen.isNotEmpty && screen.last.at.isAfter(glove.last.at)) ? screen : glove;
 
 /// Datele de pe acest telefon ale contului [patient], în forma pe care o vede și medicul.
 /// Fără [simulated], întâi cele reale; dacă nu are, cele demonstrative.
@@ -245,7 +247,7 @@ Future<PatientRecord> localRecord(
     simulated: demo && (sessions.isEmpty || sessions.any((s) => s.simulated)),
     samples: samples,
     sessions: sessions,
-    tapping: await points(TestKind.tappingGlove),
+    tapping: latestTapping(glove: await points(TestKind.tappingGlove), screen: await points(TestKind.tappingScreen)),
     spirals: await points(TestKind.spiral),
     voices: await points(TestKind.voice),
     motorStates: await db.motorStates(from: from, to: to, limit: 1000, userId: id),

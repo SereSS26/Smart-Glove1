@@ -115,8 +115,13 @@ abstract final class AiProgressReportGenerator {
       trend = ProgressTrend.baseline;
     }
 
+    // Spirala are scara ei: nu e tremorul mediu al mâinii și nu se compară cu pragul de alertă al mănușii.
+    final spiral = tremorResults.isEmpty && spiralResult != null;
+    final tremorScore = spiral ? null : currentScore;
+
     final summary = _buildSummary(
       ctx: ctx,
+      spiral: spiral,
       currentScore: currentScore,
       baselineScore: baselineScore,
       scoreDeltaPct: scoreDeltaPct,
@@ -125,9 +130,9 @@ abstract final class AiProgressReportGenerator {
       tapDeltaPct: tapDeltaPct,
     );
 
-    final highlights = _buildHighlights(ctx: ctx, tremorResults: tremorResults, tappingResults: tappingResults, currentScore: currentScore);
+    final highlights = _buildHighlights(ctx: ctx, tremorResults: tremorResults, tappingResults: tappingResults, currentScore: tremorScore);
 
-    final guidance = _buildGuidance(ctx: ctx, trend: trend, currentScore: currentScore);
+    final guidance = _buildGuidance(ctx: ctx, trend: trend, currentScore: tremorScore);
 
     return _report(ctx, trend: trend, summary: summary, highlights: highlights, guidance: guidance);
   }
@@ -222,6 +227,7 @@ abstract final class AiProgressReportGenerator {
 
   static String _buildSummary({
     required AiSessionContext ctx,
+    required bool spiral,
     required double? currentScore,
     required double? baselineScore,
     required int? scoreDeltaPct,
@@ -233,25 +239,23 @@ abstract final class AiProgressReportGenerator {
       final idx = currentScore.round();
       final sev = Severity.fromIndex(idx).label;
       if (scoreDeltaPct != null && baselineScore != null) {
-        if (scoreDeltaPct <= -_stableBandPct) {
-          return tr('Indicele mediu de tremor este {0} ({1}), cu {2} % mai mic decât media ta recentă ({3}).', [
-            idx,
-            sev,
-            scoreDeltaPct.abs(),
-            baselineScore.round(),
-          ]);
+        final usual = baselineScore.round();
+        if (scoreDeltaPct.abs() < _stableBandPct) {
+          return spiral
+              ? tr('Indicele spiralei este {0} ({1}), ca de obicei pentru tine (media recentă: {2}).', [idx, sev, usual])
+              : tr('Indicele mediu de tremor este {0} ({1}), consecvent cu media ta recentă ({2}).', [idx, sev, usual]);
         }
-        if (scoreDeltaPct >= _stableBandPct) {
-          return tr('Indicele mediu de tremor este {0} ({1}), cu {2} % mai mare decât media ta recentă ({3}).', [
-            idx,
-            sev,
-            scoreDeltaPct.abs(),
-            baselineScore.round(),
-          ]);
-        }
-        return tr('Indicele mediu de tremor este {0} ({1}), consecvent cu media ta recentă ({2}).', [idx, sev, baselineScore.round()]);
+        final values = [idx, sev, scoreDeltaPct.abs(), usual];
+        return switch ((spiral, scoreDeltaPct < 0)) {
+          (true, true) => tr('Indicele spiralei este {0} ({1}), cu {2} % mai mic decât media ta recentă ({3}).', values),
+          (true, false) => tr('Indicele spiralei este {0} ({1}), cu {2} % mai mare decât media ta recentă ({3}).', values),
+          (false, true) => tr('Indicele mediu de tremor este {0} ({1}), cu {2} % mai mic decât media ta recentă ({3}).', values),
+          (false, false) => tr('Indicele mediu de tremor este {0} ({1}), cu {2} % mai mare decât media ta recentă ({3}).', values),
+        };
       }
-      return tr('Indicele mediu de tremor este {0} ({1}). Această sesiune devine reperul tău pentru comparațiile următoare.', [idx, sev]);
+      return spiral
+          ? tr('Indicele spiralei este {0} ({1}). Testele următoare arată dacă se schimbă.', [idx, sev])
+          : tr('Indicele mediu de tremor este {0} ({1}). Această sesiune devine reperul tău pentru comparațiile următoare.', [idx, sev]);
     }
 
     if (primaryTap != null) {
@@ -280,12 +284,11 @@ abstract final class AiProgressReportGenerator {
 
     // 1. Prag și alerte.
     if (ctx.session != null && ctx.session!.alertCount > 0) {
+      final SessionRecord(:alertCount, :maxIndex) = ctx.session!;
       items.add(
-        tr('S-au înregistrat {0} episoade peste pragul tău de {1} (vârf {2}).', [
-          ctx.session!.alertCount,
-          ctx.threshold,
-          ctx.session!.maxIndex,
-        ]),
+        alertCount == 1
+            ? tr('S-a înregistrat un episod peste pragul tău de {0} (vârf {1}).', [ctx.threshold, maxIndex])
+            : tr('S-au înregistrat {0} episoade peste pragul tău de {1} (vârf {2}).', [alertCount, ctx.threshold, maxIndex]),
       );
     } else if (currentScore != null) {
       if (currentScore <= ctx.threshold) {

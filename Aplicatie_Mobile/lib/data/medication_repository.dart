@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:sqflite/sqflite.dart';
 
 import '../l10n/messages.dart';
@@ -28,9 +29,9 @@ class MedicationRepository {
   }
 
   /// Salvează atomic; un import repetat nu dublează același medicament activ.
-  Future<Medication> save(Medication m) => _db.transaction((tx) => _save(tx, m));
+  Future<Medication> save(Medication m, {DateTime? now}) => _db.transaction((tx) => _save(tx, m, now ?? DateTime.now()));
 
-  Future<Medication> _save(DatabaseExecutor tx, Medication m) async {
+  Future<Medication> _save(DatabaseExecutor tx, Medication m, DateTime now) async {
     validateMedication(m);
     final others = await tx.query('medications', where: 'user_id = ? AND active = 1', whereArgs: [userId]);
     final key = medicationIdentity(m);
@@ -43,17 +44,77 @@ class MedicationRepository {
       id = await tx.insert('medications', row);
     } else {
       id = m.id!;
-      final changed = await tx.update('medications', row, where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
-      if (changed != 1) throw MedicationSaveException(tr('Medicamentul nu mai există în acest cont. Reîncarcă lista.'));
+      final before = await tx.query('medications', where: 'id = ? AND user_id = ?', whereArgs: [id, userId]);
+      if (before.isEmpty) throw MedicationSaveException(tr('Medicamentul nu mai există în acest cont. Reîncarcă lista.'));
+      final old = Medication.fromRow(before.first), times = sortTimes(m.times);
+      final sameTimes = listEquals(old.times, times);
+      if (!sameTimes) await _closeProgram(tx, old, times, now);
+      row['created_at'] = (sameTimes ? old.createdAt : now).millisecondsSinceEpoch;
+      await tx.update('medications', row, where: 'id = ?', whereArgs: [id]);
     }
     return Medication.fromRow({...row, 'id': id});
+  }
+
+  /// Medicamentul primește alte ore de acum înainte. Zilele trecute rămân cum au fost: dozele nebifate se notează la orele
+  /// lor de atunci. Azi, fiecare oră veche are perechea ei, ora nouă cea mai apropiată: o doză luată deja trece la ea, ca
+  /// omul să n-o ia încă o dată, iar una neluată se ia la ora nouă.
+  Future<void> _closeProgram(DatabaseExecutor tx, Medication old, List<String> times, DateTime now) async {
+    final today = dayOf(now);
+    final noted = {
+      for (final r in await tx.query('intakes', where: 'med_id = ?', whereArgs: [old.id]))
+        if (Intake.fromRow(r) case final i when i.at != null && i.status != IntakeStatus.snoozed) i.scheduledAt: i,
+    };
+    final batch = tx.batch();
+    void put(DateTime at, [Intake? answer]) => batch.insert('intakes', {
+      'med_id': old.id,
+      'scheduled_at': at.millisecondsSinceEpoch,
+      'status': (answer?.status ?? IntakeStatus.skipped).name,
+      'taken_at': answer?.at?.millisecondsSinceEpoch,
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+    void remove(DateTime at) =>
+        batch.delete('intakes', where: 'med_id = ? AND scheduled_at = ?', whereArgs: [old.id, at.millisecondsSinceEpoch]);
+
+    for (var day = dayOf(old.createdAt); day.isBefore(today); day = DateTime(day.year, day.month, day.day + 1)) {
+      for (final at in old.times.map((t) => atTime(day, t))) {
+        if (!at.isBefore(old.createdAt) && !noted.containsKey(at)) put(at);
+      }
+    }
+    bool over(DateTime at) => at.add(missedAfter).isBefore(now);
+    final free = {
+      for (final t in times)
+        if (!old.times.contains(t)) atTime(today, t),
+    };
+    for (final t in old.times) {
+      final at = atTime(today, t), answer = noted[at];
+      final kept = times.contains(t);
+      final pair = times.map((t) => atTime(today, t)).reduce((a, b) => b.difference(at).abs() < a.difference(at).abs() ? b : a);
+      // O doză luată la prânz nu ține loc de cea de seară.
+      final near = answer == null || pair.difference(at).abs() <= const Duration(hours: 3);
+      final moves = !kept && near && !over(pair) && free.remove(pair);
+      if (answer != null) {
+        if (!moves) continue;
+        remove(at);
+        put(pair, answer);
+        batch.update(
+          'stock_events',
+          {'reason': 'taken:${pair.millisecondsSinceEpoch}'},
+          where: 'med_id = ? AND reason = ?',
+          whereArgs: [old.id, 'taken:${at.millisecondsSinceEpoch}'],
+        );
+      } else if (!kept && (moves || !over(at))) {
+        remove(at); // O amânare de la ora veche.
+      } else if (over(at) && !at.isBefore(old.createdAt)) {
+        put(at);
+      }
+    }
+    await batch.commit(noResult: true);
   }
 
   /// Toate rândurile se confirmă împreună; la orice eroare tranzacția revine integral.
   Future<List<Medication>> saveAll(List<Medication> meds) => _db.transaction((tx) async {
     final out = <Medication>[];
     for (final m in meds) {
-      out.add(await _save(tx, m));
+      out.add(await _save(tx, m, DateTime.now()));
     }
     return out;
   });

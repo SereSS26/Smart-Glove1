@@ -44,7 +44,9 @@ class TestPickerScreen extends ConsumerWidget {
     final last = ref.watch(lastResultsProvider).value ?? const {};
     final connected = ref.watch(connectionProvider) == GloveConnection.connected && !ref.watch(liveProvider).stale;
 
-    void openConnection() => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ConnectScreen()));
+    // Mesajul cu „Conectează” rămâne pe ecran și după ce pagina asta se închide.
+    final navigator = Navigator.of(context);
+    void openConnection() => navigator.push(MaterialPageRoute<void>(builder: (_) => const ConnectScreen()));
     void needGlove(String message) => showMessage(message, actionLabel: tr('Conectează'), onAction: openConnection);
 
     void run(List<TestKind> tests) {
@@ -117,7 +119,7 @@ class _GloveBanner extends StatelessWidget {
       color: AppColors.warningBg,
       shape: smooth(20),
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
+      child: Pressable(
         onTap: onTap,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: AppSizes.touchTarget),

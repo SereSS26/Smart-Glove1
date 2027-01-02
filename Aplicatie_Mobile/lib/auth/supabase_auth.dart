@@ -113,7 +113,13 @@ class SupabaseAuth extends AuthRepository {
     final email = _client.auth.currentUser?.email;
     if (email == null) throw AuthException(tr('Sesiunea a expirat. Intră din nou în cont.'));
     // Serverul șterge doar după o autentificare făcută chiar acum.
-    await _client.auth.signInWithPassword(email: email, password: password);
+    try {
+      await _client.auth.signInWithPassword(email: email, password: password);
+    } on sb.AuthException catch (e) {
+      // Pagina cere doar parola, deci mesajul nu vorbește despre e-mail.
+      if (e.code == 'invalid_credentials') throw AuthException(tr('Parola nu e bună. Încearcă din nou.'));
+      rethrow;
+    }
     final reply = await _client.rpc<Map<String, dynamic>>('delete_my_account');
     if (reply['status'] != 'deleted') throw AuthException(tr('Nu am putut șterge contul. Încearcă din nou.'));
     await signOut();

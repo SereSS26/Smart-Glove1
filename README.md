@@ -69,6 +69,7 @@ You then set the schedule your doctor gave you. The code on the box never sets t
 - **Patients** create their own account and get a code. A doctor can follow them only with that code. The patient can stop the access at any time, and the code changes.
 - **Medical staff** can create an account, but see no patients until they are verified: with a single-use invitation, or after an administrator approves them.
 - These rules are enforced by the database, not by the app. An account can be deleted for good from inside the app.
+- The app works without internet and sends what is new when it can. Sign in on another phone, and your medicines, doses, tests and history come from the account. Reminders you made yourself and the emergency contact stay on the phone where you set them.
 - Prescription photos are read on the device. The voice recording goes to the server only with the patient's consent, and is not kept.
 - Questions for the doctor stay on the phone. The doctor sees them only on the PDF page the patient shows.
 

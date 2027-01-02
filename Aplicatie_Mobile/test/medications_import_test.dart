@@ -75,7 +75,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Administrarea 1:'));
     await tester.pumpAndSettle();
-    final clockFields = find.descendant(of: find.byType(TimePickerDialog), matching: find.byType(TextField));
+    final clockFields = find.descendant(of: find.byType(AlertDialog), matching: find.byType(TextField));
     await tester.enterText(clockFields.first, '22');
     await tester.enterText(clockFields.last, '00');
     await tester.tap(find.text('Gata'));

@@ -9,42 +9,11 @@ import 'package:manusa_app/data/medication_repository.dart';
 import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/data/motor_state.dart';
 import 'package:manusa_app/data/safety_event.dart';
-import 'package:manusa_app/data/sync/remote_store.dart';
 import 'package:manusa_app/data/sync/sync_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Serverul, în memorie: rândurile sunt ținute după cheie, ca un upsert real.
-class FakeRemoteStore implements RemoteStore {
-  final tables = <String, Map<String, Map<String, Object?>>>{};
-  final deletes = <(String, Map<String, Object>)>[];
-  final profile = <String, Object?>{};
-  int upserts = 0;
-
-  /// Rulează în timpul unui upsert (ex. o schimbare făcută de utilizator chiar atunci).
-  Future<void> Function(String table)? during;
-  String? failOn;
-
-  @override
-  Future<void> upsert(String table, List<Map<String, Object?>> rows, {required String onConflict}) async {
-    if (failOn == table) throw const SocketException('fără internet');
-    upserts++;
-    await during?.call(table);
-    final keys = onConflict.split(',');
-    final t = tables.putIfAbsent(table, () => {});
-    for (final r in rows) {
-      t[keys.map((k) => r[k]).join('|')] = r;
-    }
-  }
-
-  @override
-  Future<void> delete(String table, Map<String, Object> match) async => deletes.add((table, match));
-
-  @override
-  Future<void> updateProfile(String userId, Map<String, Object?> values) async => profile.addAll(values);
-
-  List<Map<String, Object?>> rows(String table) => (tables[table] ?? {}).values.toList();
-}
+import 'helpers.dart';
 
 void main() {
   late AppDatabase db;
@@ -101,9 +70,8 @@ void main() {
     final impactId = await db.addSafetyEvent(SafetyEvent(at: t0, outcome: SafetyOutcome.noAnswer), simulated: false);
 
     expect(await sync.pending(), 6);
-    final report = await sync.push(threshold: 55);
+    final report = await sync.push();
     expect((report.sessions, report.minutes, report.tests, report.medications, report.intakes), (1, 2, 1, 1, 1));
-    expect(remote.profile['threshold'], 55);
 
     final session = remote.rows('sessions').single;
     expect(session['id'], matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$')));
@@ -203,7 +171,7 @@ void main() {
     db.userId = me;
 
     expect(await sync.pending(), 0);
-    expect((await sync.push(threshold: 60)).total, 0);
+    expect((await sync.push()).total, 0);
     expect(remote.tables.values.expand((rows) => rows.values), isEmpty);
 
     final to = t0.add(const Duration(days: 1));

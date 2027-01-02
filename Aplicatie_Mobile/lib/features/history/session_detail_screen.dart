@@ -17,6 +17,7 @@ import '../../data/db/models.dart';
 import '../../data/motor_state.dart';
 import '../../services/ai_progress_report.dart';
 import '../../services/export_service.dart';
+import '../../services/tapping.dart';
 import '../../state/motor_state_provider.dart';
 import '../../state/providers.dart';
 import '../../ui/ui.dart';
@@ -163,6 +164,7 @@ class _SessionDetailScreenState extends ConsumerState<SessionDetailScreen> {
                       const SizedBox(height: 8),
                       SessionChart(
                         values: [for (final x in d.samples) x.index.toDouble()],
+                        times: [for (final x in d.samples) x.at.difference(s.startedAt)],
                         alertPositions: [for (final a in alerts) a.at.difference(s.startedAt).inSeconds / duration],
                         threshold: threshold,
                       ),
@@ -322,7 +324,8 @@ class TestResultsCard extends StatelessWidget {
             style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 6),
-          for (final r in results) ...[
+          for (final (i, r) in results.indexed) ...[
+            if (i > 0) Divider(color: AppColors.divider),
             Builder(
               builder: (context) {
                 final k = TestKind.byId(r.test);
@@ -335,8 +338,8 @@ class TestResultsCard extends StatelessWidget {
                     ? voiceSummary(r.metrics)
                     : isSpiral
                     ? tr('deviație {0} % · oscilație {1} %', [
-                        (r.metrics['radial_err_pct'] ?? 0).toStringAsFixed(1),
-                        (r.metrics['osc_pct'] ?? 0).toStringAsFixed(2),
+                        Fmt.fixed(r.metrics['radial_err_pct'] ?? 0, 1),
+                        Fmt.fixed(r.metrics['osc_pct'] ?? 0, 2),
                       ])
                     : tremor
                     ? tr('maxim {0} · {1}', [
@@ -345,7 +348,7 @@ class TestResultsCard extends StatelessWidget {
                             ? tr('{0} Hz', [Fmt.hz((r.metrics['freq']!).toDouble())])
                             : tr('fără tremor măsurabil'),
                       ])
-                    : tr('{0} atingeri · {1} atingeri/s', [r.metrics['taps'] ?? 0, Fmt.decimal(r.value)]);
+                    : '${tapCount(r.metrics['taps'] ?? 0)} · ${tr('{0} atingeri/s', [Fmt.decimal(r.value)])}';
                 final name = Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -381,7 +384,6 @@ class TestResultsCard extends StatelessWidget {
                 title: Text(tr('Detalii pentru medic'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
                 children: [VoiceMeasuresGrid(metrics: r.metrics)],
               ),
-            Divider(color: AppColors.divider),
           ],
         ],
       ),
@@ -414,7 +416,7 @@ class _AlertCount extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tr = translationsOf(context);
+    translationsOf(context); // Se redesenează la schimbarea limbii.
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -428,11 +430,10 @@ class _AlertCount extends StatelessWidget {
           ),
         const SizedBox(width: 7),
         Flexible(
-          child: FitWords.text(switch (count) {
-            0 => tr('fără alerte'),
-            1 => tr('1 alertă'),
-            _ => tr('{0} alerte', [count]),
-          }, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: count == 0 ? AppColors.okFg : AppColors.recordingText)),
+          child: FitWords.text(
+            alertCount(count),
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: count == 0 ? AppColors.okFg : AppColors.recordingText),
+          ),
         ),
       ],
     );

@@ -1,12 +1,14 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:manusa_app/core/contract.dart';
 import 'package:manusa_app/data/clinic_repository.dart';
 import 'package:manusa_app/data/db/app_database.dart';
 import 'package:manusa_app/data/db/models.dart';
 import 'package:manusa_app/data/demo_clinic.dart';
+import 'package:manusa_app/data/demo_seed.dart';
 import 'package:manusa_app/data/medications.dart';
 import 'package:manusa_app/data/motor_state.dart';
 import 'package:manusa_app/data/safety_event.dart';
@@ -17,12 +19,33 @@ import 'package:manusa_app/services/dose_curve.dart';
 import 'package:manusa_app/services/history_stats.dart';
 import 'package:manusa_app/services/report_service.dart';
 import 'package:manusa_app/state/clinic_providers.dart';
+import 'package:manusa_app/state/providers.dart';
 import 'package:manusa_app/ui/ui.dart';
 
 import 'helpers.dart';
 
 SampleRecord _s(DateTime at, int i) =>
     SampleRecord(at: at, frequency: 4.8, rms: 1, index: i, state: HandState.rest, fingers: const [30, 50, null, null, null]);
+
+/// Pacienți cu litere românești în nume, fără date.
+class _NamedClinic extends ClinicRepository {
+  static const _names = ['Zoe Marin', 'Ștefan Țurcanu', 'Ana Radu'];
+
+  ClinicPatient _patient(String name) => ClinicPatient(id: name, name: name, age: 0, diagnosis: '');
+
+  @override
+  Future<List<ClinicPatient>> patients() async => [for (final name in _names) _patient(name)];
+
+  @override
+  Future<PatientRecord> record(String patientId, {required DateTime from, required DateTime to}) async => PatientRecord(
+    patient: _patient(patientId),
+    samples: const [],
+    sessions: const [],
+    tapping: const [],
+    meds: const [],
+    intakes: const [],
+  );
+}
 
 /// Clinica demonstrativă, dar cu adăugare de pacienți, ca pe server.
 class _LinkingClinic extends DemoClinic {
@@ -255,8 +278,8 @@ void main() {
       await tester.ensureVisible(worsening);
       await tester.tap(worsening);
       await settle(tester);
-      expect(find.text('Maria Ionescu, 72\u00A0ani'), findsOneWidget);
-      expect(find.text('Gheorghe Dumitru, 65\u00A0ani'), findsNothing);
+      expect(find.text('Maria Ionescu, 72\u00A0de\u00A0ani'), findsOneWidget);
+      expect(find.text('Gheorghe Dumitru, 65\u00A0de\u00A0ani'), findsNothing);
       await tester.tap(worsening);
       await settle(tester);
 
@@ -270,15 +293,15 @@ void main() {
       await tester.ensureVisible(search);
       await tester.enterText(search, 'elena');
       await settle(tester);
-      expect(find.text('Elena Stan, 59\u00A0ani'), findsOneWidget);
-      expect(find.text('Maria Ionescu, 72\u00A0ani'), findsNothing);
+      expect(find.text('Elena Stan, 59\u00A0de\u00A0ani'), findsOneWidget);
+      expect(find.text('Maria Ionescu, 72\u00A0de\u00A0ani'), findsNothing);
       await tester.enterText(search, 'maria');
       await settle(tester);
 
-      await tapText(tester, 'Maria Ionescu, 72\u00A0ani');
+      await tapText(tester, 'Maria Ionescu, 72\u00A0de\u00A0ani');
       await settle(tester);
       expect(find.text('Media indicelui'), findsOneWidget);
-      for (final tab in ['Sesiuni', 'Medicație', '90 zile', 'Prezentare', '7 zile']) {
+      for (final tab in ['Sesiuni', 'Medicație', '90 de zile', 'Prezentare', '7 zile']) {
         await tapText(tester, tab, first: true);
         expect(tester.takeException(), isNull, reason: tab);
       }
@@ -292,6 +315,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('pacienții se găsesc și scriși fără semne, iar Ș stă la S', (tester) async {
+      await pumpApp(
+        tester,
+        auth: FakeAuth(current: FakeAuth.doctor),
+        prefs: {'source': 'ble'},
+        overrides: [clinicProvider.overrideWithValue(_NamedClinic()), bleProvider.overrideWithValue(FakeBle())],
+      );
+      double top(String name) => tester.getTopLeft(find.text(name)).dy;
+      expect(top('Ana Radu') < top('Ștefan Țurcanu') && top('Ștefan Țurcanu') < top('Zoe Marin'), isTrue);
+      for (final typed in ['stefan', 'turcanu ste', 'ȘTEFAN']) {
+        await tester.enterText(find.byType(TextField), typed);
+        await settle(tester, times: 3);
+        expect(find.text('Ștefan Țurcanu'), findsOneWidget, reason: typed);
+        expect(find.text('Ana Radu'), findsNothing, reason: typed);
+      }
+    });
+
+    testWidgets('medicul demonstrativ șterge chiar datele demonstrative', (tester) async {
+      final db = (await tester.runAsync(openTestDatabase))!;
+      await pumpApp(tester, database: db, prefs: {'authUserId': 'd-pavel'});
+      await tester.runAsync(() => fillDemoHistory(db, days: 10));
+      await tester.runAsync(
+        () => ProviderScope.containerOf(tester.element(find.byType(Navigator).first)).read(authProvider.notifier).deleteAccount(''),
+      );
+      await settle(tester);
+      for (final table in ['sessions', 'medications', 'motor_states']) {
+        expect(await tester.runAsync(() => db.raw.query(table)), isEmpty, reason: table);
+      }
+    });
+
     testWidgets('pacientul fără mănușă: medicul îi vede vocea și spirala, fără „stabil” și fără „nicio înregistrare”', (tester) async {
       final clinic = FakePhoneOnlyClinic()..offline = true;
       await pumpApp(
@@ -303,7 +356,7 @@ void main() {
       expect(find.textContaining('stabil'), findsNothing);
       expect(find.textContaining('fără date'), findsNothing);
 
-      await tapText(tester, 'Ana Radu, 61\u00A0ani');
+      await tapText(tester, 'Ana Radu, 61\u00A0de\u00A0ani');
       expect(find.text('fără măsurători cu mănușa'), findsOneWidget);
       expect(find.text('Nicio înregistrare în această perioadă.'), findsNothing);
       expect(find.text('Indicele de tremor'), findsNothing);
@@ -346,8 +399,8 @@ void main() {
       await pumpApp(tester, prefs: {'authUserId': 'd-pavel'}, size: const Size(1280, 800));
       expect(find.textContaining('Alege un pacient din listă'), findsOneWidget);
       final page = find.descendant(of: find.byType(AppPage), matching: find.byType(Scrollable)).first;
-      await tester.scrollUntilVisible(find.text('Elena Stan, 59\u00A0ani'), 300, scrollable: page);
-      await tapText(tester, 'Elena Stan, 59\u00A0ani');
+      await tester.scrollUntilVisible(find.text('Elena Stan, 59\u00A0de\u00A0ani'), 300, scrollable: page);
+      await tapText(tester, 'Elena Stan, 59\u00A0de\u00A0ani');
       expect(find.text('Media indicelui'), findsOneWidget);
       expect(find.text('Elena Stan'), findsOneWidget);
       expect(find.byTooltip('Raport PDF sau CSV'), findsOneWidget);
