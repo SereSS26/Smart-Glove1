@@ -147,6 +147,28 @@ void main() {
     }
   });
 
+  testWidgets('o înregistrare cu mănușa simulată nu devine media unui om adevărat', (tester) async {
+    final db = (await tester.runAsync(openTestDatabase))!..userId = FakeAuth.patient.id;
+    final start = DateTime.now().subtract(const Duration(minutes: 2));
+    await tester.runAsync(() async {
+      final id = await db.startSession(at: start, activity: HandState.rest, simulated: true);
+      await db.addSamples(id, [
+        SampleRecord(at: start, frequency: 5, rms: 1, index: 23, state: HandState.rest, fingers: const [10, 20]),
+      ]);
+      await db.finishSession(id, at: start.add(const Duration(minutes: 1)));
+    });
+    await pumpApp(
+      tester,
+      database: db,
+      auth: FakeAuth(current: FakeAuth.patient),
+    );
+    expect(find.textContaining('Media tremorului'), findsNothing);
+    expect(find.text('Începe cu un test'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('fila 2')));
+    await settle(tester);
+    expect(find.textContaining('din 100 · simulat', findRichText: true), findsOneWidget);
+  });
+
   testWidgets('doza de acum se bifează din Rezumat și se poate anula', (tester) async {
     final now = DateTime.now();
     final db = (await tester.runAsync(() async {

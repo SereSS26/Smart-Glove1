@@ -311,7 +311,11 @@ class _Pinned extends ConsumerWidget {
           tint: Tint.tremor,
           when: tr('Săptămâna asta'),
           value: mean == null ? '—' : '$mean',
-          unit: mean == null ? tr(S.noData) : tr('din 100'),
+          unit: mean == null
+              ? tr(S.noData)
+              : ref.watch(gloveCountsProvider)
+              ? tr('din 100')
+              : '${tr('din 100')} · ${tr('simulat')}',
           drawing: MiniBars(values: [for (final bar in week?.bars ?? const <StatBar>[]) bar.value], color: AppColors.healthRed, height: 46),
           onTap: () {
             pauseTaps(context);

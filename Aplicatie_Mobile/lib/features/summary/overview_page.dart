@@ -38,7 +38,9 @@ class OverviewPage extends ConsumerWidget {
     final plan = ref.watch(todayPlanProvider);
     final week = history.value;
     void open(Widget screen) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
-    final tests = ref.watch(recentTestsProvider), mean = week?.stats.mean?.round();
+    final tests = ref.watch(recentTestsProvider);
+    // Ce s-a înregistrat cu mănușa simulată într-un cont adevărat nu spune nimic despre om.
+    final mean = ref.watch(gloveCountsProvider) ? week?.stats.mean?.round() : null;
     final loading = week == null && !history.hasError || !tests.hasValue && !tests.hasError || plan == null;
     final finding = loading
         ? null
